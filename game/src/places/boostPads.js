@@ -36,13 +36,20 @@ export function buildBoostPads({ roads, field, collision, scene }) {
         const x = p.x - cos * LANE;
         const z = p.z + sin * LANE;
         pads.push({ x, z, sin, cos, cool: 0 });
+        // Two bright posts, so the pad is seen long before its arrows are.
+        for (const s of [-1, 1]) {
+          const [px, pz] = [x + cos * s * 1.75, z - sin * s * 1.75];
+          const foot = roads.deckHeight(px, pz) ?? field.sample(px, pz);
+          b.beam([px, foot, pz], [px, foot + 1.15, pz], 0.06, '#1d2f45');
+          b.ball(0.2, '#39e0d2', { x: px, y: foot + 1.3, z: pz, detail: 7, glow: -1.6, dark: 0 });
+        }
         for (let k = 0; k < 3; k++) {
           const d = (k - 1) * 2.4;
           const [cx, cz] = [x + sin * d, z + cos * d];
           const height = (q) => roads.deckHeight(cx + sin * q, cz + cos * q) ?? field.sample(cx + sin * q, cz + cos * q);
           const tilt = -Math.atan2(height(1) - height(-1), 2);
-          b.at(cx, height(0) + 0.07, cz, Math.atan2(sin, cos), () => {
-            for (const s of [-1, 1]) b.box(1.85, 0.035, 0.62, k === 2 ? '#fff6c8' : '#39e0d2', { x: s * 0.68, rx: tilt, ry: s * 0.72, glow: -0.9, dark: 0 });
+          b.at(cx, height(0) + 0.19, cz, Math.atan2(sin, cos), () => {
+            for (const s of [-1, 1]) b.box(1.95, 0.035, 0.95, k === 2 ? '#fff6c8' : '#39e0d2', { x: s * 0.68, rx: tilt, ry: s * 0.72, glow: -0.9, dark: 0 });
           });
         }
       }
