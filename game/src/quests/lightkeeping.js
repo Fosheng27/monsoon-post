@@ -4,10 +4,32 @@ import { clamp, lerp, smoothstep } from '../core/mathTools.js';
 import { LIGHTHOUSES, REGIONS } from '../world/regions.js';
 import { openToRelight } from './journey.js';
 
+const AUDIENCE = [
+  { skin: '#7a4a30', coat: '#2f8f7f', trim: '#ffd45e', legs: '#4a3b34', hair: '#2a2020', style: 'curly', outfit: 'apron', hat: 'straw' },
+  { skin: '#d09a6c', coat: '#d8643c', trim: '#fff1d2', legs: '#d8643c', hair: '#3a2820', style: 'long', outfit: 'dress' },
+  { skin: '#a56a44', coat: '#5a6fa8', trim: '#fff1d2', legs: '#2f3a4a', hair: '#d8d2c8', style: 'short', outfit: 'vest', hat: 'cap', hatColor: '#d8432f' },
+];
+
 export class Lightkeeping {
   constructor(game) {
     this.game = game;
     this.scene = null;
+    /** Three people who come up to every relit lamp, whatever the hour. */
+    this.audience = AUDIENCE.map((look) => {
+      const person = game.islanders.add(look, 0, 0, 0, 0);
+      person.hidden = true;
+      return person;
+    });
+  }
+
+  gather({ spec, facing }) {
+    this.audience.forEach((p, i) => {
+      const a = facing + [-0.75, 0.55, 0.95][i];
+      const reach = 9 + i * 1.3;
+      const x = spec.x + Math.sin(a) * reach;
+      const z = spec.z + Math.cos(a) * reach;
+      Object.assign(p, { x, z, homeX: x, homeZ: z, homeYaw: facing + Math.PI, yaw: facing + Math.PI, hidden: this.game.field.sample(x, z) < 0.5, goal: null });
+    });
   }
 
   /** Why a light cannot be lit yet, or null when it can. */
@@ -70,6 +92,7 @@ export class Lightkeeping {
   catchFire({ tower, light }) {
     const { game } = this;
     this.scene.caught = true;
+    this.gather(tower);
     game.lighthouses.light(light.id);
     tower.glow = 0.7;
     game.audio.chime('light');

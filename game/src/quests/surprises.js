@@ -1,4 +1,5 @@
 // Small unplanned things along the way. Each is optional, takes a minute or less, and pays once.
+import { clamp } from '../core/mathTools.js';
 import { GoatJam } from './surpriseGoats.js';
 import { HatHunt } from './surpriseHat.js';
 import { Lookouts } from './surpriseLookouts.js';
@@ -30,7 +31,8 @@ export class Surprises {
     game.audio.chime('discover');
     game.ui.hud.banner(title, `${text}  (+${coins} coins)`);
     const p = game.body.position;
-    game.celebration.confetti(p.x, p.y + 2, p.z, 40);
+    const riding = game.mode !== 'foot';
+    game.celebration.confetti(p.x, p.y + (riding ? 3 : 2), p.z, 40, riding ? game.body.velocity : null);
     game.save();
     return true;
   }
@@ -54,6 +56,10 @@ export class Surprises {
   }
 
   update(dt) {
-    for (const s of this.all) s.update(dt);
+    for (const s of this.all) {
+      s.update(dt);
+      // A sign for the distance: it shrinks as you arrive, so it never fills the view.
+      s.mark?.scale.setScalar(clamp(s.mark.position.distanceTo(this.game.camera.position) / 13, 0.28, 1.5));
+    }
   }
 }

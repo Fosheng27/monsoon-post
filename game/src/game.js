@@ -57,6 +57,7 @@ export class Game {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(58, 1, 0.3, 6000);
     this.settings = this.loadSettings();
@@ -390,7 +391,7 @@ export class Game {
       this.dust.update(step, this);
     }
     this.lights.update(dt);
-    this.celebration.update(step, this.weather.now.wind);
+    this.celebration.update(step, this.weather.now.wind, this.camera.position);
     if (this.playing) {
       if (control) this.interactions.update(control);
       this.post.update(step);

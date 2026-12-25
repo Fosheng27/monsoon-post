@@ -90,6 +90,7 @@ export class Courier {
     const swimming = surface - ground > 1.15 && p.y < surface - 0.75;
     let top = running ? 8.4 : 4.3;
     top *= this.speedBoost;
+    this.swimming = swimming;
     if (swimming) top = running ? 3.6 : 2.6;
     else if (surface - ground > 0.35 && this.grounded) top *= 0.62;
 

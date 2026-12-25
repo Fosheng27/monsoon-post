@@ -199,6 +199,22 @@ export class RoadNetwork {
     return best;
   }
 
+  /** The high bridge's railings, as [x, z, half length, bearing, deck height], so the van cannot leave by the side. */
+  highRails() {
+    const road = this.roads.find((r) => r.id === 'Heron Bridge');
+    const rails = [];
+    road.points.slice(1).forEach((q, i) => {
+      const p = road.points[i];
+      if (!p.bridge || !q.bridge) return;
+      for (const s of [-1, 1]) {
+        const out = s * (road.halfWidth + 0.5);
+        const [ax, az, bx, bz] = [p.x - p.dz * out, p.z + p.dx * out, q.x - q.dz * out, q.z + q.dx * out];
+        rails.push([(ax + bx) / 2, (az + bz) / 2, Math.hypot(bx - ax, bz - az) / 2 + 0.2, Math.atan2(bx - ax, bz - az), Math.max(p.y, q.y)]);
+      }
+    });
+    return rails;
+  }
+
   /** Bridge deck height under a point, or null when there is no deck there. */
   deckHeight(x, z) {
     const near = this.nearest(x, z);

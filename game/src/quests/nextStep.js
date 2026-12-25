@@ -6,6 +6,7 @@ const placeName = (leg) => leg.name ?? 'the blue light';
 
 function onFoot(game, task, leg, away) {
   const name = placeName(leg);
+  if (game.player.swimming && leg.callVan) return ['swim', 'Swim to the nearest beach. Hold [Shift] to swim faster'];
   if (leg.kind === 'van') return away < 4 ? ['van-door', 'Press [E] to get into the van'] : ['to-van', 'Walk to the orange van and press [E] to get in'];
   if (leg.kind === 'boat') return away < 5.2 ? ['boat-side', 'Press [E] to board the mail boat'] : ['to-boat', 'Walk along the pier to the mail boat and press [E]'];
   if (leg.callVan) return ['call-van', 'It is far on foot. Press [V] to call the van'];
@@ -23,8 +24,22 @@ function onFoot(game, task, leg, away) {
 
 const BACK_UP = ['back-up', 'Hold [S] to back up, then follow the blue line'];
 
-/** Standing still with a wall in front: forward is no use, whatever the line says. */
-function noseBlocked({ van, collision }) {
+const nose = { since: 0, until: 0 };
+
+/** Held up by a wall for a moment: say so, and keep saying it until the van has had time to back away. */
+function noseBlocked(game) {
+  const now = game.time;
+  if (nose.since > now || nose.until > now + 9) nose.since = nose.until = 0;
+  if (!wallAhead(game)) {
+    nose.since = 0;
+    return nose.until > now && game.van.speed < 1.5;
+  }
+  nose.since ||= now;
+  if (now - nose.since > 1) nose.until = now + 2.2;
+  return nose.until > now;
+}
+
+function wallAhead({ van, collision }) {
   if (van.speed > 1.5 || van.speed < -7) return false;
   const reach = van.speed < -0.5 ? 5 : 3;
   const { x, y, z } = van.position;
@@ -38,8 +53,10 @@ function inVan(game, task, leg, away) {
     const act = task.kind === 'deliver' ? `deliver to ${name}` : `talk to ${name}`;
     if (away < 13) return ['stop-person', moving ? `Hold [S] to stop, then press [E] to ${act}` : `Press [E] to ${act}`];
     if (noseBlocked(game)) return BACK_UP;
-    if (away < 32) return ['roll-up', `Roll up slowly to the blue light by ${name}`];
-    if (away < 60 && Math.abs(game.van.speed) > 11) return ['slow-person', `Slow down with [S] and stop at the blue light by ${name}`];
+    // Each piece of advice stays until it is clearly out of date, so the card never flickers.
+    const { id } = game.step;
+    if (away < (id === 'roll-up' ? 42 : 32)) return ['roll-up', `Roll up slowly to the blue light by ${name}`];
+    if (away < (id === 'slow-person' ? 70 : 60) && (id === 'slow-person' || Math.abs(game.van.speed) > 11)) return ['slow-person', `Slow down with [S] and stop at the blue light by ${name}`];
     return ['drive', `Hold [W] and follow the blue line to ${name}`];
   }
   if (away < 34) {
@@ -87,6 +104,7 @@ const HELP = {
   'dialog': 'Each line has a number in front. Press that number on the keyboard, or click the line. [Esc] closes the talk.',
   'to-van': 'The van is orange and cream. Move the mouse until the blue arrow points up, then hold [W]. If you cannot reach it, walk to a road and press [V].',
   'van-door': 'Stand close to the side of the van and press [E] once.',
+  'swim': 'Look around for land with the mouse, then hold [W]. The small map at the lower left shows the shore.',
   'call-van': 'Press [V] and the van is brought to the nearest road. Then walk to it and press [E].',
   'to-person': 'Turn with the mouse until the blue light is in front of you, then hold [W]. Hold [Shift] to run. [Space] jumps over low things.',
   'at-person': 'Stand in front of the person and press [E].',

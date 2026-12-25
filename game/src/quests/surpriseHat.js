@@ -9,15 +9,20 @@ export class HatHunt {
     this.game = game;
     this.surprises = surprises;
     const { roads, field, islanders, collision } = game;
-    const at = besideRoad(roads, 150, 310, 7);
+    const at = besideRoad(roads, -150, 330, 7);
     this.owner = islanders.add(LOOK, at.x, at.z, at.turn, 0);
     this.spot = { x: at.x, z: at.z };
     // Somewhere open and dry, a short run away.
     this.hatAt = { x: at.x + 26, z: at.z + 16 };
-    for (let i = 0; i < 40; i++) {
+    const clearWay = (p) => Array.from({ length: 30 }, (_, k) => (k + 1) / 30).every((t) => {
+      const s = { x: at.x + (p.x - at.x) * t, z: at.z + (p.z - at.z) * t };
+      s.y = field.sample(s.x, s.z);
+      return s.y > 0.8 && !collision.resolve(s, 0.6);
+    });
+    for (let i = 0; i < 80; i++) {
       const a = i * 2.4;
-      const p = { x: at.x + Math.cos(a) * 34, z: at.z + Math.sin(a) * 34 };
-      if (field.sample(p.x, p.z) > 1.6 && field.slope(p.x, p.z) < 0.3 && roads.nearestAnywhere(p.x, p.z).distance > 9 && !collision.resolve({ ...p, y: field.sample(p.x, p.z) }, 1.4)) {
+      const p = { x: at.x + Math.cos(a) * (36 - i * 0.2), z: at.z + Math.sin(a) * (36 - i * 0.2) };
+      if (field.sample(p.x, p.z) > 1.6 && field.slope(p.x, p.z) < 0.3 && roads.nearestAnywhere(p.x, p.z).distance > 9 && !collision.resolve({ ...p, y: field.sample(p.x, p.z) }, 1.4) && clearWay(p)) {
         this.hatAt = p;
         break;
       }

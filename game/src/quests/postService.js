@@ -125,7 +125,7 @@ export class PostService {
       game.ui.hud.root.querySelector('.banner').classList.remove('on');
     }
     // Counters stand under awnings; open the eye a little for the face.
-    game.renderer.toneMappingExposure = 1.3;
+    game.renderer.toneMappingExposure = 1.5;
     game.chase.hold(this.shot);
   }
 
@@ -142,11 +142,11 @@ export class PostService {
       return Math.min(van, half);
     };
     let best = null;
-    for (const a of [bearing + 0.62, bearing - 0.62, front + 0.5, front - 0.5, front + 1, front - 1]) {
+    for (const a of [bearing + 0.62, bearing - 0.62, front + 0.5, front - 0.5, front + 1, front - 1, bearing + 1.2, bearing - 1.2, front]) {
       const [x, z] = [keeper.x + Math.sin(a) * 3.7, keeper.z + Math.cos(a) * 3.7];
       const wall = game.collision.resolve({ x, y: y + 1, z }, 0.5) ? 5 : 0;
       const seen = game.collision.clearDistance(keeper.x, y + 1.5, keeper.z, Math.sin(a), Math.cos(a), 3.9);
-      const score = Math.min(clearOf(x, z), 4) - wall - (seen < 3.5 ? 6 : 0) - Math.abs(Math.sin((a - front) / 2)) * 2;
+      const score = Math.min(clearOf(x, z), 4.5) * 1.6 - wall - (seen < 3.5 ? 6 : 0) - Math.abs(Math.sin((a - front) / 2)) * 2;
       if (!best || score > best.score) best = { score, x, z };
     }
     return { eye: new THREE.Vector3(best.x, y + 1.62, best.z), look: new THREE.Vector3(keeper.x, y + 0.82, keeper.z), fov: 44, rate: 7 };

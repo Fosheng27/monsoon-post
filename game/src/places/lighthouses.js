@@ -6,13 +6,15 @@ import { MeshBuilder } from '../core/meshBuilder.js';
 import { drawKeepersHut, drawTower } from './towerShapes.js';
 import { LIGHTHOUSES } from '../world/regions.js';
 
+const PIECES = 14;
+
 function beamMaterial() {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { uPower: { value: 0 } },
-    vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uPower; varying vec2 vAt;
-      void main() { float side = pow(1.0 - abs(vAt.x * 2.0 - 1.0), 2.2); gl_FragColor = vec4(vec3(1.0, 0.87, 0.56) * uPower * side * pow(1.0 - vAt.y, 1.25), 1.0); }`,
+    vertexShader: 'varying vec2 vAt; varying float vNear; void main() { vAt = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); vNear = smoothstep(4.0, 45.0, -p.z); gl_Position = projectionMatrix * p; }',
+    fragmentShader: `uniform float uPower; varying vec2 vAt; varying float vNear;
+      void main() { float side = pow(1.0 - abs(vAt.x * 2.0 - 1.0), 2.2); gl_FragColor = vec4(vec3(1.0, 0.87, 0.56) * uPower * vNear * side * pow(1.0 - vAt.y, 1.25), 1.0); }`,
   });
 }
 
@@ -23,11 +25,16 @@ function beamGeometry(length, spread) {
   const index = [];
   for (const dir of [1, -1]) {
     for (const plane of [0, 1]) {
-      const k = position.length / 3;
       const p = (w, z) => (plane ? [0, w, z * dir] : [w, 0, z * dir]);
-      position.push(...p(-0.8, 0), ...p(0.8, 0), ...p(-spread, length), ...p(spread, length));
-      uv.push(0, 0, 1, 0, 0, 1, 1, 1);
-      index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
+      // Cut into short lengths, or the soft edges would kink along the diagonal.
+      for (let i = 0; i <= PIECES; i++) {
+        const t = (i / PIECES) ** 2;
+        const w = 0.8 + (spread - 0.8) * t;
+        const k = position.length / 3;
+        position.push(...p(-w, t * length), ...p(0, t * length), ...p(w, t * length));
+        uv.push(0, t, 0.5, t, 1, t);
+        if (i < PIECES) for (const j of [k, k + 1]) index.push(j, j + 1, j + 3, j + 3, j + 1, j + 4);
+      }
     }
   }
   const g = new THREE.BufferGeometry();

@@ -104,6 +104,13 @@ export class ChaseCamera {
       this.focus.y + Math.sin(this.pitch) * this.reach,
       this.focus.z + dz * flat * this.reach + Math.sin(this.yaw) * side,
     );
+    // Hemmed in behind the van: go up and look down, never sit on the roof rack.
+    if (mode !== 'foot') cam.position.y += clamp(1.15 - this.reach / want) * 4.2;
+    // A bank of earth between the eye and its subject is looked over, not into.
+    for (const t of [0.2, 0.35, 0.6, 0.85]) {
+      const ground = this.collision.field.sample(lerp(this.focus.x, cam.position.x, t), lerp(this.focus.z, cam.position.z, t)) + 0.35;
+      cam.position.y = Math.max(cam.position.y, Math.min(this.focus.y + (ground - this.focus.y) / t, this.focus.y + 7));
+    }
     const floor = Math.max(this.collision.field.sample(cam.position.x, cam.position.z), this.water.heightAt(cam.position.x, cam.position.z));
     cam.position.y = Math.max(cam.position.y, floor + 0.55);
     this.shake = Math.max(0, this.shake - dt * 2.2);

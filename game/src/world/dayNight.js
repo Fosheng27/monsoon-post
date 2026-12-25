@@ -24,6 +24,9 @@ const HOURS = [
 const gloomTop = new THREE.Color('#4a5a6c');
 const gloomHorizon = new THREE.Color('#8b9aa4');
 
+/** Half the width of the ground that gets sharp shadows, in metres. */
+const REACH = 70;
+
 export class DayNight {
   constructor(scene) {
     this.sun = new THREE.DirectionalLight('#ffffff', 3);
@@ -32,8 +35,8 @@ export class DayNight {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.35;
     const cam = this.sun.shadow.camera;
-    cam.left = cam.bottom = -85;
-    cam.right = cam.top = 85;
+    cam.left = cam.bottom = -REACH;
+    cam.right = cam.top = REACH;
     cam.near = 10;
     cam.far = 520;
     this.shade = new THREE.HemisphereLight('#ffffff', '#ffffff', 1);
@@ -61,8 +64,9 @@ export class DayNight {
     u.uHorizon.value.lerp(gloomHorizon.clone().multiplyScalar(dim), gloom * 0.78);
     this.sun.intensity = lerp(a[4], b[4], t) * (1 - gloom * 0.72);
     this.shade.color.lerpColors(a[5], b[5], t);
+    // Rain at night still leaves enough light to drive by.
     this.shade.groundColor.lerpColors(a[6], b[6], t);
-    this.shade.intensity = lerp(a[7], b[7], t) * (1 + gloom * 0.25) * lerp(1.95, 1.7, this.night);
+    this.shade.intensity = lerp(a[7], b[7], t) * (1 + gloom * 0.25) * lerp(1.95, 1.7, this.night) * (1 + this.night * gloom * 0.9);
     u.uNight.value = Math.max(this.night, gloom * 0.55);
     u.uSunColor.value.copy(this.sun.color).multiplyScalar(this.night > 0.6 ? 0.25 : 1 - gloom * 0.85);
 
@@ -76,7 +80,7 @@ export class DayNight {
     arc(sky.uniforms.uMoonDir.value, moonAngle);
     this.direction.y = Math.max(this.direction.y, 0.17);
     this.direction.normalize();
-    const cell = 170 / 2048;
+    const cell = (REACH * 2) / 2048;
     const fx = Math.round(focus.x / cell) * cell;
     const fz = Math.round(focus.z / cell) * cell;
     this.sun.target.position.set(fx, focus.y, fz);

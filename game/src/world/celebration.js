@@ -40,7 +40,7 @@ export class Celebration {
     scene.add(this.paperMesh, this.lanternPoints, this.wave);
   }
 
-  confetti(x, y, z, count = 70) {
+  confetti(x, y, z, count = 70, drift = null) {
     for (let i = 0; i < count; i++) {
       const p = this.papers[this.nextPaper];
       this.nextPaper = (this.nextPaper + 1) % PAPERS;
@@ -48,6 +48,8 @@ export class Celebration {
       const out = 0.8 + Math.random() * 2.6;
       p.at.set(x, y, z);
       p.v.set(Math.cos(a) * out, 3.5 + Math.random() * 4, Math.sin(a) * out);
+      if (drift) p.v.addScaledVector(drift, 1.25);
+      p.drag = drift ? 0.35 : 1.5;
       p.age = 0;
       p.life = 2.2 + Math.random() * 1.6;
       p.spin = Math.random() * 9;
@@ -71,7 +73,8 @@ export class Celebration {
     this.waveTime = 0;
   }
 
-  update(dt, wind) {
+  update(dt, wind, eye) {
+    this.eye = eye;
     this.updatePapers(dt);
     this.lanternTime = Math.max(0, this.lanternTime - dt);
     this.lanternPoints.visible = this.lanternTime > 0;
@@ -107,12 +110,12 @@ export class Celebration {
       if (p.age < p.life) {
         alive = true;
         p.v.y -= 7 * dt;
-        p.v.multiplyScalar(1 - 1.5 * dt);
+        p.v.multiplyScalar(1 - p.drag * dt);
         p.v.y = Math.max(p.v.y, -1.5);
         p.at.addScaledVector(p.v, dt);
         this.dummy.position.copy(p.at);
         this.dummy.rotation.set(p.age * 6 + p.spin, p.age * 4 + p.spin * 2, p.spin);
-        this.dummy.scale.setScalar(clamp((p.life - p.age) * 3));
+        this.dummy.scale.setScalar(clamp((p.life - p.age) * 3) * clamp((this.eye.distanceTo(p.at) - 2.2) / 5, 0, 1));
       } else this.dummy.scale.setScalar(0);
       this.dummy.updateMatrix();
       this.paperMesh.setMatrixAt(i, this.dummy.matrix);

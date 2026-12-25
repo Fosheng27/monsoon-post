@@ -81,6 +81,7 @@ export class Hud {
   /** The postmark that comes down when a parcel is handed over. */
   stamp(text) {
     this.find('.banner').classList.remove('on');
+    this.find('.toasts').replaceChildren();
     const s = this.find('.stamp');
     s.querySelector('span').textContent = text;
     s.classList.remove('on');
