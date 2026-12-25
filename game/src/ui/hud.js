@@ -144,7 +144,7 @@ export class Hud {
       const x = place((i / 24) * Math.PI * 2);
       if (x < 20 || x > w - 20) continue;
       const name = { 0: 'N', 6: 'E', 12: 'S', 18: 'W' }[i];
-      g.globalAlpha = Math.min(1, (w / 2 - Math.abs(x - w / 2)) / 150);
+      g.globalAlpha = Math.min(1, (w / 2 - Math.abs(x - w / 2)) / 90);
       if (name) {
         g.font = '700 34px Georgia, serif';
         g.lineWidth = 7;
@@ -164,7 +164,7 @@ export class Hud {
     const mark = (kind, x, z, size, options) => {
       const at = place(bearing(x, z));
       if (at < 30 || at > w - 30) return;
-      g.globalAlpha = Math.min(1, (w / 2 - Math.abs(at - w / 2)) / 130);
+      g.globalAlpha = Math.min(1, (w / 2 - Math.abs(at - w / 2)) / 70);
       drawIcon(g, kind, at, 74, size, options);
     };
     for (const t of game.lighthouses.towers) if (Math.hypot(t.spec.x - p.x, t.spec.z - p.z) < 1500) mark('light', t.spec.x, t.spec.z, 40, { lit: t.lit });

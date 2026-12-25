@@ -27,7 +27,7 @@ const FRAGMENT = `
     float up = max(d.y, 0.0);
     vec3 color = mix(uHorizon, uSkyTop, pow(smoothstep(0.0, 0.75, up), 0.62));
     float sun = max(dot(d, uSunDir), 0.0);
-    color += uSunColor * (pow(sun, 900.0) * 5.0 + pow(sun, 60.0) * 0.22 + pow(sun, 7.0) * 0.13) * (1.0 - uWall * 0.4);
+    color += uSunColor * (smoothstep(0.99925, 0.9996, sun) * 1.6 + pow(sun, 700.0) * 0.5 + pow(sun, 60.0) * 0.22 + pow(sun, 7.0) * 0.13) * (1.0 - uWall * 0.4);
     color += vec3(0.85, 0.92, 1.0) * smoothstep(0.99955, 0.9997, dot(d, uMoonDir)) * uNight * 1.2;
     color += vec3(0.4, 0.5, 0.7) * pow(max(dot(d, uMoonDir), 0.0), 90.0) * uNight * 0.35;
     color += vec3(0.9, 0.95, 1.0) * starField(d) * uNight * smoothstep(0.03, 0.3, d.y);
@@ -43,7 +43,7 @@ const FRAGMENT = `
       color = mix(color, cloud, cover * smoothstep(0.015, 0.2, d.y) * 0.92);
     }
     float west = smoothstep(-0.35, 0.95, dot(normalize(d.xz + 1e-5), vec2(-0.93, -0.36)));
-    vec3 billow = texture2D(uNoise, vec2(atan(d.z, d.x) * 0.55 + uTime * 0.0012, d.y * 0.8 - uTime * 0.0006)).rgb;
+    vec3 billow = texture2D(uNoise, vec2(atan(d.z, d.x) * 0.477465 + uTime * 0.0012, d.y * 0.8 - uTime * 0.0006)).rgb;
     float top = uWall * (0.10 + 0.34 * west * west) * step(0.02, west) * (0.75 + billow.r * 0.8);
     float wall = smoothstep(top, top - 0.06 - top * 0.45, d.y) * smoothstep(0.02, 0.3, uWall * west);
     vec3 wallColor = mix(vec3(0.10, 0.12, 0.19), vec3(0.32, 0.34, 0.45), billow.g * 0.9) * (0.25 + 0.95 * (1.0 - uNight));

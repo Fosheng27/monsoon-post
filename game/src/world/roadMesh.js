@@ -8,7 +8,7 @@ function stripTexture(dirt) {
   c.width = 128;
   c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = dirt ? '#b48c5e' : '#77747a';
+  g.fillStyle = dirt ? '#b48c5e' : '#7b7b74';
   g.fillRect(0, 0, 128, 256);
   for (let i = 0; i < 2600; i++) {
     const v = (Math.sin(i * 91.7) * 43758.5) % 1;

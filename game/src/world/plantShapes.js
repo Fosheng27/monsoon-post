@@ -51,6 +51,18 @@ function palm(detail) {
   return b.geometry();
 }
 
+function flameTree(detail) {
+  const b = new MeshBuilder();
+  b.beam([0, -0.6, 0], [0.3, 3.2, 0], 0.4, '#8a6a50', { sides: detail ? 6 : 3 });
+  for (const [x, z] of [[-2.4, 0.6], [2.6, 0.9], [0.4, -2.4]]) b.beam([0.3, 3, 0], [x, 5.2, z], 0.22, '#8a6a50', { sides: detail ? 5 : 3 });
+  const sway = (p, up) => 0.05 + up * 0.05;
+  const d = detail ? 1 : 0;
+  b.rock(2.9, '#ee4f26', { y: 6.2, sy: 0.42, detail: d, seed: 13, sway, dark: 0.35 });
+  b.rock(2, '#ff7a30', { x: 2.6, y: 5.9, z: 0.9, sy: 0.46, detail: d, seed: 14, sway, dark: 0.3 });
+  b.rock(2.1, '#f2622a', { x: -2.3, y: 5.8, z: -0.4, sy: 0.44, detail: d, seed: 15, sway, dark: 0.3 });
+  return b.geometry();
+}
+
 function canopyTree(detail) {
   const b = new MeshBuilder();
   b.tube(0.55, 0.3, 7.5, '#6d5840', { y: -0.6, sides: detail ? 6 : 3 });
@@ -123,6 +135,7 @@ function boulder(detail) {
 export const PLANTS = {
   palm: { make: palm, trunk: 0.35, near: 110, far: 1000 },
   canopy: { make: canopyTree, trunk: 0.6, near: 82, far: 1300 },
+  flame: { make: flameTree, trunk: 0.45, near: 90, far: 1200 },
   casuarina: { make: casuarina, trunk: 0.35, near: 85, far: 1000 },
   mangrove: { make: mangroveTree, trunk: 0.8, near: 85, far: 800 },
   banana: { make: banana, trunk: 0, near: 65, far: 240 },

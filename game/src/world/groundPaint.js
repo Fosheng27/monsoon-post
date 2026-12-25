@@ -8,9 +8,9 @@ import { HALF_WORLD } from './regions.js';
 
 const rgb = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
 const PAINT = Object.fromEntries(Object.entries({
-  seabed: '#c9bd8a', deepbed: '#3f7f86', sand: '#f2d89c', wetSand: '#d3b37a', meadow: '#86b84a', dryMeadow: '#b8bf58', forest: '#4c8f42',
-  jungle: '#2f7440', rock: '#8f8a86', highRock: '#b3a9ab', heath: '#a3a860', paddy: '#9bd24f', paddyGold: '#d9cf5a', paddyWater: '#6fa9a4',
-  mud: '#7a6a4c', mangroveGrass: '#6f9a55', townEarth: '#d8b98a', dock: '#b9b2a4', road: '#5d5b60', dirtRoad: '#b58a5a', verge: '#c4a06b',
+  seabed: '#c9bd8a', deepbed: '#3f7f86', sand: '#f2d89c', wetSand: '#d3b37a', meadow: '#86b84a', dryMeadow: '#b8bf58', forest: '#5a9a48',
+  jungle: '#3f8848', rock: '#8f8a86', highRock: '#b3a9ab', heath: '#a3a860', paddy: '#9bd24f', paddyGold: '#d9cf5a', paddyWater: '#6fa9a4',
+  mud: '#7a6a4c', mangroveGrass: '#6f9a55', townEarth: '#d8b98a', dock: '#b9b2a4', road: '#62625c', dirtRoad: '#b58a5a', verge: '#c4a06b',
 }).map(([k, v]) => [k, rgb(v)]));
 
 const mixInto = (out, paint, t) => {

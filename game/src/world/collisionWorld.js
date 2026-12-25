@@ -112,14 +112,14 @@ export class CollisionWorld {
 
   /** How far a ray along the ground travels before something tall blocks it, up to max. */
   clearDistance(x, y, z, dx, dz, max) {
-    for (let t = 1; t < max; t += 0.6) {
+    for (let t = 0.2; t < max; t += 0.35) {
       const px = x + dx * t;
       const pz = z + dz * t;
       for (const s of this.near(this.solids, px, pz)) {
         if (s.r !== undefined || y > s.top || y < s.bottom) continue;
         const u = (px - s.x) * s.cos - (pz - s.z) * s.sin;
         const v = (px - s.x) * s.sin + (pz - s.z) * s.cos;
-        if (Math.abs(u) < s.halfW + 0.3 && Math.abs(v) < s.halfD + 0.3) return t - 0.5;
+        if (Math.abs(u) < s.halfW + 0.3 && Math.abs(v) < s.halfD + 0.3) return t - 0.3;
       }
     }
     return max;

@@ -74,9 +74,11 @@ export class ChaseCamera {
     const flat = Math.cos(this.pitch);
     const [dx, dz] = [-Math.sin(this.yaw), -Math.cos(this.yaw)];
     const clear = this.collision.clearDistance(this.focus.x, this.focus.y, this.focus.z, dx, dz, want * flat + 0.6) / flat;
-    const reach = Math.min(want, Math.max(1.4, clear));
-    this.reach = lerp(this.reach, reach, ease(reach < this.reach ? 22 : 3.5, dt));
-    const side = this.view.side * Math.min(1, this.reach / 5);
+    const reach = Math.min(want, Math.max(0.35, clear));
+    this.reach = lerp(this.reach, reach, ease(reach < this.reach ? 60 : 3.5, dt));
+    const side = this.view.side * clamp((this.reach - 1.5) / 3.5);
+    /** Too close to see past the courier: the game hides them until there is room again. */
+    this.crowded = this.reach < 1.1;
     cam.position.set(
       this.focus.x + dx * flat * this.reach - Math.cos(this.yaw) * side,
       this.focus.y + Math.sin(this.pitch) * this.reach,

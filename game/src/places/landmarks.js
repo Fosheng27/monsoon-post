@@ -177,37 +177,70 @@ function stoneHeron(b) {
   return 3;
 }
 
-/** Long Amber: a freighter that a storm stood on end, and nobody dared push over. */
-function standingShip(b) {
-  b.rock(13, '#e8cf96', { y: -4, sy: 0.4, seed: 5, detail: 2 });
-  b.at(0, 0, 0, 0.5, () => {
-    const sections = [[0, 6.4, 5.4], [8, 7.6, 6], [20, 8, 6.2], [34, 8, 6.2], [46, 7.2, 5.4], [56, 4.8, 3.6], [63, 1.6, 1.4], [67, 0.25, 0.3]];
-    const tilt = (y) => y * 0.13;
-    for (let i = 0; i < sections.length - 1; i++) {
-      const [y0, w0, d0] = sections[i];
-      const [y1, w1, d1] = sections[i + 1];
-      const shell = new THREE.CylinderGeometry(1, 1, 1, 10, 1).translate(0, 0.5, 0);
-      const p = shell.attributes.position;
-      for (let k = 0; k < p.count; k++) {
-        const top = p.getY(k) > 0.5;
-        p.setXYZ(k, p.getX(k) * (top ? w1 : w0) + tilt(top ? y1 : y0), top ? y1 : y0, p.getZ(k) * (top ? d1 : d0));
-      }
-      shell.computeVertexNormals();
-      b.add(shell, i < 2 ? '#a4482f' : i < 5 ? '#24506e' : '#fff1d6', { dark: 0.1 });
+// Half-outline of the freighter's hull, keel to deck edge: [share of beam, share of depth].
+const HULL = [[0, -1], [0.62, -0.92], [0.94, -0.55], [1, -0.1], [1, 0.55], [1.03, 1]];
+
+/** One painted strip of hull plating, running from stern (y = 0) to bow. */
+function platingStrip(from, to, sections, side) {
+  const position = [];
+  for (let i = 0; i < sections.length - 1; i++) {
+    const at = (section, k) => [side * HULL[k][0] * section[1], section[0] + (section[0] > 40 ? (HULL[k][1] + 1) * section[3] : 0), HULL[k][1] * section[2]];
+    for (let k = from; k < to; k++) {
+      const [p, q, r, t] = [at(sections[i], k), at(sections[i], k + 1), at(sections[i + 1], k), at(sections[i + 1], k + 1)];
+      const quad = side > 0 ? [p, r, q, q, r, t] : [p, q, r, r, q, t];
+      position.push(...quad.flat());
     }
-    for (const y of [16, 45]) b.tube(8.35, 8.35, 1, '#fff1d6', { y, x: tilt(y), sides: 20, sz: 6.5 });
-    b.box(9, 11, 6, '#fff1d6', { x: tilt(12), y: 8, z: 7.4, rz: -0.13 });
-    b.box(7, 5, 4, '#f4b52e', { x: tilt(20), y: 19, z: 7.6, rz: -0.13 });
-    b.tube(1.9, 1.7, 7, '#e4573d', { x: tilt(17), y: 15, z: 10, rx: Math.PI / 2 });
-    b.tube(1.95, 1.95, 1.4, '#23303f', { x: tilt(17), y: 15, z: 16, rx: Math.PI / 2 });
-    b.beam([tilt(38), 38, 5], [tilt(44), 41, 21], 0.35, '#e9d6a8');
-    b.beam([tilt(50), 52, 4], [tilt(44), 41, 21], 0.08, '#3a2c28');
-    for (let i = 0; i < 9; i++) for (const s of [-1, 1]) b.ball(0.62, '#ffd98a', { x: tilt(22 + i * 2.8) + s * 6.3, y: 22 + i * 2.8, z: 3.9, glow: 1.9, detail: 8 });
-    for (const s of [-1, 1]) b.beam([tilt(54) + s * 4.6, 54, 2.6], [tilt(47) + s * 5.8, 45.5, 5], 0.4, '#23303f');
-    lanternString(b, [tilt(44), 41, 21], [22, 3, 27], 11, 3);
-    lanternString(b, [tilt(44), 41, 21], [-17, 3, 30], 11, 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Long Amber: a freighter that a storm stood on its stern, and nobody dared push over. */
+function standingShip(b) {
+  b.rock(15, '#e8cf96', { y: -4, sy: 0.42, seed: 5, detail: 2 });
+  // height along the hull, half beam, half depth, how far the bow rakes forward
+  const sections = [[-4, 7.6, 6.4, 0], [6, 9.2, 6.8, 0], [18, 9.8, 7, 0], [36, 9.8, 7, 0], [47, 8.6, 7, 0.6], [56, 6, 7.1, 1.8], [63, 2.9, 7.2, 3], [67, 0.2, 7.3, 4]];
+  const tilt = 0.12;
+  const lean = (draw) => {
+    b.stack.push(b.stack.at(-1).clone().multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.07, 0, tilt))));
+    draw();
+    b.stack.pop();
+  };
+  lean(() => {
+    for (const side of [-1, 1]) {
+      b.add(platingStrip(0, 3, sections, side), '#b2442f', { dark: 0.3 });
+      b.add(platingStrip(3, 4, sections, side), '#fff1d6', { dark: 0 });
+      b.add(platingStrip(4, 5, sections, side), '#24506e', { dark: 0.1 });
+    }
+    b.box(18.6, 52, 0.8, '#b98a58', { y: -4, z: 5.4 });
+    b.box(9, 11, 0.8, '#b98a58', { y: 47, z: 5.6 });
+    for (const y of [24, 34, 44]) {
+      b.box(11, 7, 2.2, '#4f7f86', { y: y - 3.5, z: 6.6 });
+      b.box(11.6, 0.6, 2.6, '#fff1d6', { y: y - 0.3, z: 6.6 });
+    }
+    b.box(16.5, 8, 9, '#fff1d6', { y: 2, z: 10 });
+    b.box(14, 6.5, 8, '#fff6e4', { y: 2.8, z: 17 });
+    b.box(17.5, 4.4, 4.4, '#f4b52e', { y: 4, z: 22.4 });
+    for (const [z, w] of [[8, 7], [11.6, 7], [16, 6], [19, 6]]) for (let i = 0; i < 5; i++) b.box(1.5, 0.3, 1.5, '#ffd98a', { x: ((i - 2) * w) / 2.6, y: 10 - (z > 14 ? 0.7 : 0), z, glow: 1.8 });
+    b.tube(2, 1.8, 8, '#e4573d', { y: 5, z: 26, rx: Math.PI / 2, sides: 14 });
+    b.tube(2.1, 2.1, 1.6, '#23303f', { y: 5, z: 32, rx: Math.PI / 2, sides: 14 });
+    for (const y of [29, 39]) {
+      b.beam([0, y, 5], [0, y, 25], 0.42, '#f4b52e');
+      for (const s of [-1, 1]) b.beam([0, y, 9], [s * 6.5, y + 7, 21], 0.24, '#e9d6a8');
+      b.beam([-3.4, y, 18], [3.4, y, 18], 0.22, '#f4b52e');
+      b.ball(0.8, '#ffcf6e', { y, z: 25.4, glow: 2.4 });
+    }
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 10; i++) b.ball(0.62, '#ffd98a', { x: s * 9.75, y: 10 + i * 3.1, z: 1.4, glow: 1.9, detail: 8 });
+      b.beam([s * 5.6, 55, 3.5], [s * 6.9, 45, 3.8], 0.34, '#23303f');
+      b.beam([s * 5.4, 45, 3.8], [s * 8.4, 45, 3.8], 0.4, '#23303f');
+    }
+    lanternString(b, [0, 39, 25], [20, 0, 34], 12, 3);
+    lanternString(b, [0, 39, 25], [-20, 1, 34], 12, 3);
   });
-  return 9;
+  return 11;
 }
 
 /** Ironheron Docks: the last working crane in the isles, bent like a praying insect. */
@@ -258,7 +291,7 @@ export class Landmarks {
     for (const spec of LANDMARKS) {
       const near = world.roads.nearestAnywhere(spec.x, spec.z).p;
       const turn = spec.id === 'windgate' ? Math.atan2(near.dx, near.dz) : Math.atan2(near.x - spec.x, near.z - spec.z);
-      const side = spec.id === 'heron' ? 1.2 : 0;
+      const side = { heron: 1.2, ship: 0.75 }[spec.id] ?? 0;
       const y = spec.id === 'heron' ? -0.6 : spec.id === 'windgate' ? near.y : world.field.sample(spec.x, spec.z);
       spec.y = y;
       const holder = new THREE.Group();

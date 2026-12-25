@@ -21,8 +21,9 @@ function tilingNoiseTexture(size = 256) {
   const cells = 8;
   const seamless = (x, y, seed, scale) => {
     const f = (u, v) => layeredNoise(u * scale, v * scale, 4, seed);
-    const tx = x / cells;
-    const ty = y / cells;
+    const fade = (t) => t * t * (3 - 2 * t);
+    const tx = fade(x / cells);
+    const ty = fade(y / cells);
     return (f(x, y) * (1 - tx) + f(x - cells, y) * tx) * (1 - ty) + (f(x, y - cells) * (1 - tx) + f(x - cells, y - cells) * tx) * ty;
   };
   for (let j = 0; j < size; j++) {

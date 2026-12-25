@@ -118,7 +118,7 @@ export class Courier {
       const rise = clamp((this.collision.field.sample(p.x + v.x, p.z + v.z) - ground) * 0.12, 0, 1.6);
       v.y += (-2.3 - (running ? 1.4 : 0) + rise - v.y) * ease(3.2, dt);
     } else if (swimming) {
-      v.y += ((surface - 1.12 - p.y) * 5 - v.y) * ease(5, dt);
+      v.y += ((surface - 0.95 - p.y) * 5 - v.y) * ease(5, dt);
     } else if (!this.grounded) {
       v.y -= GRAVITY * dt;
     }

@@ -19,7 +19,7 @@ button:hover, button:focus-visible { background: #b93422; outline: 3px solid var
 .meter { display: none; height: 7px; margin-top: 8px; border-radius: 4px; background: #d9cdb2; }
 .meter.on { display: block; }
 .meter i { display: block; height: 100%; border-radius: 4px; background: var(--teal); }
-.compass { position: absolute; left: 50%; top: 14px; width: 480px; height: 56px; transform: translateX(-50%); }
+.compass { position: absolute; left: 50%; top: 14px; width: 480px; height: 56px; transform: translateX(-50%); background: linear-gradient(90deg, transparent, rgba(16, 34, 54, .5) 22% 78%, transparent); }
 .clock, .purse, .speed { position: absolute; color: var(--paper); background: rgba(22, 40, 60, .78); border-radius: 12px; }
 .clock { right: 22px; top: 20px; width: 218px; padding: 9px 14px 12px; }
 .clock > div:first-child { display: flex; justify-content: space-between; align-items: baseline; }
@@ -45,7 +45,7 @@ button:hover, button:focus-visible { background: #b93422; outline: 3px solid var
 .speed span { font-size: 13px; opacity: .8; }
 .prompt { position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%); display: flex; gap: 11px; align-items: center; padding: 9px 18px 9px 11px; border-radius: 12px; background: var(--paper); font-size: 18px; font-weight: 700; box-shadow: 0 6px 20px rgba(10, 25, 40, .35); opacity: 0; transition: opacity .15s; white-space: nowrap; }
 .prompt.on { opacity: 1; }
-.hint { position: absolute; left: 50%; bottom: 34px; max-width: 620px; transform: translateX(-50%); padding: 8px 16px; border-radius: 10px; color: var(--paper); background: rgba(22, 40, 60, .78); opacity: 0; transition: opacity .5s; white-space: nowrap; }
+.hint { position: absolute; left: 46%; bottom: 34px; max-width: 620px; transform: translateX(-50%); padding: 8px 16px; border-radius: 10px; color: var(--paper); background: rgba(22, 40, 60, .78); opacity: 0; transition: opacity .5s; white-space: nowrap; }
 .hint.on { opacity: 1; }
 .hint kbd { background: var(--paper); color: var(--ink); }
 .toasts { position: absolute; left: 50%; top: 84px; transform: translateX(-50%); display: grid; gap: 7px; justify-items: center; }

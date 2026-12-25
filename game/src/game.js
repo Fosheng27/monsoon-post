@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { Boat } from './actors/boat.js';
 import { Courier } from './actors/courier.js';
+import { DustAndSpray } from './actors/dustAndSpray.js';
 import { Islanders } from './actors/islanders.js';
 import { Travel } from './actors/travel.js';
 import { Van } from './actors/van.js';
@@ -86,6 +87,7 @@ export class Game {
     this.gulls = new Gulls(scene);
     this.fireflies = new Fireflies(scene, this.field);
     this.traffic = new IslandTraffic(world);
+    this.dust = new DustAndSpray(scene);
     this.mode = 'foot';
   }
 
@@ -104,7 +106,11 @@ export class Game {
     this.navigation = new Navigation(this);
     this.interactions = new Interactions(this);
     this.player.onStep = (p, speed) => this.audio.footstep(speed, this.field.sample(p.x, p.z) < 0.2);
-    this.player.onLand = (speed) => speed > 5 && this.audio.thud(speed * 0.5);
+    this.player.onLand = (speed) => {
+      if (speed < 5) return;
+      this.audio.thud(speed * 0.5);
+      this.dust.land(this.player.position);
+    };
     this.van.onBump = (force) => {
       this.audio.thud(force);
       this.chase.shake = Math.min(1, force * 0.09);
@@ -139,14 +145,17 @@ export class Game {
     journey.lit.forEach((id) => this.lighthouses.light(id, true));
     const spot = this.world.spots.town;
     const dock = this.world.docks[0];
-    this.travel.putVanOnRoad(spot.x + 12, spot.z);
+    // A new season opens west of the post office: van ahead, shop on the right, clock tower beyond.
+    const kerb = this.roads.nearestAnywhere(spot.x - 17, spot.z).p;
+    const east = Math.atan2(kerb.dx, kerb.dz) + (kerb.dx < 0 ? Math.PI : 0);
+    this.van.place(kerb.x - Math.cos(east) * 1.9, kerb.z + Math.sin(east) * 1.9, east);
     if (journey.van) this.van.place(...journey.van);
     this.boat.place(...(journey.boat ?? [dock.x, dock.z, dock.yaw]));
     this.mode = 'foot';
     if (journey.player) this.player.place(...journey.player);
     else {
-      const [x, z] = [this.van.position.x + Math.cos(this.van.yaw) * 2.8, this.van.position.z - Math.sin(this.van.yaw) * 2.8];
-      this.player.place(x, z, Math.atan2(spot.x - x, spot.z - z));
+      const back = this.roads.nearestAnywhere(spot.x - 25, spot.z).p;
+      this.player.place(back.x, back.z + 0.6, east);
     }
     this.mode = journey.mode ?? 'foot';
     this.chase.snapTo(this.body.position, this.body.yaw);
@@ -314,6 +323,7 @@ export class Game {
       this.traffic.update(step, van, this.body.position);
       this.islanders.update(step, this.time, this.body.position);
       this.travel.update(step);
+      this.dust.update(step, this);
     }
     this.lights.update(dt);
     if (this.playing) {
@@ -328,6 +338,7 @@ export class Game {
     this.world.floats.update(this, this.time);
     const mode = this.mode === 'foot' && player.state === 'glide' ? 'glide' : this.mode;
     this.chase.update(dt, control, { mode, position: this.body.position, heading: this.body.yaw, speed: this.body.speed });
+    this.player.model.root.visible = this.mode !== 'foot' || !this.chase.crowded;
     this.showWorld(dt, journey);
     this.audio.update(dt, this);
   }

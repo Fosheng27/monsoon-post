@@ -149,15 +149,36 @@ export class FullMap {
       g.fillText(text, x, y);
     };
     const symbols = mapSymbols(game);
+    // Labels look for a free spot around their symbol: below, above, then to either side.
+    const taken = symbols.map((s) => {
+      const [x, y] = project(s.x, s.z);
+      const r = s.size * 0.5;
+      return [x - r, y - r, x + r, y + r];
+    });
+    const label = (text, x, y, gap, height, font, color) => {
+      g.font = font;
+      const half = g.measureText(text).width / 2 + 3;
+      const spots = [[0, gap], [0, -gap], [half + gap * 0.7, 0], [-half - gap * 0.7, 0], [0, gap * 1.8], [0, -gap * 1.8], [half, gap * 1.3], [-half, gap * 1.3], [0, gap * 2.6], [0, -gap * 2.6]];
+      const box = ([dx, dy]) => [x + dx - half, y + dy - height / 2, x + dx + half, y + dy + height / 2];
+      const spot = spots.find((o) => {
+        const b = box(o);
+        return !taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
+      }) ?? spots[0];
+      taken.push(box(spot));
+      write(text, x + spot[0], y + spot[1], font, color);
+    };
     for (const s of symbols) {
       const [x, y] = project(s.x, s.z);
       drawIcon(g, s.kind, x, y, s.size * (1 + (this.zoom - 1) * 0.15), s);
-      if (s.kind === 'light') write(s.label.replace(' Light', ''), x, y + 22, 'italic 13px Georgia, serif', s.lit ? '#ffe28a' : '#e8edf2');
-      else if (s.label && this.zoom > 1.6) write(s.label, x, y + 22, '12px "Trebuchet MS", sans-serif', '#fff');
     }
     for (const r of REGIONS) {
       const [x, y] = project(r.x, r.z);
-      write(r.name, x, y + 40 * Math.min(this.zoom, 1.6), '700 17px Georgia, serif', r.tint);
+      label(r.name, x, y, 26, 22, '700 21px Georgia, serif', r.tint);
+    }
+    for (const s of symbols) {
+      const [x, y] = project(s.x, s.z);
+      if (s.kind === 'light') label(s.label.replace(' Light', ''), x, y, 23, 16, 'italic 15px Georgia, serif', s.lit ? '#ffe28a' : '#e8edf2');
+      else if (s.label && this.zoom > 1.6) label(s.label, x, y, 21, 14, '13px "Trebuchet MS", sans-serif', '#fff');
     }
     if (game.navigation.goal) drawIcon(g, 'goal', ...project(game.navigation.goal.x, game.navigation.goal.z - 14 / this.scale), 32);
     drawIcon(g, 'player', ...project(game.body.position.x, game.body.position.z), 27, { turn: Math.PI - game.body.yaw });

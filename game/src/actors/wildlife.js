@@ -148,7 +148,7 @@ export class IslandTraffic {
         const side = (o.x - t.x) * Math.cos(yaw) - (o.z - t.z) * Math.sin(yaw);
         return ahead > 0 && ahead < 12 && Math.abs(side) < 2.2;
       });
-      t.speed += ((blocked ? 0 : 10) - t.speed) * ease(blocked ? 4 : 0.8, dt);
+      t.speed += ((blocked ? 0 : 13) - t.speed) * ease(blocked ? 4 : 0.8, dt);
       t.at += (t.way * t.speed * dt) / 4;
       const y = this.world.collision.groundAt(t.x, t.z, 1e5);
       const lift = this.world.collision.groundAt(t.x + Math.sin(yaw) * 1.5, t.z + Math.cos(yaw) * 1.5, 1e5) - this.world.collision.groundAt(t.x - Math.sin(yaw) * 1.5, t.z - Math.cos(yaw) * 1.5, 1e5);

@@ -6,6 +6,8 @@ import { HALF_WORLD, LANDMARKS, REGIONS, WORLD_SIZE } from '../world/regions.js'
 export const CHART = 1600;
 export const toChart = (v) => ((v + HALF_WORLD) / WORLD_SIZE) * CHART;
 
+const PAPER = [214, 196, 150];
+
 function terrainImage(field, paint) {
   const c = document.createElement('canvas');
   c.width = c.height = GRID;
@@ -26,7 +28,8 @@ function terrainImage(field, paint) {
         let shade = clamp(1.1 - light * -0.75, 0.5, 1.5);
         if (h > 12 && Math.floor(h / 20) !== Math.floor(Math.min(field.at(i + 1, j), field.at(i, j + 1)) / 20)) shade *= 0.84;
         const steep = clamp(Math.abs(light) * 1.2 - 0.5);
-        for (let q = 0; q < 3; q++) image.data[o + q] = lerp(paint.color[o + q], [150, 142, 138][q], steep) * shade * 1.04 + 8;
+        // Laid over warm paper, so roads and symbols stay the brightest things on the chart.
+        for (let q = 0; q < 3; q++) image.data[o + q] = lerp(lerp(paint.color[o + q], [150, 142, 138][q], steep), PAPER[q], 0.3) * shade * 0.86 + 6;
       }
       image.data[o + 3] = 255;
     }
