@@ -28,6 +28,7 @@ export class Surprises {
     if (this.isDone(id)) return false;
     game.journey.surprises.push(id);
     game.journey.coins += coins;
+    game.rewards.add(60, 'surprise');
     game.audio.chime('discover');
     game.ui.hud.banner(title, `${text}  (+${coins} coins)`);
     const p = game.body.position;

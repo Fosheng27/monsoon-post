@@ -1,7 +1,8 @@
 // Relighting the seven lights: oil, the winding of the lamp, the camera scene, and the last light of all.
 import * as THREE from '../../vendor/three.module.min.js';
 import { clamp, lerp, smoothstep } from '../core/mathTools.js';
-import { LIGHTHOUSES, REGIONS } from '../world/regions.js';
+import { LAMP_REGION } from '../places/townSpirit.js';
+import { LIGHTHOUSES, REGIONS, regionById } from '../world/regions.js';
 import { openToRelight } from './journey.js';
 
 const AUDIENCE = [
@@ -116,6 +117,19 @@ export class Lightkeeping {
     game.audio.cheer();
   }
 
+  /** One lamp changes a whole coast: its street hangs out lanterns, and a Lamp Run opens. */
+  openRegion(light) {
+    const { game } = this;
+    const id = LAMP_REGION[light.id];
+    game.world.spirit.refresh(game.journey);
+    game.fame.refresh();
+    const run = game.lampRuns.courses.find((c) => c.id === light.id);
+    const first = game.journey.lit.length === 1 ? 'Stop under the lantern arch and press E to race.' : 'Beat the clock for gold.';
+    game.moments.regionLit({ name: regionById(id).name, spot: game.world.spots[id], news: `New: ${run.name}. ${first}` });
+    game.rewards.add(200, 'lighthouse');
+    game.rewards.unveil();
+  }
+
   fromTheDoor({ tower }) {
     const { x, z, y } = tower.spec;
     const a = tower.facing + 0.42;
@@ -139,6 +153,7 @@ export class Lightkeeping {
     game.input.pressed.clear();
     game.chase.hold(null);
     game.ui.hud.hide(false);
-    if (light.last) game.ending.begin();
+    if (light.last) return game.ending.begin();
+    this.openRegion(light);
   }
 }

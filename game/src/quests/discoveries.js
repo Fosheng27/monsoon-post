@@ -156,6 +156,7 @@ export class Discoveries {
       if (journey.found.includes(d.id) || Math.hypot(d.x - p.x, d.z - p.z) > 15) continue;
       journey.found.push(d.id);
       journey.coins += 12;
+      game.rewards.add(40, 'discovery');
       game.audio.chime('discover');
       game.ui.hud.banner(d.name, `${d.text}  (+12 coins)`);
       game.save();

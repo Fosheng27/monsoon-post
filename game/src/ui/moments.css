@@ -1,0 +1,93 @@
+/* The great moments, the rank bar, the garage and the stamp book. */
+.rankbar { position: absolute; left: 272px; right: 376px; bottom: 20px; max-width: 520px; margin: 0 auto; box-sizing: border-box; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: baseline; padding: 6px 14px 9px; border-radius: 12px; color: var(--paper); background: rgba(22, 40, 60, .78); transition: opacity .3s; }
+.rankbar b { font: 700 17px Georgia, serif; color: var(--gold); white-space: nowrap; }
+.rankbar span { grid-row: 1; grid-column: 2; font-size: 14.5px; text-align: right; white-space: nowrap; }
+.rankbar i { grid-column: 1 / 3; height: 9px; border-radius: 5px; overflow: hidden; background: rgba(255, 255, 255, .2); }
+.rankbar u { display: block; height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, #1fae9f, #8cf0c4); transition: width .7s; }
+.rankbar em { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); padding: 3px 12px; border-radius: 9px; font: 700 18px "Trebuchet MS", sans-serif; color: #0c3b35; background: #8cf0c4; white-space: nowrap; opacity: 0; }
+.rankbar em.on { animation: gain 1.9s; }
+@keyframes gain { 0% { opacity: 0; transform: translate(-50%, 16px); } 12%, 75% { opacity: 1; transform: translate(-50%, -5px); } 100% { opacity: 0; transform: translate(-50%, -22px); } }
+.narrow .rankbar { left: 226px; bottom: 16px; }
+.hint.on ~ .rankbar, .hud.talking .rankbar { opacity: 0; }
+
+.moment { position: absolute; inset: 0; pointer-events: none !important; color: var(--ink); }
+.moment h2 { margin: 0; font: 700 38px/1.05 Georgia, serif; }
+.moment em { font-style: normal; font-weight: 700; color: #7a4a35; }
+.hud.blank { visibility: hidden; }
+.moment .skip { position: absolute; right: 26px; bottom: 20px; margin: 0; padding: 6px 14px; border-radius: 10px; color: var(--paper); background: rgba(22, 40, 60, .7); }
+.moment.left .sheet { position: absolute; left: 44px; top: 50%; width: 430px; transform: translateY(-50%); padding: 16px 24px 18px; animation: slide .32s cubic-bezier(.2, 1.5, .5, 1); }
+@keyframes slide { 0% { left: -460px; } }
+.slots { display: flex; gap: 14px; justify-content: center; margin: 6px 0 2px; }
+.slots b { position: relative; font: 92px/1 Georgia, serif; color: #dccfae; }
+.slots b.won { color: #f5a60a; text-shadow: 0 3px 0 #b06a00; animation: land .34s cubic-bezier(.2, 1.6, .5, 1); }
+.slots b.won::after { content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; border-radius: 50%; border: 8px solid #ffd45e; transform: translate(-50%, -50%) scale(9); opacity: 0; animation: ring .5s; }
+.slots b.missed { color: #cbbf9f; }
+@keyframes land { 0% { transform: scale(3.6) rotate(-50deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
+@keyframes ring { 0% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(9); opacity: 0; } }
+.moment ul { display: flex; justify-content: space-between; margin: 0 0 8px; padding: 0; list-style: none; font-size: 15px; font-weight: 700; color: #8a8270; }
+.moment ul .won { color: #0e7468; }
+.moment dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; margin: 0; padding: 8px 0 6px; border-top: 1px dashed #c9b88f; }
+.moment dl div { display: flex; justify-content: space-between; align-items: center; }
+.moment dt { font-size: 17px; font-weight: 700; color: #5e594d; }
+.moment dd { margin: 0; font: 700 33px/1.1 "Trebuchet MS", sans-serif; font-variant-numeric: tabular-nums; }
+.moment dd.coins { color: #b06a00; }
+.moment .fuel { grid-column: 1 / 3; gap: 14px; }
+.moment .fuel dd { flex: 1; }
+.moment .fuel i { display: block; height: 15px; border-radius: 8px; overflow: hidden; background: #d9cdb2; }
+.moment .fuel b { display: block; height: 100%; width: 0; border-radius: 8px; background: linear-gradient(90deg, #ff8a2e, #ffd45e); }
+.moment .late { margin: 8px 0 0; min-height: 74px; opacity: 0; transition: opacity .25s; }
+.moment .late.on { opacity: 1; }
+.moment strong { display: block; width: fit-content; margin: 0 0 6px; padding: 4px 14px; border-radius: 8px; background: #d8432f; color: #fff; font-size: 19px; }
+.moment .late.on strong { animation: land .3s; }
+.moment q { font: italic 17px/1.3 Georgia, serif; }
+.moment small { display: block; margin-top: 4px; font-size: 14.5px; font-weight: 700; color: #0e7468; }
+.moment .gift { color: var(--ink); background: linear-gradient(100deg, #ffd45e, #fff3c9); border-radius: 16px; box-shadow: 0 12px 40px rgba(5, 18, 30, .5); }
+.moment .gift h2 { font-size: 48px; }
+.moment .gift p { margin: 8px 0 0; font-size: 18px; }
+.moment.rank { background: radial-gradient(circle at 26% 46%, rgba(255, 212, 94, .55), transparent 42%); }
+.moment.rank .sheet { position: absolute; left: 40px; top: 50%; width: 440px; transform: translateY(-50%); text-align: center; color: var(--paper); text-shadow: 0 2px 10px rgba(5, 18, 30, .95), 0 0 3px rgba(5, 18, 30, .9); }
+.moment.rank em { color: var(--gold); font-size: 21px; }
+.moment.rank h2 { font-size: 60px; animation: land .4s .25s backwards; }
+.moment.rank p { margin: 8px 0; font-size: 19px; }
+.moment.rank .gift { display: inline-block; padding: 8px 18px; text-shadow: none; font-weight: 700; }
+.badge { position: relative; width: 170px; height: 170px; margin: 0 auto 6px; animation: land .45s cubic-bezier(.2, 1.6, .5, 1); }
+.badge i { position: absolute; inset: 0; background: repeating-conic-gradient(#d8432f 0 15deg, #ffd45e 15deg 30deg); border-radius: 50%; animation: spin 14s linear infinite; box-shadow: 0 0 44px rgba(255, 212, 94, .8); }
+.badge b { position: absolute; inset: 20px; border-radius: 50%; background: #23446b; color: var(--gold); font: 96px/126px Georgia, serif; text-shadow: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.moment.saved { display: grid; justify-items: center; align-content: start; padding-top: 118px; box-sizing: border-box; text-align: center; animation: leave .4s 1.9s forwards; }
+.moment.saved h2 { font: italic 700 84px/1 "Trebuchet MS", sans-serif; color: #ffd45e; -webkit-text-stroke: 3px #1d2f45; text-shadow: 0 6px 0 #1d2f45; animation: land .3s; }
+.moment.saved p { margin: 10px 0; padding: 6px 18px; border-radius: 10px; font-size: 22px; font-weight: 700; color: var(--paper); background: rgba(22, 40, 60, .85); }
+@keyframes leave { to { opacity: 0; } }
+.moment.low > div { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); width: 760px; max-width: 92%; text-align: center; color: var(--paper); text-shadow: 0 2px 12px rgba(5, 18, 30, .95), 0 0 4px rgba(5, 18, 30, .9); }
+.moment.low h2 { font-size: 52px; color: var(--gold); }
+.moment.low p { margin: 8px 0 0; font-size: 22px; font-weight: 700; }
+
+/* Garage and stamp book: one album with two pages. */
+.album { position: absolute; left: 30px; top: 50%; width: 560px; max-height: calc(100% - 40px); box-sizing: border-box; overflow: auto; transform: translateY(-50%); padding: 12px 20px 14px; }
+.album.book { left: 50%; width: min(1100px, calc(100% - 40px)); transform: translate(-50%, -50%); }
+.album header { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+.album header h2 { flex: 1; margin: 0; font: 700 27px Georgia, serif; }
+.album header button { padding: 7px 14px; font-size: 16px; background: var(--blue); }
+.album header button.now { background: var(--ink); }
+.album h3 { margin: 9px 0 4px; font-size: 15px; color: #7a4a35; }
+.album .row { display: flex; gap: 8px; }
+.album .row button { flex: 1; min-width: 0; padding: 8px 6px; font-size: 15.5px; color: var(--ink); background: #ecdfc0; line-height: 1.2; }
+.album .row button:hover:not(:disabled) { background: #ffe9ad; }
+.album .row button.on { background: var(--teal); color: #fff; }
+.album .row button:disabled { opacity: .62; cursor: default; }
+.album .row small { display: block; font-size: 13px; font-weight: 400; }
+.album .swatch { display: block; height: 20px; margin-bottom: 5px; border-radius: 5px; }
+.album > p { margin: 9px 0 0; font-size: 15px; color: #5e594d; }
+.stamps { display: grid; grid-template-columns: repeat(11, 1fr); gap: 8px 7px; }
+.stamps div { padding: 5px 3px 4px; text-align: center; font-size: 13px; line-height: 1.12; font-weight: 700; color: #6b6558; border: 2px dashed #c9b88f; border-radius: 6px; }
+.stamps svg { display: block; width: 46px; height: 46px; margin: 0 auto 3px; opacity: .3; filter: grayscale(1); }
+.stamps .got { color: var(--ink); background: #fff; border: 2px solid #e8d9b0; box-shadow: 0 2px 6px rgba(10, 25, 40, .3); }
+.stamps .got svg { opacity: 1; filter: none; }
+.stamps .fresh { animation: land .5s; }
+.stamps em { display: block; font-style: normal; font-weight: 400; color: #0e7468; }
+.narrow .stamps { gap: 5px; }
+.narrow .stamps svg { width: 36px; height: 36px; margin-bottom: 1px; }
+.goalrow { display: none; }
+.goalrow.on { display: grid; }
+.banner.on ~ .toasts { top: 212px; }
+.narrow .banner.on ~ .toasts { top: 306px; }

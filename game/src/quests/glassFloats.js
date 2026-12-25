@@ -49,6 +49,7 @@ export class GlassFloats {
       if (Math.hypot(s.x - p.x, s.z - p.z) < 2.6 && Math.abs(s.y - p.y - 1) < 3) {
         journey.floats.push(i);
         journey.coins += 4;
+        game.rewards.add(15, 'glass float');
         game.audio.chime('float');
         game.ui.hud.toast(`Glass float ${journey.floats.length} of ${FLOAT_COUNT}   +4 coins`, 'good');
       }

@@ -51,6 +51,8 @@ export class Courier {
     this.waveTime = 0;
     this.cheerTime = 0;
     this.landed = 0;
+    /** Where the courier stands while a moment lasts, or null. */
+    this.showOff = null;
     /** Set by the game close to a counter: the parcel comes off the back and into the arms. */
     this.inHands = false;
   }
@@ -210,6 +212,15 @@ export class Courier {
     const t = this.parcelSwing;
     // It swings round the shoulder, not through the courier.
     p.set(Math.sin(t * Math.PI) * 0.42, lerp(0.09, 0.02, t), lerp(-0.31, 0.37, t));
+  }
+
+  /** Out of the seat for a moment of glory: standing at a spot, arms up. */
+  standAt(spot, facing, dt, time) {
+    this.waveTime = Math.max(0, this.waveTime - dt);
+    posePerson(this.model, dt, { time, cheer: this.cheerTime, wave: this.waveTime });
+    this.kite.visible = false;
+    this.model.root.position.set(spot.x, spot.y, spot.z);
+    this.model.root.rotation.set(0, facing, 0);
   }
 
   sitIn(vehicle, seat, dt, time) {

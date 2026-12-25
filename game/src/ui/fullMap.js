@@ -80,7 +80,7 @@ export class FullMap {
     navigation.plan();
     this.root.querySelector('.lamps').innerHTML = LIGHTHOUSES.map((l) => `<i class="${journey.lit.includes(l.id) ? 'lit' : ''}" title="${l.name}"></i>`).join('') + `<span>${journey.lit.length} of ${LIGHTHOUSES.length} lights burning</span>`;
     const list = this.root.querySelector('.tasks');
-    list.replaceChildren(...navigation.tasks().slice(0, 7).map((t) => {
+    list.replaceChildren(...navigation.tasks().filter((t, i, all) => t.kind !== 'run' || all.length < 8 || t.id === journey.tracked).slice(0, 7).map((t) => {
       const li = document.createElement('li');
       li.className = t.id === navigation.task?.id ? 'on' : '';
       li.innerHTML = `<b>${t.title}</b><span>${t.detail}</span>`;

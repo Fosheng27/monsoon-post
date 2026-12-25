@@ -48,6 +48,7 @@ export class PostService {
       disabled: full,
       pick: () => this.collect(job, person),
     }));
+    choices.push({ label: 'Back to the road', pick: () => {} });
     const night = journey.hour > 17.2 || journey.hour < 6;
     choices.push({ label: night ? 'Rest here until dawn' : 'Rest here until dusk', note: 'Time passes; so does the monsoon', pick: () => game.rest(night ? 6.4 : 17.4) });
     const text = !offers.length ? person.idle : full ? `Your bag is full, ${journey.bag.length} of ${bagSize(journey)}. Deliver a parcel first, then come back.` : offers.length > 1 ? 'Two parcels waiting. Take whichever suits your road.' : 'One parcel waiting for a steady pair of hands.';
@@ -100,26 +101,30 @@ export class PostService {
     if (journey.tracked === `deliver:${job.id}`) journey.tracked = null;
     game.firstRound.delivered();
     game.audio.chime('deliver');
-    this.celebrate(job.to, pay, stars);
-    game.ui.dialog.open({
-      speaker: person.name, role: person.role, text: job.thanks, reward: `+${pay} coins   +1 lamp oil${lucky ? '   Rainbow bonus!' : ''}${parcel.ransom ? '   The Gulls kept half the postage' : ''}`, stars,
-      choices: [{ label: 'Any more mail?', pick: () => this.talk(job.to) }, { label: 'Back to the road', pick: () => {} }],
-    });
+    game.world.spirit.refresh(journey);
+    game.fame.refresh();
+    this.counter = null;
+    game.renderer.toneMappingExposure = 1;
+    this.cheer(job.to);
+    const { from, to } = { from: game.stunts.boost, to: game.stunts.tank };
+    game.stunts.fill(1);
+    const note = [lucky && 'Rainbow bonus', parcel.ransom && 'The Gulls kept half the postage', '+1 lamp oil'].filter(Boolean).join('. ');
+    game.moments.delivery({ ...stars, item: job.item, who: person.name, thanks: job.thanks, note, coins: pay, fuel: { from: from / to, to: 1 } });
+    game.rewards.add(100 + stars.stars * 40);
+    game.rewards.unveil();
+    game.moments.then(() => this.offersAt(job.to).length && this.talk(job.to));
     game.afterBagChange();
     game.save();
   }
 
-  /** Paper in the air, arms up, and a postmark on the whole affair. */
-  celebrate(region, pay, stars) {
+  /** Paper in the air and arms up all along the street. */
+  cheer(region) {
     const { game } = this;
     const keeper = game.islanders.byRegion[region];
-    const y = game.collision.groundAt(keeper.x, keeper.z, 1e5);
-    keeper.cheer = 3;
-    game.islanders.cheerNear(keeper.x, keeper.z, 26, 2.6);
-    game.player.waveTime = 2.4;
-    game.celebration.confetti(keeper.x, y + 1.9, keeper.z, 90);
+    keeper.cheer = 6;
+    game.islanders.cheerNear(keeper.x, keeper.z, 40, 5);
+    game.celebration.confetti(keeper.x, game.collision.groundAt(keeper.x, keeper.z, 1e5) + 1.9, keeper.z, 90);
     game.audio.cheer();
-    game.ui.hud.stamp(`+${pay} coins   +1 lamp oil`, stars.stars);
   }
 
   /** While someone talks, look them in the face. */
@@ -146,7 +151,7 @@ export class PostService {
   }
 
   /** The buildings around a counter, as drawn: awnings and steps block a view though nobody bumps into them. */
-  solidsNear(keeper, y) {
+  solidsNear(keeper, y, reach = REACH) {
     const at = new THREE.Vector3(keeper.x, y + 1, keeper.z);
     const sphere = new THREE.Sphere();
     const list = [];
@@ -154,7 +159,7 @@ export class PostService {
       if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.castShadow) return;
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       sphere.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
-      if (sphere.distanceToPoint(at) < REACH) list.push(o);
+      if (sphere.distanceToPoint(at) < reach) list.push(o);
     });
     return list;
   }

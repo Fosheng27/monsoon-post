@@ -44,7 +44,7 @@ export class Interactions {
         }
       }
     }
-    for (const option of game.surprises.options()) if (mode === 'foot' || Math.abs(game.body.speed) < 6) add(...option);
+    for (const option of [...game.surprises.options(), ...game.lampRuns.options()]) if (mode === 'foot' || Math.abs(game.body.speed) < 6) add(...option);
     return list.sort((a, b) => a.rank - b.rank);
   }
 

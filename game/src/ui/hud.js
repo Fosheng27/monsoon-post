@@ -7,6 +7,7 @@ import { PARCEL_COLORS } from '../actors/vanModel.js';
 import { drawIcon } from './mapPainter.js';
 import { withKeyCaps } from './keyCaps.js';
 import { MiniMap } from './miniMap.js';
+import { RankBar } from './rankBar.js';
 import { PlaceMarker } from './placeMarker.js';
 
 const metres = (d) => (d > 950 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`);
@@ -16,21 +17,21 @@ export class Hud {
     this.root = document.createElement('div');
     this.root.className = 'hud hidden';
     this.root.innerHTML = `
-      <section class="task airmail"><header><b class="title"></b><em class="distance"></em></header><p class="next"></p><p class="detail"></p><p class="goals"><span></span><span></span><span></span></p><div class="meter"><i></i></div><footer class="lesson"><span class="ticked"></span><small></small><i></i></footer></section>
+      <section class="task airmail"><header><b class="title"></b><em class="distance"></em></header><p class="next"></p><p class="detail"></p><p class="goals"><span></span><span></span><span></span></p><div class="meter"><i></i></div><footer class="lesson"><span class="ticked"></span><small></small><i></i></footer><footer class="lesson errand"><span class="ticked"></span><small></small><i></i></footer></section>
       <canvas class="compass" width="960" height="112"></canvas>
       <section class="clock"><div><b class="time"></b><span class="weather"></span></div><div class="season"><span></span><i><b></b></i></div></section>
       <section class="chip"><b></b><span></span></section>
-      <section class="stamp"><b>Delivered</b><em></em><span></span></section>
       <section class="combo"><b></b><span></span></section>
       <section class="boost"><kbd>Shift</kbd><i><b></b></i></section>
       <section class="purse"><div class="lamps"></div><p><b class="coins"></b> coins <b class="oil"></b> oil <b class="starcount"></b> \u2605</p><div class="bag"></div></section>
       <section class="speed"><b></b><span>km/h</span></section>
-      <div class="prompt"><kbd>E</kbd><span></span></div><div class="hint"></div><div class="help"></div><div class="look">Click the picture to look around with the mouse</div><div class="toasts"></div>
-      <div class="banner"><h2></h2><p></p></div>`;
+      <div class="prompt"><kbd>E</kbd><span></span></div><div class="hint"></div><div class="help"></div><div class="look">Click the picture to look around with the mouse</div>
+      <div class="banner"><h2></h2><p></p></div><div class="toasts"></div>`;
     parent.append(this.root);
     this.find = (s) => this.root.querySelector(s);
     this.miniMap = new MiniMap(this.root, chart);
     this.marker = new PlaceMarker(this.root);
+    this.rank = new RankBar(this.root);
     this.compass = this.find('.compass').getContext('2d');
     this.written = new Map();
     this.timer = 0;
@@ -78,18 +79,6 @@ export class Hud {
     if (!title) return;
     this.write('.chip b', title);
     this.write('.chip span', text);
-  }
-
-  /** The postmark that comes down when a parcel is handed over. */
-  stamp(text, stars = 1) {
-    this.find('.banner').classList.remove('on');
-    this.find('.toasts').replaceChildren();
-    const s = this.find('.stamp');
-    s.querySelector('span').textContent = text;
-    s.querySelector('em').innerHTML = `${'\u2605'.repeat(stars)}<i>${'\u2605'.repeat(3 - stars)}</i>`;
-    s.classList.remove('on');
-    void s.offsetWidth;
-    s.classList.add('on');
   }
 
   /** The boost tank beside the speed: how full, and whether it burns. */
@@ -166,6 +155,8 @@ export class Hud {
     this.root.classList.toggle('talking', game.busy);
     this.find('.look').classList.toggle('on', !game.input.locked && !game.busy);
     this.showTask(game.navigation, game.step, game.firstRound.progress);
+    this.showErrand(game.firstRound.active || game.gang.active ? null : game.stamps.line);
+    this.rank.update(game.rewards);
     this.showGoals(game.gang.active ? null : game.stars.live());
     this.write('.starcount', String(game.stars.total));
     this.showSeason(game);
@@ -208,6 +199,17 @@ export class Hud {
     this.write('.lesson .ticked', lesson.last ? `\u2713 ${lesson.last}` : 'Your first round');
     this.write('.lesson small', `Step ${lesson.step + 1} of ${lesson.count}`);
     this.find('.lesson i').style.setProperty('--done', `${(lesson.step / lesson.count) * 100}%`);
+  }
+
+  /** A short goal for the road, always one, always nearly done. */
+  showErrand(line) {
+    const box = this.find('.errand');
+    box.classList.toggle('on', !!line);
+    if (!line) return;
+    const { words, got, need, done } = line;
+    this.write('.errand .ticked', `${done ? '\u2713' : '\u25b8'} ${words}`);
+    this.write('.errand small', done ? '+40' : need > 99 ? `${Math.round((got / need) * 100)}%` : `${got}/${need}`);
+    box.querySelector('i').style.setProperty('--done', `${(got / need) * 100}%`);
   }
 
   showSeason({ journey, weather }) {

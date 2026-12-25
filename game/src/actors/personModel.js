@@ -6,7 +6,7 @@ import { joinParts, joint } from './personRig.js';
 const turned = (profile, sides = 14) => new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), sides);
 const DARK = '#23232c';
 
-const HATS = {
+export const HATS = {
   courier: (b, c) => {
     b.add(turned([[0.205, 0], [0.225, 0.05], [0.235, 0.1], [0.19, 0.15], [0.02, 0.165]], 16), c, { y: 0.255, z: -0.02, rx: -0.08, dark: 0.12 });
     b.tube(0.212, 0.212, 0.05, '#1f3f62', { y: 0.235, z: -0.02, rx: -0.08, sides: 16 });
@@ -264,5 +264,5 @@ export function createPerson(look) {
 
 export const COURIER_LOOK = {
   skin: '#c98a5e', coat: '#f4b52e', trim: '#fff0c9', legs: '#2b5a7c', shorts: true, boots: '#7a4428', hair: '#33201b', style: 'tail', outfit: 'jacket',
-  hat: 'courier', hatColor: '#2f6fa3', scarf: '#e8503a', bag: '#8f4f2b',
+  scarf: '#e8503a', bag: '#8f4f2b',
 };

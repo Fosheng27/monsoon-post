@@ -1,5 +1,5 @@
 // The title page and the pause menu: start, continue, volume, picture quality and the list of keys.
-const KEYS = [['W A S D', 'walk, drive, steer'], ['Mouse', 'look around'], ['Shift', 'boost in the van, run on foot'], ['Space', 'drift in the van, jump on foot'], ['E', 'talk, enter, relight'], ['Tab', 'next task'], ['M', 'chart'], ['V', 'call the van'], ['H', 'horn: gulls hate it'], ['T', 'show the hint again'], ['C', 'camera behind'], ['Esc', 'pause']];
+const KEYS = [['W A S D', 'walk, drive, steer'], ['Mouse', 'look around'], ['Shift', 'boost in the van, run on foot'], ['Space', 'drift in the van, jump on foot'], ['E', 'talk, enter, relight'], ['Tab', 'next task'], ['M', 'chart'], ['V', 'call the van'], ['H', 'horn: gulls hate it'], ['G', 'garage: paint, horn, hat'], ['B', 'stamp book'], ['T', 'show the hint again'], ['C', 'camera behind'], ['Esc', 'pause']];
 
 export class Menus {
   constructor(parent, game) {

@@ -83,7 +83,7 @@ export class GullGang {
     const { game } = this;
     const { journey, van, navigation } = game;
     const { task } = navigation;
-    if (game.mode !== 'van' || task?.kind !== 'deliver' || game.surprises.race.run || van.speed < 9 || !van.onRoad || !van.grounded || game.roads.nearest(van.position.x, van.position.z)?.road.cut) return;
+    if (game.mode !== 'van' || task?.kind !== 'deliver' || game.surprises.race.run || game.lampRuns.run || van.speed < 9 || !van.onRoad || !van.grounded || game.roads.nearest(van.position.x, van.position.z)?.road.cut) return;
     const parcel = journey.bag.find((b) => `deliver:${b.id}` === task.id);
     if (!parcel || !this.marked(parcel)) return;
     const first = !journey.gang.met;
@@ -210,14 +210,16 @@ export class GullGang {
   honk() {
     if (!this.active || this.horn > 0) return;
     const p = this.game.van.position;
-    const near = this.crew.filter((r) => Math.hypot(r.x - p.x, r.z - p.z) < HORN_REACH);
+    // A ship's horn carries twice as far as a van's.
+    const loud = this.game.journey.wear.horn === 'foghorn' ? 2 : 1;
+    const near = this.crew.filter((r) => Math.hypot(r.x - p.x, r.z - p.z) < HORN_REACH * loud);
     if (!near.length) return;
     this.horn = HORN_REST;
     if (this.trick === 'muffs') return this.say(TRICKS.muffs.boast[0]);
     for (const r of near) r.startle(0.9);
     this.game.audio.clonk();
     if (this.phase === 'approach' && !this.first) {
-      if (near.some((r) => Math.hypot(r.x - p.x, r.z - p.z) < SHOO_REACH)) return this.shooed();
+      if (near.some((r) => Math.hypot(r.x - p.x, r.z - p.z) < SHOO_REACH * loud)) return this.shooed();
       this.game.ui.hud.toast('Too soon! Let them come closer', 'warn');
     }
     if (this.phase === 'chase' && near.includes(this.thief) && this.catchable) this.rattle('Honk!');
@@ -238,6 +240,7 @@ export class GullGang {
     this.time = 0;
     game.stunts.trick(how === 'Shooed!' ? 'Gang shooed off' : 'Gang outrun', 400, 0.6);
     game.journey.coins += 6;
+    game.rewards.add(50, 'gang shaken off');
     game.ui.hud.banner(how, 'Not one feather on your parcel. (+6 coins)');
   }
 
@@ -297,12 +300,15 @@ export class GullGang {
     journey.gang.won++;
     journey.gang.mercy = Math.max(0, this.mercy - 1);
     game.stunts.trick('Parcel saved', 500, 1);
-    game.audio.chime('discover');
     game.audio.clonk();
-    game.celebration.confetti(thief.x, thief.root.position.y + 1.5, thief.z, 60, game.van.velocity);
+    game.celebration.confetti(thief.x, thief.root.position.y + 1.5, thief.z, 90, game.van.velocity);
     this.say('I want my mum!', 4);
     game.ui.hud.chip(null);
-    game.ui.hud.banner('Parcel saved!', `${thief.name} ${WINS[this.first ? 0 : Math.floor(Math.random() * WINS.length)]} (+${coins} coins, full boost)`);
+    const best = journey.records.catch;
+    const record = best && this.gone < best ? `NEW RECORD: caught in ${this.gone.toFixed(1)} s` : null;
+    journey.records.catch = Math.min(best ?? 999, this.gone);
+    game.moments.parcelSaved({ thief, record, line: `${thief.name} ${WINS[this.first ? 0 : Math.floor(Math.random() * WINS.length)]}  +${coins} coins, full boost` });
+    game.rewards.add(80, 'parcel saved');
     game.navigation.timer = 0;
     game.save();
   }

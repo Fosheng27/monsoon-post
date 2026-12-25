@@ -57,10 +57,10 @@ export class Celebration {
   }
 
   /** Lanterns rise one after another from around a place. */
-  releaseLanterns(field, x, z, spread = 60) {
+  releaseLanterns(field, x, z, spread = 60, within = 7) {
     for (const l of this.lanterns) {
       const [a, d] = [Math.random() * TAU, 8 + Math.sqrt(Math.random()) * spread];
-      Object.assign(l, { x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, wait: Math.random() * 7, rise: 2 + Math.random() * 1.8, sway: Math.random() * 6 });
+      Object.assign(l, { x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, wait: Math.random() * within, rise: 2 + Math.random() * 1.8, sway: Math.random() * 6 });
       l.ground = Math.max(0, field.sample(l.x, l.z)) + 1;
       l.y = -999;
     }

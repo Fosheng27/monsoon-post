@@ -74,6 +74,7 @@ export class LooseLetters {
   update(dt, playing) {
     const { game, mesh, pose } = this;
     const { van, body, time } = game;
+    const pull = game.rewards.has('magnet') ? 60 : 6;
     const p = body.position;
     let shown = 0;
     for (const row of this.rows) {
@@ -85,7 +86,7 @@ export class LooseLetters {
       if (near > SIGHT) continue;
       for (const l of row.letters) {
         if (l.gone) continue;
-        if (playing && near < 45 && (l.x - p.x) ** 2 + (l.z - p.z) ** 2 < 6 && Math.abs(l.y - p.y - 1.2) < 2.3) {
+        if (playing && near < 45 && (l.x - p.x) ** 2 + (l.z - p.z) ** 2 < pull && Math.abs(l.y - p.y - 1.2) < 2.3 + pull / 20) {
           this.take(row, l, van);
           continue;
         }

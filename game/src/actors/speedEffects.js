@@ -89,7 +89,12 @@ export class SpeedEffects {
     scene.add(this.streaks, this.trail);
   }
 
-  /** The colour of the fire: orange, or whatever the stars have earned. */
+  /** flame, confetti or rainbow: what the van leaves behind while it burns. */
+  setTrail(kind) {
+    this.kind = kind;
+    this.setFire(kind === 'confetti' ? '#ff6fae' : '#ff8a2e');
+  }
+
   setFire(color) {
     this.flames.material.uniforms.uHot.value.set(color);
     this.trail.material.uniforms.uHot.value.set(color);
@@ -97,14 +102,25 @@ export class SpeedEffects {
 
   update(dt, driving) {
     const { van } = this;
-    const lit = driving && van.boosting;
-    const want = !driving ? 0 : lit ? 1 : clamp((van.speed - 15) / 12) * 0.42;
+    this.showOff = Math.max(0, (this.showOff ?? 0) - dt);
+    const lit = (driving && van.boosting) || this.showOff > 0;
+    const want = !driving || this.showOff > 0 ? 0 : lit ? 1 : clamp((van.speed - 15) / 12) * 0.42;
     this.power += (want - this.power) * ease(lit ? 9 : 4, dt);
     this.streaks.visible = this.power > 0.03;
     this.streaks.material.uniforms.uPower.value = this.power;
     this.flames.group.visible = lit;
     for (const m of this.flames.group.children) m.scale.set(1, 1, 1.1 + Math.random() * 0.9);
     this.layTrail(dt, lit);
+    if (!lit) return;
+    if (this.kind === 'rainbow') {
+      for (const m of [this.flames.material, this.trail.material]) m.uniforms.uHot.value.setHSL((worldUniforms.uTime.value * 0.9) % 1, 1, 0.6);
+    } else if (this.kind === 'confetti') {
+      this.paperWait = (this.paperWait ?? 0) - dt;
+      if (this.paperWait > 0) return;
+      this.paperWait = 0.07;
+      const { position: p, yaw, velocity } = van;
+      this.onPaper?.(p.x - Math.sin(yaw) * 2.6, p.y + 0.5, p.z - Math.cos(yaw) * 2.6, velocity);
+    }
   }
 
   layTrail(dt, lit) {

@@ -7,7 +7,7 @@ const placeName = (leg) => leg.name ?? 'the blue light';
 function onFoot(game, task, leg, away) {
   const name = placeName(leg);
   if (game.player.swimming && leg.callVan) return ['swim', 'Swim to the nearest beach. Hold [Shift] to swim faster'];
-  if (leg.kind === 'van') return away < 4 ? ['van-door', 'Press [E] to get into the van'] : ['to-van', 'Walk to the orange van and press [E] to get in'];
+  if (leg.kind === 'van') return away < 4 ? ['van-door', 'Press [E] to get into the van'] : ['to-van', 'Walk to the van and press [E] to get in'];
   if (leg.kind === 'boat') return away < 5.2 ? ['boat-side', 'Press [E] to board the mail boat'] : ['to-boat', 'Walk along the pier to the mail boat and press [E]'];
   if (leg.callVan) return ['call-van', 'It is far on foot. Press [V] to call the van'];
   if (leg.kind === 'dock') return away < 7 ? ['ring-boat', 'Press [E] to ring for the mail boat'] : ['to-dock', `Walk to the end of ${name}, then press [E] to ring for the boat`];
@@ -61,6 +61,7 @@ function inVan(game, task, leg, away) {
   }
   if (away < 34) {
     const then = { dock: 'walk out along the pier', saddle: 'climb the Cloud Stair on foot', door: `walk to ${name}`, point: 'look around' }[leg.kind];
+    if (leg.kind === 'start') return away < 11 ? ['run-start', moving ? 'Stop under the arch with [S], then press [E]' : 'Press [E] to start the Lamp Run'] : ['drive', `Roll up to the lantern arch of ${name}`];
     return ['step-out', `${moving ? 'Stop with [S], press' : 'Press'} [E] to get out, then ${then}`];
   }
   if (noseBlocked(game)) return BACK_UP;
@@ -106,7 +107,7 @@ const HELP = {
   'boost': 'Hold the [Shift] key on the left of the keyboard while you hold [W]. The bar at the lower right shows how much is left.',
   'jump': 'Orange and white ramps stand in the middle of the main roads. Drive straight over one with some speed.',
   'dialog': 'Each line has a number in front. Press that number on the keyboard, or click the line. [Esc] closes the talk.',
-  'to-van': 'The van is orange and cream. Move the mouse until the blue arrow points up, then hold [W]. If you cannot reach it, walk to a road and press [V].',
+  'to-van': 'Look for the blue arrow over the van. Move the mouse until the blue arrow points up, then hold [W]. If you cannot reach it, walk to a road and press [V].',
   'van-door': 'Stand close to the side of the van and press [E] once.',
   'swim': 'Look around for land with the mouse, then hold [W]. The small map at the lower left shows the shore.',
   'call-van': 'Press [V] and the van is brought to the nearest road. Then walk to it and press [E].',

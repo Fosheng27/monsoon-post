@@ -37,6 +37,7 @@ export class Navigation {
       const door = this.game.lighthouses.byId(l.id).door;
       list.push({ id: `light:${l.id}`, kind: 'light', title: `Relight ${l.name}`, who: l.name, detail: `${l.oil ? `${l.oil} lamp oil` : 'The last light'}, ${l.reach === 'climb' ? 'then a 600 m climb on foot' : `by ${l.reach}`}`, x: door.x, z: door.z, byBoat: l.reach.includes('boat'), climb: l.reach === 'climb' });
     }
+    list.push(...this.game.lampRuns.tasks());
     const counters = [...new Set(JOBS.filter((j) => !journey.delivered.includes(j.id) && !journey.bag.some((b) => b.id === j.id)).map((j) => j.from))];
     for (const region of counters) {
       const spot = world.spots[region];
@@ -50,7 +51,7 @@ export class Navigation {
     const tasks = this.tasks();
     const tracked = tasks.find((t) => t.id === journey.tracked);
     if (tracked) return tracked;
-    const reach = (t) => Math.hypot(t.x - body.position.x, t.z - body.position.z) + { waypoint: -9e5, deliver: -6e5, light: -3e5, pickup: 0 }[t.kind] + (t.byBoat ? 1400 : 0) + (t.climb ? 2000 : 0);
+    const reach = (t) => Math.hypot(t.x - body.position.x, t.z - body.position.z) + { waypoint: -9e5, deliver: -6e5, light: -3e5, pickup: 0, run: 9e5 }[t.kind] + (t.byBoat ? 1400 : 0) + (t.climb ? 2000 : 0);
     return tasks.sort((a, b) => reach(a) - reach(b))[0] ?? null;
   }
 
@@ -96,7 +97,7 @@ export class Navigation {
     const from = game.body.position;
     const near = (o) => Math.hypot(o.x - from.x, o.z - from.z);
     const toTask = (d) => Math.hypot(d.x - task.x, d.z - task.z);
-    const there = { x: task.x, z: task.z, kind: { light: 'door', waypoint: 'point' }[task.kind] ?? 'person', name: task.who, id: task.id };
+    const there = { x: task.x, z: task.z, kind: { light: 'door', waypoint: 'point', run: 'start' }[task.kind] ?? 'person', name: task.who, id: task.id };
     if (game.mode === 'boat') {
       // The pier next to the task, or else a pier on the road, near both the boat and the task.
       let dock = docks.reduce((a, b) => (toTask(b) < toTask(a) ? b : a));
@@ -147,12 +148,13 @@ export class Navigation {
 
   update(dt) {
     this.timer -= dt;
-    if (this.game.gang.chasing) {
-      Object.assign(this, this.game.gang.chaseTask());
+    const led = this.game.gang.chasing ? this.game.gang : this.game.lampRuns.run ? this.game.lampRuns : null;
+    if (led) {
+      Object.assign(this, led.chaseTask());
       this.goal.label = this.goal.name;
       this.goal.distance = this.distance = Math.hypot(this.goal.x - this.game.body.position.x, this.goal.z - this.game.body.position.z);
       this.timer = 0;
-      return this.guide.update(this.game.lights.scene ? null : this.goal, this.route);
+      return this.guide.update(this.game.lights.scene || this.game.moments.busy || this.game.ui.album.isOpen ? null : this.goal, this.route);
     }
     this.watchDoorsteps();
     if (this.timer <= 0) {
@@ -161,7 +163,7 @@ export class Navigation {
       this.plan();
     }
     if (this.goal) this.follow(this.goal);
-    this.guide.update(this.game.lights.scene ? null : this.goal, this.route);
+    this.guide.update(this.game.lights.scene || this.game.moments.busy || this.game.ui.album.isOpen ? null : this.goal, this.route);
   }
 
   plan() {

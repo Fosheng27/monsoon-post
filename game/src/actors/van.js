@@ -2,6 +2,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { clamp, ease, lerp } from '../core/mathTools.js';
 import { SpeedEffects } from './speedEffects.js';
+import { VanPaint } from './vanPaint.js';
 import { createTrophies } from './vanTrophies.js';
 import { createVanModel } from './vanModel.js';
 
@@ -13,9 +14,10 @@ export class Van {
   constructor(scene, collision, water) {
     this.collision = collision;
     this.water = water;
-    const { root, body, wheels, parcels, wheelRing, brakes } = createVanModel();
+    const { root, body, shell, wheels, parcels, wheelRing, brakes } = createVanModel();
     Object.assign(this, { model: root, body, wheels, parcels, wheelRing, brakes });
     this.trophies = createTrophies(body);
+    this.paint = new VanPaint([shell, ...wheels.map((w) => w.spin)]);
     this.pose = 'drive';
     scene.add(root);
     this.headlight = new THREE.SpotLight('#ffe9bf', 0, 70, 0.62, 0.55, 1.1);
@@ -47,6 +49,9 @@ export class Van {
     this.greased = 0;
     this.leapt = false;
     this.onLeap = null;
+    /** The umbrella: owned, and open right now. */
+    this.canFloat = false;
+    this.floating = false;
   }
 
   place(x, z, yaw) {
@@ -137,6 +142,7 @@ export class Van {
     this.leap(fromX, fromZ);
     this.collide(s2, c2);
     this.helpFree(dt, input, s2, c2);
+    this.floating = this.canFloat && !this.grounded && !!input?.held.has('Space') && v.y < 2;
     this.standOnWheels(dt, s2, c2);
     this.rockBody(dt, (newAlong - (this.lastAlong ?? newAlong)) / dt, this.grounded ? this.steer * newAlong * Math.abs(newAlong) * 0.05 : 0);
     this.lastAlong = newAlong;
@@ -232,6 +238,7 @@ export class Van {
     const pitch = (bl + br - fl - fr) / 2 / WHEELBASE;
     const roll = (fl + bl - fr - br) / 2 / TRACK;
     v.y -= GRAVITY * dt;
+    if (this.floating) v.y = Math.max(v.y, lerp(v.y, -2.6, ease(7, dt)));
     p.y += v.y * dt;
     const slopeSpeed = clamp((floor - (this.lastFloor ?? floor)) / dt, -14, 14);
     this.lastFloor = floor;
@@ -265,7 +272,19 @@ export class Van {
     l.y = clamp(l.y + l.yV * dt, -0.2, 0.2);
   }
 
+  /** Up off the springs, straight from the road. */
+  hop() {
+    if (!this.grounded) return false;
+    this.velocity.y = 8.4;
+    this.position.y += 0.15;
+    this.grounded = false;
+    this.leapt = true;
+    return true;
+  }
+
   showModel(dt) {
+    this.paint.update(dt);
+    this.trophies.umbrella.visible = this.floating;
     const m = this.model;
     m.position.copy(this.position);
     const forward = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
@@ -284,9 +303,8 @@ export class Van {
     });
   }
 
-  showTrophies(stars) {
-    for (const id in this.trophies) this.trophies[id].visible = stars.has(id);
-    this.effects.setFire(stars.has('gold') ? '#b06bff' : '#ff8a2e');
+  showTrophies(worn) {
+    for (const id in worn) this.trophies[id].visible = !!worn[id];
   }
 
   showParcels(count) {

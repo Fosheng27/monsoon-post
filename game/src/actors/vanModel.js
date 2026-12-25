@@ -200,7 +200,8 @@ export function createVanModel() {
   drawFace(b);
   drawCab(b);
   drawRack(b);
-  body.add(b.mesh(materials.glossy));
+  const shell = b.mesh(materials.glossy);
+  body.add(shell);
   const [glass, wheelRing, brakes] = [glassPanes(), steeringWheel(), brakeLamps()];
   body.add(glass, wheelRing, brakes);
 
@@ -225,5 +226,5 @@ export function createVanModel() {
     root.add(steer);
     return { steer, spin, x, z };
   });
-  return { root, body, wheels, parcels, wheelRing, brakes };
+  return { root, body, shell, wheels, parcels, wheelRing, brakes };
 }

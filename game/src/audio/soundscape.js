@@ -126,6 +126,44 @@ export class Soundscape {
     }
   }
 
+  /** The van's own voice, whichever is fitted. */
+  horn(id = 'classic') {
+    if (id === 'rooster') {
+      const notes = [[620, 0, 0.13, 1.15], [780, 0.14, 0.12, 1.1], [980, 0.27, 0.6, 0.62]];
+      for (const [f, at, length, bend] of notes) for (const [k, type] of [[1, 'sawtooth'], [2.01, 'triangle']]) this.tone(f * k, at, length, 0.08 / k, type, bend);
+    } else if (id === 'foghorn') {
+      for (const [f, level] of [[78, 0.3], [117, 0.16], [156, 0.12], [79.5, 0.2]]) this.tone(f, 0, 1.5, level, 'sawtooth', 0.93);
+    } else this.chime('horn');
+  }
+
+  /** A star lands: each one higher and brighter than the last. */
+  star(i) {
+    const f = [523, 659, 1047][i];
+    this.tone(f, 0, 0.7, 0.2, 'triangle');
+    this.tone(f * 2, 0.02, 0.5, 0.1);
+    this.tone(f * 1.5, 0.05, 0.5, 0.07);
+    this.burst(2600, 0.12, 0.16, 'highpass');
+    this.tone(120, 0, 0.16, 0.25, 'sine', 0.5);
+  }
+
+  /** Brass: a flourish for a gift, a longer one for a win, the whole band for a promotion. */
+  fanfare(level) {
+    const tune = [[392, 0, 0.13], [523, 0.12, 0.13], [659, 0.24, 0.13], [784, 0.36, 0.5], [659, 0.62, 0.13], [784, 0.74, 0.13], [1047, 0.86, 1]].slice(0, [0, 4, 4, 7][level]);
+    for (const [f, at, length] of tune) {
+      this.tone(f, at, length, 0.085, 'sawtooth');
+      this.tone(f * 0.5, at, length, 0.06, 'square');
+      if (level > 1) this.tone(f * 1.26, at, length, 0.035, 'sawtooth');
+    }
+    if (level > 2) for (let i = 0; i < 10; i++) this.burst(300, 0.05 + i * 0.012, 0.05);
+  }
+
+  /** A rubber stamp on good paper. */
+  stamp() {
+    this.tone(150, 0, 0.12, 0.3, 'sine', 0.5);
+    this.burst(900, 0.07, 0.25);
+    this.tone(1319, 0.08, 0.35, 0.07);
+  }
+
   /** Boots sound different on planks, tarmac, sand, grass and in the shallows. */
   footstep(speed, surface) {
     const loud = 0.8 + speed * 0.09;

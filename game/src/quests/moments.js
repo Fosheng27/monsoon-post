@@ -1,0 +1,264 @@
+// The moments worth stopping for: a delivery, a saved parcel, a new rank, a gift, a region lit up. Short, and any key ends them.
+import * as THREE from '../../vendor/three.module.min.js';
+import { clamp, lerp } from '../core/mathTools.js';
+import { MomentCard } from '../ui/momentCard.js';
+
+const SKIP_KEYS = ['KeyE', 'Space', 'Enter', 'Escape'];
+const STARS_AT = [0.5, 0.95, 1.4];
+
+export class Moments {
+  constructor(game, uiRoot) {
+    this.game = game;
+    this.card = new MomentCard(uiRoot);
+    this.queue = [];
+    this.now = null;
+    this.after = null;
+    addEventListener('mousedown', () => (this.clicked = true));
+  }
+
+  /** The world waits for these; the end of a chase is over too quickly to need that. */
+  get busy() {
+    return !!this.now && !this.now.loose;
+  }
+
+  get active() {
+    return !!this.now || this.queue.length > 0;
+  }
+
+  /** How fast the world runs: a saved parcel is worth seeing slowly. */
+  get pace() {
+    return this.now?.pace?.(this.time) ?? 1;
+  }
+
+  reset() {
+    this.queue.length = 0;
+    this.after = null;
+    if (this.now) this.finish();
+  }
+
+  play(moment) {
+    this.queue.push(moment);
+    if (!this.now) this.advance();
+  }
+
+  /** What happens when the last one is over. */
+  then(run) {
+    if (this.active) this.after = run;
+    else run();
+  }
+
+  advance() {
+    this.now = this.queue.shift() ?? null;
+    this.time = 0;
+    this.clicked = false;
+    if (!this.now) return;
+    if (!this.now.loose) {
+      this.game.input.release();
+      this.game.input.pressed.clear();
+      this.game.ui.hud.hide(true);
+      this.game.ui.hud.root.classList.add('blank');
+      this.game.renderer.toneMappingExposure = 1.32;
+    }
+    this.now.start?.();
+    this.card.show(this.now.html, this.now.look);
+  }
+
+  finish() {
+    const { game, now } = this;
+    this.now = null;
+    now.end?.();
+    this.card.hide();
+    if (this.queue.length) return this.advance();
+    game.chase.hold(null);
+    if (now.loose) return;
+    game.ui.hud.hide(false);
+    game.ui.hud.root.classList.remove('blank');
+    game.renderer.toneMappingExposure = 1;
+    game.input.pressed.clear();
+    game.input.grab();
+    const { after } = this;
+    this.after = null;
+    after?.();
+  }
+
+  /** Runs on real time, whatever the world does. */
+  update(dt) {
+    const { now, game } = this;
+    if (!now) return;
+    this.time += dt;
+    now.update?.(this.time, dt);
+    if (now.shot) game.chase.hold(now.shot(this.time));
+    const pressed = !now.loose && this.time > 0.35 && (this.clicked || SKIP_KEYS.some((k) => game.input.pressed.has(k)));
+    this.clicked = false;
+    if (pressed || this.time > now.length) this.finish();
+  }
+
+  // ---- camera ----
+
+  /** Where to stand to see somebody's good side, with nothing in the way: the camera drifts round them from there. */
+  around(at, facing, reach, height, aside) {
+    const { collision, field } = this.game;
+    const solids = this.game.post.solidsNear(at, at.y, reach + 3).filter((m) => !this.belongs(m));
+    let best = null;
+    for (const turn of [0.6, -0.6, 0.85, -0.85, 0.35, -0.35, 1.15, -1.15, 1.6, -1.6, 2.2, -2.2, 2.8]) {
+      const a = facing + turn;
+      const [sin, cos] = [Math.sin(a), Math.cos(a)];
+      const clear = collision.clearDistance(at.x, at.y + 1.6, at.z, sin, cos, reach + 1);
+      const bank = Math.max(0, field.sample(at.x + sin * reach, at.z + cos * reach) - at.y - height * 0.6);
+      const eye = new THREE.Vector3(at.x + sin * reach, at.y + height, at.z + cos * reach);
+      const to = new THREE.Vector3(at.x, at.y + 1.3, at.z).sub(eye);
+      const far = to.length();
+      const hidden = new THREE.Raycaster(eye, to.normalize(), 0.1, far - 1.6).intersectObjects(solids, false).length;
+      const score = Math.min(0, clear - reach) * 2 - bank * 3 - (hidden ? 12 : 0) - Math.abs(Math.abs(turn) - 0.6);
+      if (!best || score > best.score) best = { score, a, way: Math.sign(turn) };
+    }
+    return (t) => {
+      const a = best.a + best.way * t * 0.06;
+      const r = reach - Math.min(1.1, t * 0.25);
+      const [sin, cos] = [Math.sin(a), Math.cos(a)];
+      const [x, z] = [at.x + sin * r, at.z + cos * r];
+      return { eye: new THREE.Vector3(x, Math.max(at.y + height, field.sample(x, z) + 0.8), z), look: new THREE.Vector3(at.x + cos * -aside, at.y + 1.35, at.z + sin * aside), fov: 48, rate: 60 };
+    };
+  }
+
+  belongs(mesh) {
+    for (let o = mesh; o; o = o.parent) if (o === this.game.van.model || o === this.game.player.model.root) return true;
+    return false;
+  }
+
+  /** The hero of the moment, van and courier, card on the left. */
+  heroShot() {
+    const { game } = this;
+    this.standBeside();
+    if (game.mode === 'foot') return this.around(game.player.position, game.player.yaw, 4.6, 1.5, 0.9);
+    return this.around(game.body.position, game.body.yaw, game.mode === 'boat' ? 9.5 : 7.4, 2.1, 1.7);
+  }
+
+  /** For a victory the courier hops out and throws both arms up next to the van. */
+  standBeside() {
+    const { game } = this;
+    if (game.mode === 'van') game.player.showOff = game.travel.exitSpot(game.van, 'van');
+    game.player.cheerTime = 9;
+    if (game.mode === 'foot') game.player.velocity.set(0, 0, 0);
+  }
+
+  standDown() {
+    this.game.player.showOff = null;
+    this.game.player.cheerTime = 0;
+  }
+
+  // ---- the moments ----
+
+  delivery(sum) {
+    const { game, card } = this;
+    const { audio } = game;
+    let landed = 0;
+    let shown = false;
+    let ticks = 0;
+    this.play({
+      html: card.delivery(sum), look: 'left', length: sum.record ? 4.9 : 4.3,
+      start: () => (this.view = this.heroShot()),
+      shot: (t) => this.view(t),
+      update: (t) => {
+        while (landed < 3 && t > STARS_AT[landed]) {
+          card.star(landed, landed < sum.stars);
+          if (landed < sum.stars) audio.star(landed);
+          landed++;
+        }
+        const run = clamp((t - 1.75) / 1.15);
+        card.count(sum, 1 - (1 - run) ** 2);
+        if (run > 0 && run < 1 && t > 1.75 + ticks * 0.07) {
+          audio.tone(880 + ticks * 26, 0, 0.05, 0.05, 'triangle');
+          ticks++;
+        }
+        if (t > 3 && !shown) {
+          shown = true;
+          card.reveal();
+          if (sum.record) audio.fanfare(2);
+        }
+      },
+      end: () => this.standDown(),
+    });
+  }
+
+  reward(step) {
+    const { game, card } = this;
+    const rank = step.kind === 'rank';
+    let hat = false;
+    this.play({
+      html: rank ? card.rank(step) : card.reward(step), look: rank ? 'rank' : 'left', length: rank ? 4 : 3.1,
+      start: () => {
+        this.view = this.heroShot();
+        game.audio.fanfare(rank ? 3 : 1);
+        if (rank) game.islanders.cheerNear(game.body.position.x, game.body.position.z, 45, 5);
+      },
+      shot: (t) => this.view(t),
+      update: (t) => {
+        if (t < 0.45 || hat) return;
+        hat = true;
+        const { paint } = game.journey.wear;
+        if (step.kind === 'paint' || step.wear?.paint) game.van.paint.set(paint, true);
+        game.rewards.shown(step);
+        const p = game.player.showOff ?? game.body.position;
+        game.celebration.confetti(p.x, game.body.position.y + 2.3, p.z, rank ? 110 : 50);
+        if (step.kind === 'horn') game.audio.horn(step.id);
+      },
+      end: () => {
+        if (!hat) game.rewards.shown(step);
+        this.standDown();
+      },
+    });
+  }
+
+  /** Slow motion: feathers, a spinning scooter and the parcel sailing home. The van keeps rolling and steering. */
+  parcelSaved({ thief, line, record }) {
+    const { game, card } = this;
+    const side = this.openSide(thief);
+    this.play({
+      loose: true, html: card.saved(line, record), look: 'saved', length: 2.3,
+      pace: (t) => (t < 1.15 ? 0.2 : lerp(0.2, 1, clamp((t - 1.15) / 0.35))),
+      start: () => {
+        game.audio.fanfare(2);
+        game.ui.hud.root.classList.add('blank');
+      },
+      update: (t) => t > 1.5 && game.ui.hud.root.classList.remove('blank'),
+      end: () => game.ui.hud.root.classList.remove('blank'),
+      shot: (t) => {
+        if (t > 1.4) return null;
+        const [v, r] = [game.van.position, thief.root.position];
+        const mid = new THREE.Vector3((v.x + r.x) / 2, Math.max(v.y, r.y) + 1.1, (v.z + r.z) / 2);
+        const a = game.van.yaw + side * (1.05 + t * 0.25);
+        const reach = 7.5 + Math.hypot(v.x - r.x, v.z - r.z) * 0.4 - t;
+        const [x, z] = [mid.x + Math.sin(a) * reach, mid.z + Math.cos(a) * reach];
+        return { eye: new THREE.Vector3(x, Math.max(mid.y + 0.7, game.collision.groundAt(x, z, 1e5) + 0.8), z), look: mid, fov: 50, rate: 60 };
+      },
+    });
+  }
+
+  openSide(thief) {
+    const { van, collision } = this.game;
+    const p = thief.root.position;
+    const room = (s) => collision.clearDistance(p.x, p.y + 1.6, p.z, Math.sin(van.yaw + s * 1.1), Math.cos(van.yaw + s * 1.1), 11);
+    return room(1) >= room(-1) ? 1 : -1;
+  }
+
+  /** A whole region after dark, dressed up because its lamp burns again. */
+  regionLit({ name, spot, news }) {
+    const { game, card } = this;
+    const y = game.field.sample(spot.x, spot.z);
+    const from = spot.turn + 0.5;
+    this.play({
+      html: card.region(name, news), look: 'low', length: 4.6,
+      start: () => {
+        game.celebration.releaseLanterns(game.field, spot.x, spot.z, 45, 1.5);
+        game.audio.cheer();
+        game.audio.fanfare(2);
+      },
+      shot: (t) => {
+        const a = from + t * 0.1;
+        const [x, z] = [spot.x + Math.sin(a) * 34, spot.z + Math.cos(a) * 34];
+        return { eye: new THREE.Vector3(x, Math.max(y + 13, game.field.sample(x, z) + 5), z), look: new THREE.Vector3(spot.x, y + 3.5, spot.z), fov: 56, rate: 60 };
+      },
+    });
+  }
+}

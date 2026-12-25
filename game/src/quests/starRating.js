@@ -2,13 +2,6 @@
 import { JOBS, jobById } from './deliveryJobs.js';
 
 export const STAR_COINS = [0, 0, 8, 20];
-/** Collect this many stars, and the van shows it. */
-export const PRIZES = [
-  { id: 'flag', stars: 5, title: 'Courier\'s pennant', text: 'A long red pennant for the van, so everybody knows who is late and why.' },
-  { id: 'tank', stars: 12, title: 'Bigger boost tank', text: 'Twin chrome pipes. The boost now lasts half as long again.' },
-  { id: 'gold', stars: 22, title: 'Golden arrow', text: 'Gold stripes and a violet flame. The gulls will hear about this.' },
-];
-
 export class StarRating {
   constructor(game) {
     this.game = game;
@@ -18,16 +11,12 @@ export class StarRating {
     return Object.values(this.game.journey.stars).reduce((a, b) => a + b, 0);
   }
 
-  has(id) {
-    return this.total >= PRIZES.find((p) => p.id === id).stars;
-  }
-
   /** The targets are set when a parcel is first carried, from where the courier then stands. */
   prepare(parcel) {
     if (parcel.par) return parcel;
     const { roads, world, body, journey } = this.game;
     const metres = roads.findRoute(body.position, world.spots[jobById(parcel.id).to]).length * 4;
-    return Object.assign(parcel, { time: 0, knocks: 0, style: 0, par: Math.round((17 + metres / 16.5 + 45 * (journey.bag.length - 1)) / 5) * 5, wow: Math.round((450 + metres * 0.7) / 50) * 50 });
+    return Object.assign(parcel, { metres, time: 0, knocks: 0, style: 0, par: Math.round((17 + metres / 16.5 + 45 * (journey.bag.length - 1)) / 5) * 5, wow: Math.round((700 + metres) / 50) * 50 });
   }
 
   tracked() {
@@ -49,7 +38,7 @@ export class StarRating {
   update(dt) {
     for (const parcel of this.game.journey.bag) {
       this.prepare(parcel);
-      if (!this.game.gang.active) parcel.time += dt;
+      if (!this.game.gang.active && !this.game.lampRuns.run) parcel.time += dt;
     }
   }
 
@@ -74,16 +63,25 @@ export class StarRating {
     ];
   }
 
-  /** Write the stars down and hand out whatever they have just earned. */
+  /** Write the stars down, and work out everything the finish has to show. */
   award(parcel) {
-    const { journey, ui, van } = this.game;
+    const { journey } = this.game;
     const result = this.judge(parcel);
-    const before = this.total;
     journey.stars[parcel.id] = result.stars;
-    const prize = PRIZES.find((p) => before < p.stars && this.total >= p.stars) ?? null;
-    van.showTrophies(this);
-    if (prize) setTimeout(() => ui.hud.banner(prize.title, prize.text), 3600);
-    const next = PRIZES.find((p) => this.total < p.stars);
-    return { ...result, coins: STAR_COINS[result.stars], prize, next: next ? `${next.stars - this.total} more stars: ${next.title}` : `${this.total} of ${JOBS.length * 3} stars` };
+    const { speed, care, style } = result;
+    const left = parcel.par - parcel.time;
+    const score = Math.round(result.stars * 300 + parcel.style + Math.max(0, left) * 10 + parcel.worth * 2);
+    const pace = Math.round((parcel.metres / Math.max(8, parcel.time)) * 3.6);
+    const best = journey.records;
+    // One new record is news; the most telling one gets the ribbon.
+    const record = !best.score ? `First in your book: ${score.toLocaleString('en')} points` : score > best.score ? 'NEW RECORD: best delivery' : pace > (best.pace ?? 0) ? `NEW RECORD: fastest round, ${pace} km/h` : null;
+    best.score = Math.max(best.score ?? 0, score);
+    if (pace < 160) best.pace = Math.max(best.pace ?? 0, pace);
+    const goals = [
+      { won: speed, text: speed ? `${Math.floor(left)} s to spare` : `${Math.ceil(-left)} s late` },
+      { won: care, text: care ? 'no dents' : 'dented' },
+      { won: style, text: `${parcel.style.toLocaleString('en')} style` },
+    ];
+    return { ...result, coins: STAR_COINS[result.stars], score, record, goals };
   }
 }

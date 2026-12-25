@@ -6,6 +6,7 @@ import { Lighthouses } from '../places/lighthouses.js';
 import { buildRamps } from '../places/ramps.js';
 import { buildShortcutSigns } from '../places/shortcutSigns.js';
 import { buildRoadside } from '../places/roadside.js';
+import { TownSpirit } from '../places/townSpirit.js';
 import { buildWaysideStops } from '../places/waysideStops.js';
 import { Discoveries } from '../quests/discoveries.js';
 import { GlassFloats } from '../quests/glassFloats.js';
@@ -43,6 +44,7 @@ export function buildIslandWorld(scene) {
   buildLookouts(world);
   for (const d of world.docks) d.byRoad = roads.nearestAnywhere(d.headX, d.headZ).distance < 150;
   buildRoadside(world);
+  world.spirit = new TownSpirit(world);
   world.decals = new GroundDecals(world);
   world.seaLanes = new SeaLanes(field);
   world.vegetation = new Vegetation(field, roads, collision);

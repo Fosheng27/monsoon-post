@@ -23,9 +23,9 @@ export class RoadStunts {
     this.game.ui?.hud.combo(null);
   }
 
-  /** Stars earn a bigger tank. */
+  /** A reward: a bigger tank. */
   get tank() {
-    return this.game.stars?.has('tank') ? 1.5 : 1;
+    return this.game.rewards?.has('tank') ? 1.5 : 1;
   }
 
   fill(amount) {
@@ -39,6 +39,7 @@ export class RoadStunts {
     combo.count++;
     combo.wait = PATIENCE;
     this.fill(boost);
+    game.stamps.count(name);
     game.audio.trick(combo.count);
     game.ui.hud.combo({ name, ...combo });
   }
@@ -61,6 +62,8 @@ export class RoadStunts {
     game.journey.style += total;
     game.journey.bestCombo = Math.max(game.journey.bestCombo, total);
     game.stars.addStyle(total);
+    if (total >= 300) game.stamps.count('combo300');
+    game.rewards.add(Math.min(40, Math.round(total / 40)));
     this.fill(Math.min(0.3, combo.count * 0.05));
     game.ui.hud.combo({ banked: total });
     this.combo = { points: 0, count: 0, wait: 0 };
@@ -78,6 +81,7 @@ export class RoadStunts {
     const { game } = this;
     const { van } = game;
     const driving = game.mode === 'van';
+    if (driving) game.stamps.topSpeed(van.speed * 3.6);
     this.shy = Math.max(0, this.shy - dt);
     this.burn(dt, driving ? input : null);
     if (driving && input) {
@@ -139,12 +143,13 @@ export class RoadStunts {
       this.air += dt;
       return;
     }
-    if (this.air > 0.42) {
+    if (this.air > 0.42 && van.hopped) this.trick('Hop', 40, 0.02);
+    else if (this.air > 0.42) {
       this.trick(this.air > 1.05 ? 'Huge air' : this.air > 0.75 ? 'Big air' : 'Jump', 90 + this.air * 190, 0.14 + this.air * 0.14);
       if (van.leapt) journey.lesson.jumped = true;
     }
     this.air = 0;
-    van.leapt = false;
+    van.leapt = van.hopped = false;
   }
 
   /** Halfway along a track the blue line keeps quiet about. */
@@ -167,6 +172,7 @@ export class RoadStunts {
     if (game.journey.cuts.includes(road.id)) return;
     game.journey.cuts.push(road.id);
     game.journey.coins += 15;
+    game.rewards.add(40, 'shortcut');
     game.ui.hud.banner(road.id, `A shortcut worth knowing. ${game.journey.cuts.length} of 3 found (+15 coins)`);
   }
 

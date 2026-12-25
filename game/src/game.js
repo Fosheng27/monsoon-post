@@ -4,6 +4,7 @@ import { Boat } from './actors/boat.js';
 import { Courier } from './actors/courier.js';
 import { DustAndSpray } from './actors/dustAndSpray.js';
 import { Islanders } from './actors/islanders.js';
+import { LocalFame } from './actors/localFame.js';
 import { Travel } from './actors/travel.js';
 import { Van } from './actors/van.js';
 import { Fireflies, Gulls, IslandTraffic, MooredBoats } from './actors/wildlife.js';
@@ -17,16 +18,21 @@ import { GullGang } from './quests/gullGang.js';
 import { GentleHints } from './quests/gentleHints.js';
 import { Interactions } from './quests/interactions.js';
 import { freshJourney, loadJourney, monsoonCloseness, saveJourney } from './quests/journey.js';
+import { LampRuns } from './quests/lampRuns.js';
 import { Lightkeeping } from './quests/lightkeeping.js';
+import { Moments } from './quests/moments.js';
 import { Navigation } from './quests/navigation.js';
 import { nextStep } from './quests/nextStep.js';
 import { PostService } from './quests/postService.js';
 import { LooseLetters } from './quests/looseLetters.js';
+import { Rewards } from './quests/rewards.js';
 import { RoadStunts } from './quests/roadStunts.js';
+import { StampBook } from './quests/stampBook.js';
 import { StarRating } from './quests/starRating.js';
 import { Surprises } from './quests/surprises.js';
 import { StoryEnding } from './quests/storyEnding.js';
 import { Workshop } from './quests/workshop.js';
+import { Album } from './ui/album.js';
 import { DialogBox } from './ui/dialogBox.js';
 import { FullMap } from './ui/fullMap.js';
 import { Hud } from './ui/hud.js';
@@ -114,8 +120,13 @@ export class Game {
     this.audio.setVolume(this.settings.volume);
     this.audio.setMusic(this.settings.music);
     const chart = paintChart(this.field, this.world.paint, this.roads);
-    this.ui = { hud: new Hud(uiRoot, chart), dialog: new DialogBox(uiRoot, this), map: new FullMap(uiRoot, chart, this), menus: new Menus(uiRoot, this), intro: new IntroCards(uiRoot) };
+    this.ui = { hud: new Hud(uiRoot, chart), dialog: new DialogBox(uiRoot, this), map: new FullMap(uiRoot, chart, this), menus: new Menus(uiRoot, this), album: new Album(uiRoot, this), intro: new IntroCards(uiRoot) };
     this.uiRoot = uiRoot;
+    this.moments = new Moments(this, uiRoot);
+    this.rewards = new Rewards(this);
+    this.stamps = new StampBook(this);
+    this.fame = new LocalFame(this);
+    this.lampRuns = new LampRuns(this);
     this.post = new PostService(this);
     this.lights = new Lightkeeping(this);
     this.workshop = new Workshop(this);
@@ -154,6 +165,7 @@ export class Game {
       if (!landing) this.stunts.crash(force);
     };
     this.van.onLeap = () => this.audio.leap();
+    this.van.effects.onPaper = (x, y, z, drift) => this.celebration.confetti(x, y, z, 2, drift);
   }
 
   get ride() {
@@ -177,7 +189,7 @@ export class Game {
 
   /** True while a panel or a scene has the player's attention. */
   get busy() {
-    return this.ui.dialog.isOpen || this.ui.map.isOpen || this.ui.menus.isPaused || !!this.lights.scene || this.surprises.lookouts.looking;
+    return this.moments.busy || this.ui.album.isOpen || this.ui.dialog.isOpen || this.ui.map.isOpen || this.ui.menus.isPaused || !!this.lights.scene || this.surprises.lookouts.looking;
   }
 
   // ---- journeys and saving ----
@@ -215,7 +227,13 @@ export class Game {
     this.stunts.reset();
     this.gang.reset();
     this.letters.reset();
-    this.van.showTrophies(this.stars);
+    this.moments.reset();
+    this.rewards.reset();
+    this.stamps.reset();
+    this.lampRuns.reset();
+    this.world.spirit.refresh(journey);
+    this.fame.refresh();
+    this.applyUpgrades();
   }
 
   /** teach: false leaves out the first-round lessons. */
@@ -250,6 +268,7 @@ export class Game {
     this.boat.power = has('propeller') ? 1.33 : 1;
     this.player.speedBoost = has('boots') ? 1.25 : 1;
     this.player.canGlide = has('kite');
+    this.van.canFloat = !!this.rewards?.has('umbrella');
   }
 
   afterBagChange() {
@@ -365,7 +384,10 @@ export class Game {
     worldUniforms.uTime.value += dt;
     this.watchFrameRate(rawDt);
     if (this.playing) this.readShortcuts();
-    if (!this.ui.menus.isPaused) this.advance(dt);
+    if (!this.ui.menus.isPaused) {
+      this.moments.update(dt);
+      this.advance(dt * this.moments.pace);
+    }
     this.input.endFrame();
     // On a struggling machine the shadows are redrawn every other frame.
     const { shadowMap } = this.renderer;
@@ -377,6 +399,13 @@ export class Game {
 
   readShortcuts() {
     const { input, ui } = this;
+    if (this.moments.busy) return;
+    if (ui.album.isOpen) {
+      if (input.hit('Escape')) ui.album.close();
+      else if (input.hit('KeyG')) ui.album.toggle('garage');
+      else if (input.hit('KeyB')) ui.album.toggle('book');
+      return;
+    }
     if (input.hit('KeyM') && !ui.dialog.isOpen && !ui.menus.isPaused && !this.lights.scene && !this.surprises.lookouts.looking) ui.map.toggle();
     else if (input.hit('Escape')) {
       if (ui.map.isOpen) ui.map.toggle(false);
@@ -387,9 +416,21 @@ export class Game {
     if (input.hit('KeyT')) this.hints.show();
     if (input.hit('KeyV')) this.travel.callVan();
     if (input.hit('KeyH') && this.mode !== 'foot') {
-      this.audio.chime('horn');
+      this.audio.horn(this.mode === 'van' ? this.journey.wear.horn : 'classic');
       this.surprises.honk();
     }
+    if (input.hit('KeyG')) this.ui.album.toggle('garage');
+    if (input.hit('KeyB')) this.ui.album.toggle('book');
+    if (input.hit('KeyF')) this.hop();
+  }
+
+  /** The spring under the van. */
+  hop() {
+    if (this.mode !== 'van' || !this.rewards.has('runner') || this.time < (this.hopAgain ?? 0) || !this.van.hop()) return;
+    this.hopAgain = this.time + 1.4;
+    this.van.hopped = true;
+    this.audio.leap();
+    this.dust.land(this.van.position);
   }
 
   advance(dt) {
@@ -397,7 +438,7 @@ export class Game {
     const control = this.playing && !this.busy ? this.input : null;
     const stopped = this.ui.map.isOpen;
     const step = stopped ? 0 : dt;
-    if (this.playing) this.passTime(step);
+    if (this.playing && !this.moments.busy && !this.ui.album.isOpen) this.passTime(step);
     if (step > 0) {
       this.van.weatherSlick = this.weather.wet;
       van.power = this.enginePower * (1 - (this.post.load ?? 0) * 0.13);
@@ -406,6 +447,7 @@ export class Game {
       player.inHands = this.nearCounter(9);
       if (this.mode === 'foot') player.update(step, control, this.chase.yaw, this.time);
       else player.sitIn(this.ride, this.ride.seat, step, this.time);
+      if (player.showOff) player.standAt(player.showOff, this.standFacing(player.showOff), step, this.time);
       this.traffic.update(step, van, this.body.position, this.gang.active ? this.gang.crew : []);
       this.islanders.update(step, this.time, this.body.position, van);
       this.travel.update(step);
@@ -415,18 +457,23 @@ export class Game {
     this.celebration.update(step, this.weather.now.wind, this.camera.position);
     if (this.playing) {
       if (control) this.interactions.update(control);
-      this.post.update(step);
+      if (!this.moments.busy) this.post.update(step);
       this.post.frameTalk();
       if (step > 0 && !this.busy) {
         this.stunts.update(step, control);
         this.gang.update(step);
         this.stars.update(step);
+        this.lampRuns.update(step);
+        this.stamps.update(step);
       }
+      this.rewards.update(step);
+      this.fame.update(step);
+      if (this.ui.album.isOpen) this.ui.album.update();
       if (step > 0) this.surprises.update(step);
       this.discoveries.update(this);
       this.navigation.update(dt);
       this.firstRound.update();
-      this.step = (this.gang.active ? this.gang.step : this.firstRound.instruction) ?? nextStep(this);
+      this.step = (this.gang.active ? this.gang.step : this.lampRuns.run ? { id: 'run', text: 'Race through the lantern gates! Hold [Shift] to boost' } : this.firstRound.instruction) ?? nextStep(this);
       if (control) this.hints.update(dt);
       this.ui.hud.update(dt, this);
       this.hintFor(this.mode);
@@ -441,6 +488,11 @@ export class Game {
     this.player.model.root.visible = this.mode !== 'foot' || !this.chase.crowded;
     this.showWorld(dt, journey);
     this.audio.update(dt, this);
+  }
+
+  /** In a moment of glory the courier faces whoever is looking. */
+  standFacing({ x, z }) {
+    return Math.atan2(this.camera.position.x - x, this.camera.position.z - z);
   }
 
   passTime(dt) {
