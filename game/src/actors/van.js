@@ -1,0 +1,192 @@
+// How the van drives: weight on four springs, grip that lets go, and a hard time off the road.
+import * as THREE from '../../vendor/three.module.min.js';
+import { clamp, ease, lerp } from '../core/mathTools.js';
+import { createVanModel } from './vanModel.js';
+
+const WHEELBASE = 2.26;
+const TRACK = 1.52;
+const GRAVITY = 20;
+
+export class Van {
+  constructor(scene, collision, water) {
+    this.collision = collision;
+    this.water = water;
+    const { root, body, wheels, parcels } = createVanModel();
+    Object.assign(this, { model: root, body, wheels, parcels });
+    scene.add(root);
+    this.headlight = new THREE.SpotLight('#ffe9bf', 0, 70, 0.62, 0.55, 1.1);
+    this.headlight.position.set(0, 1, 1.9);
+    this.headlight.target.position.set(0, -0.6, 14);
+    root.add(this.headlight, this.headlight.target);
+    this.position = new THREE.Vector3();
+    this.velocity = new THREE.Vector3();
+    this.up = new THREE.Vector3(0, 1, 0);
+    this.seat = new THREE.Vector3(-0.42, 0.28, 0.42);
+    this.yaw = 0;
+    this.steer = 0;
+    this.throttle = 0;
+    this.lean = { pitch: 0, roll: 0, pitchV: 0, rollV: 0, y: 0, yV: 0 };
+    this.power = 1;
+    this.offroadGrip = 0;
+    this.onRoad = true;
+    this.slip = 0;
+    this.grounded = true;
+    this.onBump = null;
+    this.radius = 0.92;
+  }
+
+  place(x, z, yaw) {
+    this.position.set(x, this.collision.groundAt(x, z), z);
+    this.velocity.set(0, 0, 0);
+    this.yaw = yaw;
+    this.up.set(0, 1, 0);
+    this.update(0.016, null, 0);
+  }
+
+  get speed() {
+    return this.velocity.x * Math.sin(this.yaw) + this.velocity.z * Math.cos(this.yaw);
+  }
+
+  get flooded() {
+    return this.water.heightAt(this.position.x, this.position.z) - this.position.y > 0.75;
+  }
+
+  update(dt, input, night) {
+    const steps = Math.max(1, Math.ceil(dt / 0.012));
+    for (let i = 0; i < steps; i++) this.step(dt / steps, input);
+    this.headlight.intensity = night > 0.25 && input ? 130 * night : 0;
+    this.showModel(dt);
+  }
+
+  step(dt, input) {
+    const p = this.position;
+    const v = this.velocity;
+    const gas = input ? input.drive : 0;
+    const handbrake = !input || input.held.has('Space');
+    const sin = Math.sin(this.yaw);
+    const cos = Math.cos(this.yaw);
+    let along = v.x * sin + v.z * cos;
+    let across = v.x * cos - v.z * sin;
+    const near = this.collision.roads.nearest(p.x, p.z);
+    this.onRoad = !!near && near.distance < near.road.halfWidth + 1.6;
+    const hold = this.onRoad ? (near.road.dirt ? 0.85 : 1) : 0.5 + this.offroadGrip * 0.32;
+    const topSpeed = 24.5 * this.power * lerp(0.42, 1, hold);
+
+    const wantSteer = input ? -input.turn : 0;
+    const lock = lerp(0.62, 0.075, clamp(Math.abs(along) / 27) ** 0.62);
+    this.steer += (wantSteer * lock - this.steer) * ease(wantSteer ? 5.5 : 8, dt);
+
+    if (this.grounded) {
+      const slopePull = GRAVITY * 0.62 * (this.up.x * sin + this.up.z * cos);
+      let push = slopePull;
+      if (gas > 0) push += along < -0.5 ? 17 : 8.6 * this.power * hold * clamp(1 - (along / topSpeed) ** 2, -1, 1) + Math.max(0, -slopePull) * 0.55;
+      else if (gas < 0) push -= along > 0.5 ? 17 * lerp(0.6, 1, hold) : 6 * clamp(1 + along / 7);
+      along += push * dt;
+      along -= along * (0.12 + (1 - hold) * 0.5) * dt;
+      if (gas === 0) along -= Math.sign(along) * Math.min(Math.abs(along), 1.6 * dt);
+      if (handbrake) along -= Math.sign(along) * Math.min(Math.abs(along), (input ? 9 : 14) * dt);
+      const grip = (handbrake && input ? 1.5 : 6.4) * lerp(0.42, 1, hold) * (1 - clamp(this.weatherSlick ?? 0) * 0.3);
+      across -= across * ease(grip, dt);
+      const turnRate = (along * Math.tan(this.steer)) / WHEELBASE;
+      this.yaw += turnRate * dt * (handbrake && input ? 1.35 : 1);
+      this.slip = Math.abs(across);
+    }
+    const s2 = Math.sin(this.yaw);
+    const c2 = Math.cos(this.yaw);
+    // Keep the old sideways momentum while the nose turns: that is what makes it drift.
+    const vx = sin * along + cos * across;
+    const vz = cos * along - sin * across;
+    v.x = vx;
+    v.z = vz;
+    const newAlong = v.x * s2 + v.z * c2;
+    this.throttle = lerp(this.throttle, gas, ease(6, dt));
+    p.x += v.x * dt;
+    p.z += v.z * dt;
+    this.collide(s2, c2);
+    this.standOnWheels(dt, s2, c2);
+    this.rockBody(dt, (newAlong - (this.lastAlong ?? newAlong)) / dt, this.grounded ? this.steer * newAlong * Math.abs(newAlong) * 0.05 : 0);
+    this.lastAlong = newAlong;
+    this.wheelTurn = (this.wheelTurn ?? 0) + (newAlong * dt) / 0.37;
+  }
+
+  collide(sin, cos) {
+    for (const reach of [1.05, -1.05]) {
+      const probe = { x: this.position.x + sin * reach, y: this.position.y + 0.3, z: this.position.z + cos * reach };
+      const before = { x: probe.x, z: probe.z };
+      const hit = this.collision.resolve(probe, this.radius, 1.6);
+      if (!hit) continue;
+      this.position.x += probe.x - before.x;
+      this.position.z += probe.z - before.z;
+      const into = this.velocity.x * hit.nx + this.velocity.z * hit.nz;
+      if (into < 0) {
+        this.velocity.x -= into * hit.nx * 1.25;
+        this.velocity.z -= into * hit.nz * 1.25;
+        this.yaw += (cos * hit.nx - sin * hit.nz) * Math.sign(reach) * Math.min(0.05, -into * 0.008);
+        if (into < -2.5) this.onBump?.(-into);
+      }
+    }
+  }
+
+  standOnWheels(dt, sin, cos) {
+    const p = this.position;
+    const v = this.velocity;
+    const ground = (f, r) => this.collision.groundAt(p.x + sin * f + cos * r, p.z + cos * f - sin * r, p.y + 0.6);
+    const fl = ground(WHEELBASE / 2, -TRACK / 2);
+    const fr = ground(WHEELBASE / 2, TRACK / 2);
+    const bl = ground(-WHEELBASE / 2, -TRACK / 2);
+    const br = ground(-WHEELBASE / 2, TRACK / 2);
+    const floor = (fl + fr + bl + br) / 4;
+    const pitch = (bl + br - fl - fr) / 2 / WHEELBASE;
+    const roll = (fl + bl - fr - br) / 2 / TRACK;
+    v.y -= GRAVITY * dt;
+    p.y += v.y * dt;
+    const slopeSpeed = clamp((floor - (this.lastFloor ?? floor)) / dt, -14, 14);
+    this.lastFloor = floor;
+    if (p.y <= floor + 0.02 || (this.grounded && p.y - floor < 0.12 && v.y > slopeSpeed - 5)) {
+      const impact = slopeSpeed - v.y;
+      if (!this.grounded || impact > 3) {
+        this.lean.yV -= Math.min(impact, 9) * 0.32;
+        if (impact > 7.5) this.onBump?.(impact * 0.6);
+      }
+      p.y = floor;
+      v.y = slopeSpeed;
+      this.grounded = true;
+      const tilt = new THREE.Vector3(sin * pitch + cos * roll, 1, cos * pitch - sin * roll).normalize();
+      this.up.lerp(tilt, ease(16, dt)).normalize();
+    } else {
+      this.grounded = false;
+    }
+  }
+
+  /** The body leans, dives and bounces on its springs. */
+  rockBody(dt, accel, sideways) {
+    const l = this.lean;
+    const spring = (value, speed, target, stiffness, damping) => speed + ((target - value) * stiffness - speed * damping) * dt;
+    l.pitchV = spring(l.pitch, l.pitchV, clamp(-accel * 0.0062, -0.09, 0.09), 90, 9);
+    l.pitch += l.pitchV * dt;
+    l.rollV = spring(l.roll, l.rollV, clamp(sideways * 0.03, -0.13, 0.13), 70, 8);
+    l.roll += l.rollV * dt;
+    const rough = !this.onRoad && this.grounded ? Math.sin(this.wheelTurn * 3.1) * Math.min(Math.abs(this.speed), 12) * 0.05 : 0;
+    l.yV = spring(l.y, l.yV + rough * dt * 12, 0, 130, 10);
+    l.y = clamp(l.y + l.yV * dt, -0.2, 0.2);
+  }
+
+  showModel(dt) {
+    const m = this.model;
+    m.position.copy(this.position);
+    const forward = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+    const right = new THREE.Vector3().crossVectors(this.up, forward).normalize();
+    forward.crossVectors(right, this.up);
+    m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, this.up, forward));
+    this.body.rotation.set(this.lean.pitch, 0, this.lean.roll);
+    this.body.position.y = this.lean.y + 0.02;
+    for (const w of this.wheels) {
+      if (w.z > 0) w.steer.rotation.y = lerp(w.steer.rotation.y, this.steer * 1.2, ease(20, dt));
+      w.spin.rotation.x = this.wheelTurn ?? 0;
+    }
+  }
+
+  showParcels(count) {
+    this.parcels.forEach((p, i) => (p.visible = i < count));
+  }
+}
