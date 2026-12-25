@@ -23,6 +23,8 @@ export class GentleHints {
   }
 
   update(dt) {
+    // Mid-chase nobody has time to read, and losing ground is part of it.
+    if (this.game.gang.active) return this.reset('');
     const { step, navigation, journey } = this.game;
     const key = `${step.id}/${navigation.task?.id}/${journey.bag.length}/${this.game.mode}`;
     if (key !== this.key) this.reset(key);

@@ -35,7 +35,7 @@ export class Navigation {
     for (const l of LIGHTHOUSES) {
       if (journey.lit.includes(l.id) || !openToRelight(journey, l) || journey.oil < l.oil) continue;
       const door = this.game.lighthouses.byId(l.id).door;
-      list.push({ id: `light:${l.id}`, kind: 'light', title: `Relight ${l.name}`, who: l.name, detail: `${l.oil ? `${l.oil} lamp oil` : 'The last light'}, by ${l.reach}`, x: door.x, z: door.z, byBoat: l.reach.includes('boat'), climb: l.reach === 'climb' });
+      list.push({ id: `light:${l.id}`, kind: 'light', title: `Relight ${l.name}`, who: l.name, detail: `${l.oil ? `${l.oil} lamp oil` : 'The last light'}, ${l.reach === 'climb' ? 'then a 600 m climb on foot' : `by ${l.reach}`}`, x: door.x, z: door.z, byBoat: l.reach.includes('boat'), climb: l.reach === 'climb' });
     }
     const counters = [...new Set(JOBS.filter((j) => !journey.delivered.includes(j.id) && !journey.bag.some((b) => b.id === j.id)).map((j) => j.from))];
     for (const region of counters) {
@@ -50,8 +50,31 @@ export class Navigation {
     const tasks = this.tasks();
     const tracked = tasks.find((t) => t.id === journey.tracked);
     if (tracked) return tracked;
-    const reach = (t) => Math.hypot(t.x - body.position.x, t.z - body.position.z) + { waypoint: -9e5, deliver: -6e5, light: -3e5, pickup: 0 }[t.kind] + (t.byBoat ? 500 : 0);
+    const reach = (t) => Math.hypot(t.x - body.position.x, t.z - body.position.z) + { waypoint: -9e5, deliver: -6e5, light: -3e5, pickup: 0 }[t.kind] + (t.byBoat ? 1400 : 0) + (t.climb ? 2000 : 0);
     return tasks.sort((a, b) => reach(a) - reach(b))[0] ?? null;
+  }
+
+  /** With several parcels aboard, the nearest doorstep by road comes first. */
+  nearestDelivery() {
+    const { roads, body, journey } = this.game;
+    const far = (t) => roads.findRoute(body.position, t).length;
+    const list = this.tasks().filter((t) => t.kind === 'deliver').map((t) => [far(t), t.id]);
+    journey.tracked = list.sort((a, b) => a[0] - b[0])[0]?.[1] ?? journey.tracked;
+    this.timer = 0;
+  }
+
+  /** Driving right past somebody whose parcel is on the roof: say so, once. */
+  watchDoorsteps() {
+    const { journey, body, mode, gang, world, ui } = this.game;
+    if (mode !== 'van' || gang.active || journey.bag.length < 2) return;
+    for (const parcel of journey.bag) {
+      const { to } = jobById(parcel.id);
+      if (parcel.passed || journey.tracked === `deliver:${parcel.id}` || Math.hypot(world.spots[to].x - body.position.x, world.spots[to].z - body.position.z) > 90) continue;
+      parcel.passed = true;
+      journey.tracked = `deliver:${parcel.id}`;
+      this.timer = 0;
+      ui.hud.toast(`${ISLANDERS[to].name} is right here, and you have their parcel!`, 'good');
+    }
   }
 
   cycle() {
@@ -131,6 +154,7 @@ export class Navigation {
       this.timer = 0;
       return this.guide.update(this.game.lights.scene ? null : this.goal, this.route);
     }
+    this.watchDoorsteps();
     if (this.timer <= 0) {
       this.timer = this.game.mode === 'boat' ? 1.5 : 0.7;
       this.task = this.current();

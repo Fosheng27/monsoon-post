@@ -25,9 +25,9 @@ export class StarRating {
   /** The targets are set when a parcel is first carried, from where the courier then stands. */
   prepare(parcel) {
     if (parcel.par) return parcel;
-    const { roads, world, body } = this.game;
+    const { roads, world, body, journey } = this.game;
     const metres = roads.findRoute(body.position, world.spots[jobById(parcel.id).to]).length * 4;
-    return Object.assign(parcel, { time: 0, knocks: 0, style: 0, par: Math.round((22 + metres / 15) / 5) * 5, wow: Math.round((300 + metres * 0.45) / 50) * 50 });
+    return Object.assign(parcel, { time: 0, knocks: 0, style: 0, par: Math.round((17 + metres / 16.5 + 45 * (journey.bag.length - 1)) / 5) * 5, wow: Math.round((450 + metres * 0.7) / 50) * 50 });
   }
 
   tracked() {
@@ -42,16 +42,15 @@ export class StarRating {
 
   knock(force, landing) {
     if (landing || force < 3.6) return;
-    const parcel = this.tracked();
-    if (parcel) this.prepare(parcel).knocks++;
+    for (const parcel of this.game.journey.bag) if (!parcel.stolen) this.prepare(parcel).knocks++;
   }
 
-  /** Only the parcel being delivered is on the clock, and never while thieves have it. */
+  /** Every parcel aboard is on the clock, but the clock stops while thieves are about. */
   update(dt) {
-    const parcel = this.tracked();
-    if (!parcel) return;
-    this.prepare(parcel);
-    if (!this.game.gang.active && !this.game.busy) parcel.time += dt;
+    for (const parcel of this.game.journey.bag) {
+      this.prepare(parcel);
+      if (!this.game.gang.active) parcel.time += dt;
+    }
   }
 
   judge(parcel) {

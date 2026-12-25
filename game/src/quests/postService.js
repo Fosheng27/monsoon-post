@@ -44,7 +44,7 @@ export class PostService {
     const choices = offers.map((job) => ({
       label: `${job.item} to ${regionById(job.to).name}`,
       star: job.id === FIRST_JOB && !journey.delivered.length ? 'Good first parcel' : null,
-      note: `${this.roadLength(region, job.to)} by road. ${job.trait ? `${TRAITS[job.trait].label}: ${TRAITS[job.trait].hint}. ` : ''}${job.pay} coins and a can of lamp oil`,
+      note: `${this.roadLength(region, job.to)} by road. ${job.trait ? `${TRAITS[job.trait].label}: ${TRAITS[job.trait].hint}. ` : ''}${job.pay + this.farPay(job.from, job.to)} coins and a can of lamp oil`,
       disabled: full,
       pick: () => this.collect(job, person),
     }));
@@ -60,10 +60,17 @@ export class PostService {
     return metres > 950 ? `${(metres / 1000).toFixed(1)} km` : `${Math.round(metres / 50) * 50} m`;
   }
 
+  /** Long roads pay by the kilometre. */
+  farPay(from, to) {
+    const { spots } = this.game.world;
+    return Math.max(0, Math.round((this.game.roads.findRoute(spots[from], spots[to]).length * 4 - 700) / 30));
+  }
+
   collect(job, person) {
     const { game, journey } = this;
     journey.bag.push({ id: job.id, worth: 100, age: 0, raided: false });
     journey.tracked = `deliver:${job.id}`;
+    if (journey.bag.length > 1) game.navigation.nearestDelivery();
     game.audio.chime('take');
     game.ui.dialog.open({ speaker: person.name, role: person.role, text: job.ask, choices: [{ label: 'On my way', pick: () => {} }] });
     game.afterBagChange();
@@ -76,8 +83,12 @@ export class PostService {
     const lucky = game.surprises.shower.bonus > 1;
     game.stunts.bank();
     const stars = game.stars.award(parcel);
-    const pay = Math.max(8, Math.round(job.pay * (0.4 + 0.6 * share) * (parcel.ransom ? 0.5 : 1) * game.surprises.shower.bonus)) + stars.coins;
+    const pay = Math.max(8, Math.round((job.pay + this.farPay(job.from, job.to)) * (0.4 + 0.6 * share) * (parcel.ransom ? 0.5 : 1) * game.surprises.shower.bonus)) + stars.coins;
     if (!parcel.raided) journey.gang.calm++;
+    if (journey.coins + pay >= 60 && !journey.owned.some((id) => id !== 'kite') && !journey.toldShop) {
+      journey.toldShop = true;
+      setTimeout(() => game.ui.hud.banner('Money to burn', 'The workshops in Port Semaya and at the harbour sell a faster engine, mud tyres and more. Look for the spanner on the chart.'), 7500);
+    }
     journey.bag = journey.bag.filter((b) => b !== parcel);
     journey.delivered.push(job.id);
     journey.coins += pay;
@@ -194,7 +205,10 @@ export class PostService {
       parcel.worth = Math.max(0, parcel.worth - loss);
       hurt = Math.max(hurt, loss);
     }
-    if (hurt > 2) this.game.ui.hud.toast(`Careful! Fragile parcel lost ${Math.round(hurt)}%`, 'warn');
+    if (hurt > 2 && this.game.time > (this.warned ?? 0) + 5) {
+      this.warned = this.game.time;
+      this.game.ui.hud.toast(`Careful! Fragile parcel lost ${Math.round(hurt)}%`, 'warn');
+    }
   }
 
   update(dt) {

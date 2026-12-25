@@ -43,6 +43,17 @@ export class RoadStunts {
     game.ui.hud.combo({ name, ...combo });
   }
 
+  /** A loose letter through the window: a little fuel, and the combo lives on. */
+  letter(nth) {
+    const { combo, game } = this;
+    combo.points += 20;
+    combo.count = Math.max(1, combo.count);
+    combo.wait = PATIENCE;
+    this.fill(0.035);
+    game.audio.trick(nth);
+    game.ui.hud.combo({ name: `Letter ${nth}`, ...combo });
+  }
+
   bank() {
     const { combo, game } = this;
     if (!combo.count) return;
@@ -98,6 +109,7 @@ export class RoadStunts {
       this.burnt = (this.burnt ?? 0) + dt;
       if (this.burnt > 1) journey.lesson.boosted = true;
     } else if (this.game.gang.chasing) this.fill(dt * 0.05);
+    else if (van.speed > 13) this.fill(dt * 0.02);
   }
 
   watchDrift(dt) {
@@ -138,6 +150,14 @@ export class RoadStunts {
   /** Halfway along a track the blue line keeps quiet about. */
   watchShortcuts() {
     const { game } = this;
+    if (!this.pointed && !game.journey.cuts.length && !game.firstRound.active && !game.gang.active) {
+      const { x, z } = game.van.position;
+      const ends = game.roads.roads.filter((r) => r.cut).flatMap((r) => [r.points[0], r.points.at(-1)]);
+      if (ends.some((e) => Math.hypot(e.x - x, e.z - z) < 75)) {
+        this.pointed = true;
+        game.ui.hud.toast('Yellow arrows ahead: a dirt shortcut the blue line will not tell you about', 'good');
+      }
+    }
     const { p, road, index } = game.roads.nearest(game.van.position.x, game.van.position.z) ?? {};
     if (!road?.cut || Math.hypot(p.x - game.van.position.x, p.z - game.van.position.z) > 6) return void (this.onCut = null);
     const middle = Math.abs(index / road.points.length - 0.5) < 0.2;

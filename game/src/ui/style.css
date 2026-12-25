@@ -117,7 +117,7 @@ button kbd { margin-left: 7px; background: rgba(255, 255, 255, .22); }
 .place.edge i::after { left: 8px; top: 8px; border-width: 0 8px 19px; border-bottom-color: #ffd45e; }
 .look { position: absolute; left: 50%; top: 82px; transform: translateX(-50%); padding: 6px 15px; border-radius: 10px; background: var(--gold); font-weight: 700; display: none; }
 .look.on { display: block; }
-.help { position: absolute; left: 50%; bottom: 168px; width: 540px; box-sizing: border-box; transform: translateX(-50%); padding: 12px 18px; border-radius: 12px; color: var(--ink); background: #fff3c9; border: 3px solid var(--gold); box-shadow: 0 8px 26px rgba(10, 25, 40, .4); font-size: 17px; opacity: 0; transition: opacity .4s; }
+.help { position: absolute; right: 22px; top: 190px; width: 334px; box-sizing: border-box; padding: 10px 14px; border-radius: 12px; color: var(--ink); background: #fff3c9; border: 3px solid var(--gold); box-shadow: 0 8px 26px rgba(10, 25, 40, .4); font-size: 15.5px; opacity: 0; transition: opacity .4s; }
 .help.on { opacity: 1; }
 .help b { color: #a8432f; }
 .help small { display: block; margin-top: 6px; color: #6b6558; }

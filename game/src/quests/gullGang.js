@@ -11,15 +11,20 @@ const SHOO_REACH = 8.5;
 const HORN_REST = 4;
 /** Seconds in which a thief with a fresh fright or a fresh parcel cannot be caught. */
 const GETAWAY = 2.6;
+/** Samples of road past the customer before the gang turns back. */
+const LAP = 45;
 const FRIGHT = 1.8;
 /** Each raid has its own trick, and its own words for it. */
 const TRICKS = {
   weave: { title: 'They weave like eels', boast: ['Finders squawkers!', 'Mine now! Mine!', 'Can\'t catch a gull!'] },
   fish: { title: 'Mind the flying kippers', boast: ['Have a kipper!', 'Fresh today!', 'Slippery, eh?'] },
+  muffs: { title: 'Earmuffs! No horn will help you', boast: ['WHAT? CAN\'T HEAR YOU!', 'La la la la!', 'Honk all you like!'] },
   toss: { title: 'They pass it about', boast: ['Catch!', 'You have it!', 'Not me, them!'] },
   sprint: { title: 'Fast, but short of breath', boast: ['Zoooom!', 'Pedal to the... puff', 'Wheeze...'] },
 };
-const ORDER = ['weave', 'fish', 'toss', 'sprint'];
+const ORDER = ['weave', 'fish', 'muffs', 'toss', 'sprint'];
+const WINS = ['drops it and pedals home.', 'trips over a chicken and lets go.', 'is late for supper anyway.', 'says it was only a joke.', 'has forgotten what the parcel was for.'];
+const LOSSES = ['They took the stamps and threw the parcel back.', 'They ate the string and got bored.', 'Not worth it, they said, and kept half the postage.'];
 
 export class GullGang {
   constructor(game) {
@@ -77,7 +82,7 @@ export class GullGang {
     const first = !journey.gang.met;
     const driven = parcel.driven ?? 0;
     const due = first ? driven > (journey.lesson.jumped ? 150 : 260) : driven > 170 + (jobById(parcel.id).pay * 37) % 260;
-    if (!due || navigation.distance < 170) return;
+    if (!due || navigation.distance < (first ? 300 : 400)) return;
     this.ambush(parcel, first);
   }
 
@@ -91,7 +96,8 @@ export class GullGang {
     const before = way.at(-2) ?? van.position;
     let forward = near.p.dx * (way.at(-1).x - before.x) + near.p.dz * (way.at(-1).z - before.z) >= 0;
     let { road, index } = near;
-    while (way.length < 520) {
+    const home = way.length;
+    while (way.length < home + LAP) {
       const end = forward ? road.points.length - 1 : 0;
       way.push(...roads.slicePoints(road, index, end).slice(1));
       const node = roads.nodes[forward ? road.to : road.from];
@@ -104,8 +110,13 @@ export class GullGang {
       forward = link.forward;
       index = forward ? 0 : road.points.length - 1;
     }
+    // Then they circle: up and down the road past the customer, so nobody is ever led far from the doorstep.
+    way.length = Math.min(way.length, home + LAP);
+    const lap = way.slice(Math.max(0, home - LAP));
+    for (let back = true; way.length < 620; back = !back) way.push(...(back ? lap.slice(0, -1).reverse() : lap.slice(1)));
     // Some road behind the van for the riders to arrive on.
-    const [a, b] = [way[0], way[1]];
+    const a = way[0];
+    const b = way.find((q) => Math.hypot(q.x - a.x, q.z - a.z) > 2) ?? a;
     const start = roads.nearestAnywhere(a.x, a.z, false, false);
     const back = start.p.dx * (b.x - a.x) + start.p.dz * (b.z - a.z) >= 0 ? -1 : 1;
     const lead = [];
@@ -124,7 +135,8 @@ export class GullGang {
     this.path = this.escapeRoute();
     this.parcel = parcel;
     this.first = first;
-    this.trick = ORDER[journey.gang.met % ORDER.length];
+    const { met } = journey.gang;
+    this.trick = met < ORDER.length ? ORDER[met] : ORDER.filter((t) => t !== this.trick)[Math.floor(Math.random() * (ORDER.length - 1))];
     const lead = journey.gang.met % 3;
     this.crew = [this.riders[lead], this.riders[(lead + 1) % 3]];
     this.thief = this.crew[0];
@@ -144,7 +156,7 @@ export class GullGang {
     this.nerve = this.full = first ? 2 : 3;
     this.limit = first ? 80 : 58;
     game.audio.cackle();
-    game.ui.hud.banner('The Gull Gang!', first ? 'Scooters behind you. They want your parcel!' : `${TRICKS[this.trick].title}. Honk with H just as they reach you!`);
+    game.ui.hud.banner('The Gull Gang!', first ? 'Scooters behind you. They want your parcel!' : `${TRICKS[this.trick].title}. ${this.trick === 'muffs' ? 'Swerve and boost away!' : 'Honk with H just as they reach you!'}`);
   }
 
   /** Distance along the escape path of whatever is nearest to a point. */
@@ -190,6 +202,7 @@ export class GullGang {
     const near = this.crew.filter((r) => Math.hypot(r.x - p.x, r.z - p.z) < HORN_REACH);
     if (!near.length) return;
     this.horn = HORN_REST;
+    if (this.trick === 'muffs') return this.say(TRICKS.muffs.boast[0]);
     for (const r of near) r.startle(0.9);
     this.game.audio.clonk();
     if (this.phase === 'approach' && !this.first) {
@@ -208,13 +221,13 @@ export class GullGang {
     return Math.min(...this.crew.map((r) => Math.hypot(r.x - p.x, r.z - p.z)));
   }
 
-  shooed() {
+  shooed(how = 'Shooed!') {
     const { game } = this;
     this.phase = 'scatter';
     this.time = 0;
-    game.stunts.trick('Gang shooed off', 400, 0.6);
+    game.stunts.trick(how === 'Shooed!' ? 'Gang shooed off' : 'Gang outrun', 400, 0.6);
     game.journey.coins += 6;
-    game.ui.hud.banner('Shooed!', 'Not one feather on your parcel. (+6 coins)');
+    game.ui.hud.banner(how, 'Not one feather on your parcel. (+6 coins)');
   }
 
   /** The thief loses a bit of courage. */
@@ -238,7 +251,7 @@ export class GullGang {
     thief.cheer = 1.6;
     game.audio.cackle();
     this.say(TRICKS[this.trick].boast[0]);
-    game.ui.hud.banner('Parcel snatched!', `${thief.name} has it. Ram the scooter, or get close and honk!`);
+    game.ui.hud.banner('Parcel snatched!', `${thief.name} has it. ${this.trick === 'muffs' ? 'Ram the scooter!' : 'Ram the scooter, or get close and honk!'}`);
     game.stunts.fill(0.6);
     game.navigation.timer = 0;
   }
@@ -275,7 +288,7 @@ export class GullGang {
     game.celebration.confetti(thief.x, thief.root.position.y + 1.5, thief.z, 60, game.van.velocity);
     this.say('I want my mum!', 4);
     game.ui.hud.chip(null);
-    game.ui.hud.banner('Parcel saved!', `${thief.name} drops it and pedals home. (+${coins} coins, full boost)`);
+    game.ui.hud.banner('Parcel saved!', `${thief.name} ${WINS[this.first ? 0 : Math.floor(Math.random() * WINS.length)]} (+${coins} coins, full boost)`);
     game.navigation.timer = 0;
     game.save();
   }
@@ -293,7 +306,7 @@ export class GullGang {
     game.audio.cackle();
     this.say('Keep the box, we keep the stamps!', 4);
     game.ui.hud.chip(null);
-    game.ui.hud.banner('They got away', 'They took the stamps and threw the parcel back. It pays half, but it still counts.');
+    game.ui.hud.banner('They got away', `${LOSSES[Math.floor(Math.random() * LOSSES.length)]} It pays half, but it still counts.`);
     game.navigation.timer = 0;
     game.save();
   }
@@ -310,13 +323,14 @@ export class GullGang {
     }
     const { game } = this;
     const { van } = game;
-    this.vanS = this.project(van.position, this.vanS / STEP - 12, this.vanS / STEP + 30);
+    this.vanS = this.project(van.position, this.vanS / STEP - 12, this.vanS / STEP + 60);
     this[{ approach: 'approach', chase: 'chase' }[this.phase] ?? 'retire'](dt);
     if (this.phase === 'idle') return;
     this.crew.forEach((r, i) => {
       r.hurt = Math.max(0, r.hurt - dt);
       r.s += r.speed * dt;
       this.place(r, dt);
+      r.away = Math.hypot(r.x - van.position.x, r.z - van.position.z);
       this.touch(r, i, dt);
       r.update(dt, game.time + i * 1.7);
     });
@@ -333,11 +347,14 @@ export class GullGang {
     this.crew.forEach((r, i) => {
       const gap = r.s - this.vanS;
       const want = gap < -4 ? Math.max(van.speed, 6) + 9 + i : Math.max(van.speed, 5) + (0.5 - gap) * 1.4;
-      r.speed += (want - r.speed) * ease(4, dt);
+      // A boosted van is faster than any scooter, so running away is an answer too.
+      r.speed += (Math.min(want, this.first ? 60 : 30) - r.speed) * ease(4, dt);
       r.wantLane = (i ? 1 : -1) * (gap > -3 && this.time > 2.6 ? 1.9 : 3.1);
     });
     const beside = Math.abs(this.thief.s - this.vanS) < 3.2;
-    if ((beside && this.time > 3.4) || this.time > 7) this.snatch();
+    // A courier who boosts away in time keeps the parcel; anyone else is robbed in the end.
+    if (!this.first && this.game.van.boosting && this.time > 2 && this.thief.s < this.vanS - 26) return this.shooed('Outrun!');
+    if ((beside && this.time > 3.4) || (this.time > 7 && this.thief.s > this.vanS - 9)) this.snatch();
   }
 
   chase(dt) {
@@ -390,12 +407,20 @@ export class GullGang {
 
   /** What the card says to do, and what the T key explains. */
   get step() {
+    if (this.phase === 'approach' && this.trick === 'muffs') return { id: 'gang-near', text: 'Earmuffs! Hold [Shift] and get away from them' };
     const p = this.game.body.position;
     if (this.phase === 'approach') return { id: 'gang-near', text: this.first ? 'Keep driving! The Gull Gang is after your parcel' : this.horn > 0 ? 'Too soon! Hold on to your parcel' : this.closest < SHOO_REACH ? 'NOW! Press [H]!' : 'Wait for it... then honk with [H]' };
     const away = Math.hypot(this.thief.x - p.x, this.thief.z - p.z);
-    if (this.game.mode !== 'van') return { id: 'gang', text: 'Get back in the van! Press [E] beside it' };
+    if (this.game.mode !== 'van') {
+      const { position: v } = this.game.van;
+      return { id: 'gang', text: Math.hypot(v.x - p.x, v.z - p.z) > 22 ? 'Press [V] to call the van, then chase them!' : 'Get back in the van! Press [E] beside it' };
+    }
     if (!this.catchable) return { id: 'gang', text: this.time < GETAWAY ? 'Chase them! Follow the blue line' : 'Good hit! Get after them again' };
+    if (away < HORN_REACH && this.trick === 'muffs') return { id: 'gang', text: 'Earmuffs! Hold [Shift] and ram the scooter!' };
     if (away < HORN_REACH) return { id: 'gang', text: this.horn > 0 ? 'Ram the scooter!' : 'Press [H] to honk, or ram the scooter!' };
+    // Said once and then left alone until there is something worth burning.
+    this.dry = this.game.stunts.boost < (this.dry ? 0.35 : 0.05) && !this.game.van.boosting;
+    if (this.dry) return { id: 'gang', text: 'Tank empty! Grab letters and jump ramps for more boost' };
     return { id: 'gang', text: `Hold [Shift] to boost and catch ${this.thief.name}!` };
   }
 

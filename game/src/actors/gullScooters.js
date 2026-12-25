@@ -1,6 +1,6 @@
 // The Gull Gang: three thieves in home-made gull hoods on wheezing scooters. Badly dressed, worse behaved, never harmed.
 import * as THREE from '../../vendor/three.module.min.js';
-import { ease } from '../core/mathTools.js';
+import { clamp, ease } from '../core/mathTools.js';
 import { materials } from '../core/materials.js';
 import { MeshBuilder } from '../core/meshBuilder.js';
 import { createPerson } from './personModel.js';
@@ -50,9 +50,9 @@ const mesh = (draw) => {
 
 export function createStolenParcel() {
   return mesh((b) => {
-    b.box(0.56, 0.44, 0.54, '#c79257');
-    b.box(0.57, 0.45, 0.07, '#d8432f');
-    b.box(0.07, 0.452, 0.55, '#d8432f');
+    b.box(0.56, 0.44, 0.54, '#ffb84a', { glow: -0.6, dark: 0 });
+    b.box(0.57, 0.45, 0.07, '#e2412f', { glow: -0.6, dark: 0 });
+    b.box(0.07, 0.452, 0.55, '#e2412f', { glow: -0.6, dark: 0 });
   });
 }
 
@@ -73,7 +73,7 @@ export function createFishBox() {
 export class GullRider {
   constructor(scene, collision, index) {
     const { name, paint, look } = LOOKS[index];
-    Object.assign(this, { name, collision, x: 0, z: 0, yaw: 0, speed: 0, s: 0, lane: 0, wantLane: 0, wobble: 0, spin: 0, cheer: 0, hop: 0, hopV: 0, lean: 0 });
+    Object.assign(this, { name, collision, x: 0, z: 0, yaw: 0, speed: 0, s: 0, lane: 0, wantLane: 0, away: 0, wobble: 0, spin: 0, cheer: 0, hop: 0, hopV: 0, lean: 0 });
     this.root = new THREE.Group();
     this.root.rotation.order = 'YXZ';
     this.root.add(mesh((b) => drawScooter(b, paint)));
@@ -117,6 +117,8 @@ export class GullRider {
     this.lean += ((this.wantLane - this.lane) * -0.16 - this.lean) * ease(7, dt);
     const shake = Math.sin(time * 17) * this.wobble * 0.3;
     this.root.rotation.set(-Math.atan2(front - back, 1.4) * (this.hop > 0.1 ? 0.3 : 1), this.yaw + this.spin + shake * 0.5, this.lean + shake);
+    // Seen from far off the loot looks bigger than it is, so the thief never melts into the traffic.
+    this.parcel.scale.setScalar(1 + clamp((this.away - 12) / 50) * 1.9);
     for (const w of this.wheels) w.rotation.x += (this.speed * dt) / 0.26;
     posePerson(this.person, dt, { state: 'drive', time, steer: Math.sin(time * 1.7) * 0.1 + shake, cheer: this.cheer > 0 || this.wobble > 0.75 ? 1 : 0 });
   }

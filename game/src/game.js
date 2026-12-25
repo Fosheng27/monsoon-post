@@ -21,6 +21,7 @@ import { Lightkeeping } from './quests/lightkeeping.js';
 import { Navigation } from './quests/navigation.js';
 import { nextStep } from './quests/nextStep.js';
 import { PostService } from './quests/postService.js';
+import { LooseLetters } from './quests/looseLetters.js';
 import { RoadStunts } from './quests/roadStunts.js';
 import { StarRating } from './quests/starRating.js';
 import { Surprises } from './quests/surprises.js';
@@ -124,6 +125,7 @@ export class Game {
     this.stars = new StarRating(this);
     this.stunts = new RoadStunts(this);
     this.gang = new GullGang(this);
+    this.letters = new LooseLetters(this);
     this.surprises = new Surprises(this);
     this.interactions = new Interactions(this);
     this.firstRound = new FirstRound(this);
@@ -212,6 +214,7 @@ export class Game {
     this.surprises.reset();
     this.stunts.reset();
     this.gang.reset();
+    this.letters.reset();
     this.van.showTrophies(this.stars);
   }
 
@@ -429,6 +432,7 @@ export class Game {
       this.hintFor(this.mode);
       this.greetRegion();
     } else this.navigation.guide.hide();
+    this.letters.update(step, this.playing && this.mode === 'van' && step > 0);
     this.van.effects.update(step, this.playing && this.mode === 'van');
     this.chase.boost += ((this.van.boosting && this.mode === 'van' ? 1 : 0) - this.chase.boost) * Math.min(1, dt * 5);
     this.world.floats.update(this, this.time);

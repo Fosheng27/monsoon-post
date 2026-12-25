@@ -98,7 +98,7 @@ export class SpeedEffects {
   update(dt, driving) {
     const { van } = this;
     const lit = driving && van.boosting;
-    const want = !driving ? 0 : lit ? 1 : clamp((van.speed - 22) / 14) * 0.5;
+    const want = !driving ? 0 : lit ? 1 : clamp((van.speed - 15) / 12) * 0.42;
     this.power += (want - this.power) * ease(lit ? 9 : 4, dt);
     this.streaks.visible = this.power > 0.03;
     this.streaks.material.uniforms.uPower.value = this.power;

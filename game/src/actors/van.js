@@ -104,7 +104,7 @@ export class Van {
       if (boosting) push += 15 * clamp(1.15 - along / topSpeed);
       else if (gas < 0) push -= along > 0.5 ? 17 * lerp(0.6, 1, hold) : 6 * clamp(1 + along / 7);
       along += push * dt;
-      along -= along * (0.12 + (1 - hold) * 0.5) * dt;
+      along -= along * (0.12 + (1 - hold) * 0.24) * dt;
       if (gas === 0) along -= Math.sign(along) * Math.min(Math.abs(along), 1.6 * dt);
       if (handbrake) along -= Math.sign(along) * Math.min(Math.abs(along), (!input ? 14 : drifting ? 0.3 : 9) * dt);
       const grip = (this.greased > 0 ? 0.7 : handbrake && input ? 1.7 : 6.4) * lerp(0.42, 1, hold) * (1 - clamp(this.weatherSlick ?? 0) * 0.3);

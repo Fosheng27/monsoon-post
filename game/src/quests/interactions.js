@@ -16,7 +16,7 @@ export class Interactions {
     const add = (distance, reach, label, run) => distance < reach && list.push({ rank: distance / reach, label, run });
 
     if (mode === 'foot') {
-      add(at(van.position.x, van.position.z), 3.8, 'Drive the mail van', () => game.travel.enter('van'));
+      add(at(van.position.x, van.position.z), 5, 'Drive the mail van', () => game.travel.enter('van'));
       add(at(boat.position.x, boat.position.z), 5.2, 'Take the mail boat', () => game.travel.enter('boat'));
       for (const region of Object.keys(ISLANDERS)) {
         const spot = world.spots[region];
@@ -33,8 +33,10 @@ export class Interactions {
       }
     } else {
       const parked = Math.abs(game.body.speed) < 6;
-      if (parked) add(0.99, 1, mode === 'van' ? 'Step out' : 'Step ashore', () => game.travel.leave());
+      // When the card says to get out here, E gets out, whoever else is standing about.
+      if (parked) add(game.step?.id === 'step-out' ? 0 : 0.99, 1, mode === 'van' ? 'Step out' : 'Step ashore', () => game.travel.leave());
       if (mode === 'van' && parked) {
+        for (const key of ['townWorkshop', 'harbourWorkshop']) add(at(world.spots[key].x, world.spots[key].z), 12, 'Visit the workshop', () => game.workshop.open());
         for (const region of Object.keys(ISLANDERS)) {
           const spot = world.spots[region];
           const waiting = game.post.arrivalsFor(region).length || game.post.offersAt(region).length;
