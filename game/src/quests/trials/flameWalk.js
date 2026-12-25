@@ -66,6 +66,8 @@ export class FlameWalk {
 
   get hint() {
     if (this.phase === 'calm') return '';
+    // Three gusts with a prompter; after that the leaves say it.
+    if (this.count > (this.phase === 'warn' ? 2 : 3)) return 'Watch the leaves!';
     return this.side < 0 ? '\u25c0 Wind from the left! Hold A' : 'Wind from the right! Hold D \u25b6';
   }
 
@@ -92,7 +94,7 @@ export class FlameWalk {
     }
     const covered = Math.sign(this.held) === this.side && Math.abs(this.held) > 0.45;
     this.safe = covered;
-    if (this.phase === 'blow' && !covered) this.fire -= dt * 0.52;
+    if (this.phase === 'blow' && !covered) this.fire -= dt * 0.62;
     else this.fire = Math.min(1, this.fire + dt * 0.07);
     const pace = this.phase === 'blow' ? (covered ? 0.75 : 0.25) : 1.15;
     this.pace += (pace - this.pace) * ease(5, dt);

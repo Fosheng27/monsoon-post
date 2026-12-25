@@ -377,7 +377,7 @@ export class GullGang {
     });
     if (!this.first) {
       const { closest } = this;
-      this.game.ui.hud.chip(this.trick === 'muffs' ? 'Earmuffs!' : closest < SHOO_REACH ? 'HONK NOW! [H]' : `Gulls ${Math.round(closest)} m behind`, this.trick === 'muffs' ? 'Boost away: Shift' : closest < SHOO_REACH ? 'or boost away' : `Honk under ${Math.round(SHOO_REACH)} m, or boost away`);
+      this.game.ui.hud.chip(this.trick === 'muffs' ? 'Earmuffs!' : closest < SHOO_REACH ? 'HONK NOW! [H]' : `Gulls ${Math.round(closest)} m behind`, this.trick === 'muffs' ? 'Boost away: Shift' : closest < SHOO_REACH ? 'or boost away' : `Honk under ${Math.round(SHOO_REACH)} m`);
     }
     const beside = Math.abs(this.thief.s - this.vanS) < 3.2;
     // A courier who boosts away in time keeps the parcel; anyone else is robbed in the end.

@@ -80,7 +80,7 @@ export class FullMap {
     navigation.plan();
     this.root.querySelector('.lamps').innerHTML = LIGHTHOUSES.map((l) => `<i class="${journey.lit.includes(l.id) ? 'lit' : ''}" title="${l.name}"></i>`).join('') + `<span>${journey.lit.length} of ${LIGHTHOUSES.length} lights burning</span>`;
     const list = this.root.querySelector('.tasks');
-    list.replaceChildren(...navigation.tasks().filter((t, i, all) => t.kind !== 'run' || all.length < 8 || t.id === journey.tracked).slice(0, 7).map((t) => {
+    list.replaceChildren(...this.shortList(navigation.tasks()).map((t) => {
       const li = document.createElement('li');
       li.className = t.id === navigation.task?.id ? 'on' : '';
       li.innerHTML = `<b>${t.title}</b><span>${t.detail}</span>`;
@@ -91,6 +91,16 @@ export class FullMap {
       return li;
     }));
     this.draw();
+  }
+
+  /** Seven lines at most, and always one Lamp Run that still has a better medal to give. */
+  shortList(all) {
+    const { journey } = this.game;
+    const rest = all.filter((t) => t.kind !== 'run');
+    const runs = all.filter((t) => t.kind === 'run').sort((a, b) => (journey.medals[a.id.slice(4)] ?? 0) - (journey.medals[b.id.slice(4)] ?? 0));
+    const followed = runs.find((t) => t.id === journey.tracked);
+    const some = [followed, ...runs.filter((t) => t !== followed)].filter(Boolean).slice(0, Math.max(1, 7 - rest.length));
+    return [...rest.slice(0, 7 - some.length), ...some];
   }
 
   drawLegend() {

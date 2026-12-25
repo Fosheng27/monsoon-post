@@ -143,6 +143,7 @@ export class Van {
     p.x += v.x * dt;
     p.z += v.z * dt;
     this.leap(fromX, fromZ);
+    this.hopping = Math.max(0, (this.hopping ?? 0) - dt);
     this.collide(s2, c2);
     this.helpFree(dt, input, s2, c2);
     this.floating = this.canFloat && !this.grounded && !!input?.held.has('Space') && v.y < 2;
@@ -172,6 +173,7 @@ export class Van {
   }
 
   collide(sin, cos) {
+    if (this.hopping > 0) return;
     for (const reach of [1.05, -1.05]) {
       const probe = { x: this.position.x + sin * reach, y: this.position.y + 0.3, z: this.position.z + cos * reach };
       const before = { x: probe.x, z: probe.z };
@@ -198,6 +200,14 @@ export class Van {
   helpFree(dt, input, sin, cos) {
     const p = this.position;
     const pushing = input && input.drive !== 0 && this.grounded;
+    // Rocking to and fro in one spot is being stuck too.
+    const anchor = (this.anchor ??= { x: p.x, z: p.z, time: 0 });
+    if (Math.hypot(p.x - anchor.x, p.z - anchor.z) > 7) this.anchor = null;
+    else if (pushing && Math.abs(this.speed) < 4 && (anchor.time += dt) > 4) {
+      this.anchor = null;
+      this.onStranded?.();
+      return;
+    }
     const from = (this.lastFree ??= { x: p.x, z: p.z });
     if (!pushing || Math.hypot(p.x - from.x, p.z - from.z) > 2.2) {
       this.lastFree = { x: p.x, z: p.z };
@@ -207,6 +217,20 @@ export class Van {
     this.blocked += dt;
     if (this.blocked < 0.7) return;
     const way = Math.sign(input.drive);
+    // A low wall or a hedge is no reason to stop: over it goes.
+    const ahead = { x: p.x + sin * 1.6 * way, z: p.z + cos * 1.6 * way };
+    // But never off a bridge.
+    const landing = this.collision.groundAt(p.x + sin * 5 * way, p.z + cos * 5 * way, p.y + 2);
+    if (this.collision.resolve({ ...ahead, y: p.y + 0.3 }, 0.95, 1.6) && !this.collision.resolve({ x: p.x + sin * 3.2 * way, y: p.y + 1.15, z: p.z + cos * 3.2 * way }, 0.95, 1.6) && landing > p.y - 1.6) {
+      this.velocity.set(sin * way * 8.5, 7.6, cos * way * 8.5);
+      if (this.anchor) this.anchor.time += 1.3;
+      this.position.y += 0.1;
+      this.hopping = 0.22;
+      this.grounded = false;
+      this.blocked = 0;
+      this.onHop?.();
+      return;
+    }
     const closed = (turn) => {
       const [s, c] = [Math.sin(this.yaw + turn), Math.cos(this.yaw + turn)];
       const probe = { x: p.x + s * 2.1 * way, y: p.y + 0.3, z: p.z + c * 2.1 * way };

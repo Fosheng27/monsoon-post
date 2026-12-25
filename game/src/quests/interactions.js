@@ -17,16 +17,17 @@ export class Interactions {
     const add = (distance, reach, label, run) => distance < reach && list.push({ rank: distance / reach, label, run });
 
     if (mode === 'foot') {
-      add(at(van.position.x, van.position.z), 5, 'Drive the mail van', () => game.travel.enter('van'));
+      // What the card asks for always wins.
+      add(wanted('van-door', 'to-van') && at(van.position.x, van.position.z) < 5 ? 0 : at(van.position.x, van.position.z), 5, 'Drive the mail van', () => game.travel.enter('van'));
       add(at(boat.position.x, boat.position.z), 5.2, 'Take the mail boat', () => game.travel.enter('boat'));
       for (const region of Object.keys(ISLANDERS)) {
         const spot = world.spots[region];
-        add(at(spot.x, spot.z), 4.6, game.post.arrivalsFor(region).length ? `Hand the parcel to ${ISLANDERS[region].name}` : `Talk to ${ISLANDERS[region].name}`, () => game.post.talk(region));
+        add(wanted('at-person') && at(spot.x, spot.z) < 4.6 && game.navigation.goal?.x === spot.x ? 0 : at(spot.x, spot.z), 4.6, game.post.arrivalsFor(region).length ? `Hand the parcel to ${ISLANDERS[region].name}` : `Talk to ${ISLANDERS[region].name}`, () => game.post.talk(region));
       }
       for (const key of ['townWorkshop', 'harbourWorkshop']) add(at(world.spots[key].x, world.spots[key].z), 4.4, 'Visit the workshop', () => game.workshop.open());
       for (const t of game.lighthouses.towers) {
         const { spec } = t;
-        if (!journey.lit.includes(spec.id)) add(wanted('at-door', 'to-door') ? at(t.door.x, t.door.z) * 0.1 : at(t.door.x, t.door.z), wanted('at-door', 'to-door') ? 0.7 : 5, `Relight ${spec.name}${spec.oil ? ` (${spec.oil} oil)` : ''}`, () => game.trials.begin(spec));
+        if (!journey.lit.includes(spec.id)) add(wanted('at-door', 'to-door') && at(t.door.x, t.door.z) < 7 ? 0 : at(t.door.x, t.door.z), 5, `Relight ${spec.name}${spec.oil ? ` (${spec.oil} oil)` : ''}`, () => game.trials.begin(spec));
         else add(at(t.door.x, t.door.z), 3.6, 'Send yourself by lamplight', () => game.lampPost(spec));
       }
       for (const d of world.docks) {

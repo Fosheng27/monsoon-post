@@ -169,11 +169,17 @@ export class Game {
     this.van.onBump = (force, landing = false) => {
       this.audio.thud(force);
       this.chase.shake = Math.min(1, force * 0.09);
+      // Jumping is the job. Only what is hit does harm, and never while the camera is looking elsewhere.
+      if (landing || this.moments.active) return;
       this.post.shake(force);
       this.stars.knock(force, landing);
-      if (!landing) this.stunts.crash(force);
+      this.stunts.crash(force);
     };
     this.van.onLeap = () => this.audio.leap();
+    this.van.onHop = () => {
+      this.audio.leap();
+      this.dust.land(this.van.position);
+    };
     this.van.effects.onPaper = (x, y, z, drift) => this.celebration.confetti(x, y, z, 2, drift);
   }
 
@@ -458,7 +464,7 @@ export class Game {
     if (step > 0) {
       this.van.weatherSlick = this.weather.wet;
       van.power = this.enginePower * (1 - (this.post.load ?? 0) * 0.13);
-      van.update(step, this.mode === 'van' ? control : null, this.day.night);
+      van.update(step, this.mode === 'van' ? this.moments.driver(control) : null, this.day.night);
       boat.update(step, this.mode === 'boat' ? control : null);
       player.inHands = this.nearCounter(9);
       if (this.mode === 'foot') player.update(step, control, this.chase.yaw, this.time);

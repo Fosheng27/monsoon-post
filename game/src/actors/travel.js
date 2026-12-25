@@ -73,7 +73,10 @@ export class Travel {
   putVanOnRoad(x, z) {
     const { road, index } = this.game.roads.nearestAnywhere(x, z);
     const at = road.points[Math.min(road.points.length - 2, Math.max(1, index + (index > 3 ? -2 : 2)))];
-    this.game.van.place(at.x - at.dz * -1.7, at.z + at.dx * -1.7, Math.atan2(at.dx, at.dz));
+    // Facing the way the blue line goes, in its own lane.
+    const on = this.game.navigation.route?.find((p) => Math.hypot(p.x - at.x, p.z - at.z) > 20 && Math.hypot(p.x - at.x, p.z - at.z) < 60);
+    const way = on && (on.x - at.x) * at.dx + (on.z - at.z) * at.dz < 0 ? -1 : 1;
+    this.game.van.place(at.x - at.dz * 1.7 * way, at.z + at.dx * 1.7 * way, Math.atan2(at.dx * way, at.dz * way));
   }
 
   /** One bell, and the courier is aboard: nobody plays this game to walk along a pier. */
@@ -81,7 +84,13 @@ export class Travel {
     const { game } = this;
     game.boat.place(dock.x, dock.z, dock.yaw);
     this.enter('boat');
-    game.chase.snapTo(game.boat.position, dock.yaw);
+    // Bow toward wherever the mail is going.
+    game.navigation.task = game.navigation.current();
+    game.navigation.plan();
+    const next = game.navigation.route?.find((p) => Math.hypot(p.x - dock.x, p.z - dock.z) > 25);
+    const yaw = next && Math.cos(Math.atan2(next.x - dock.x, next.z - dock.z) - dock.yaw) < 0 ? dock.yaw + Math.PI : dock.yaw;
+    game.boat.place(dock.x, dock.z, yaw);
+    game.chase.snapTo(game.boat.position, yaw);
     game.navigation.timer = 0;
     game.audio.chime('bell');
     game.ui.hud.toast(`Casting off from ${dock.name}`, 'good');

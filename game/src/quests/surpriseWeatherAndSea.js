@@ -82,7 +82,7 @@ export class SunShower {
     if (this.left > 0) {
       this.left -= dt;
       if (this.left <= 0) game.ui.hud.toast('The rainbow has faded');
-    } else if (!this.surprises.quiet && fair && (this.wait -= dt) < 0) {
+    } else if (!this.surprises.quiet && !game.busy && !game.moments.active && !game.gang.active && game.navigation.task?.kind === 'deliver' && fair && (this.wait -= dt) < 0) {
       this.left = 100;
       this.wait = 320 + Math.random() * 200;
       game.audio.chime('discover');

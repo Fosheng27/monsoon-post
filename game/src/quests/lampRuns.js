@@ -4,7 +4,7 @@ import { lighthouseById } from '../world/regions.js';
 
 const GATES = 7;
 /** Metres a second that earn bronze, silver and gold. */
-const PACE = [17, 21.5, 25.5];
+const PACE = [17, 23.5, 30];
 const MEDALS = ['', 'Bronze', 'Silver', 'Gold'];
 const POINTS = [0, 60, 60, 80];
 /** light: [road, first sample, last sample, name]. */
@@ -38,7 +38,7 @@ export class LampRuns {
     this.mark = createCallMark();
     game.scene.add(this.mark);
     this.run = null;
-    this.times = (c) => PACE.map((v) => Math.round(c.length / v + 2));
+    this.times = (c) => PACE.map((v) => Math.round(c.length / v + 1.5));
   }
 
   reset() {

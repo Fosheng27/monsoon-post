@@ -117,7 +117,7 @@ button kbd { margin-left: 7px; background: rgba(255, 255, 255, .22); }
 .hint { position: absolute; left: 46%; bottom: 34px; max-width: 620px; transform: translateX(-50%); padding: 8px 16px; border-radius: 10px; color: var(--paper); background: rgba(22, 40, 60, .78); opacity: 0; transition: opacity .5s; white-space: nowrap; }
 .hint.on { opacity: 1; }
 .hint kbd { background: var(--paper); color: var(--ink); }
-.toasts { position: absolute; left: 50%; top: 172px; transform: translateX(-50%); display: grid; gap: 7px; justify-items: center; }
+.toasts { z-index: 3; position: absolute; left: 50%; top: 172px; transform: translateX(-50%); display: grid; gap: 7px; justify-items: center; }
 .toasts div { padding: 8px 17px; border-radius: 10px; color: var(--paper); background: rgba(22, 40, 60, .86); font-weight: 700; transition: opacity .5s; }
 .toasts .good { background: #147a6e; }
 .toasts .warn { background: #b23a27; }

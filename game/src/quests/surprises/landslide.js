@@ -31,6 +31,7 @@ export class Landslide {
     this.clear();
     this.wait = 6;
     this.done = new Set();
+    this.next = 0;
   }
 
   get step() {
@@ -115,10 +116,12 @@ export class Landslide {
       this.wait = 1.5;
       // Once for each parcel, and only for the longer trips.
       const id = game.navigation.task.id;
-      if (this.done.has(id) || game.journey.delivered.length < 1 || road.carries('crabs') || road.carries('fanblade')) return;
+      const { length } = game.journey.delivered;
+      if (this.done.has(id) || length < 1 || length < (this.next ?? 0) || road.carries('crabs') || road.carries('fanblade')) return;
       const place = this.findPlace();
       if (!place) return;
       this.done.add(id);
+      this.next = length + 3;
       this.begin(place);
       return;
     }

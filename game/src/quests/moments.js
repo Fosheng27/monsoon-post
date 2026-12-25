@@ -1,6 +1,6 @@
 // The moments worth stopping for: a delivery, a saved parcel, a new rank, a gift, a region lit up. Short, and any key ends them.
 import * as THREE from '../../vendor/three.module.min.js';
-import { clamp, lerp } from '../core/mathTools.js';
+import { clamp, lerp, wrapAngle } from '../core/mathTools.js';
 import { MomentCard } from '../ui/momentCard.js';
 
 const SKIP_KEYS = ['KeyE', 'Space', 'Enter', 'Escape'];
@@ -91,6 +91,19 @@ export class Moments {
     const pressed = !now.loose && this.time > 0.35 && (this.clicked || SKIP_KEYS.some((k) => game.input.pressed.has(k)));
     this.clicked = false;
     if (pressed || this.time > now.length) this.finish();
+  }
+
+  /** While the camera looks away the van keeps to its road by itself; whoever steers in the meantime is obeyed again right after. */
+  driver(input) {
+    const { now, game } = this;
+    if (!input || !now?.loose || !now.shot || (input.turn && !now.shot(this.time))) return input;
+    const { van, roads } = game;
+    const { road, index } = roads.nearestAnywhere(van.position.x, van.position.z);
+    const p = road.points[index];
+    const way = p.dx * Math.sin(van.yaw) + p.dz * Math.cos(van.yaw) >= 0 ? 1 : -1;
+    const q = road.points[clamp(index + way * Math.round(2 + Math.abs(van.speed) * 0.14), 0, road.points.length - 1)];
+    const off = wrapAngle(Math.atan2(q.x - van.position.x, q.z - van.position.z) - van.yaw);
+    return { turn: Math.abs(off) > 1.4 ? 0 : clamp(-off * 3.5, -1, 1), drive: now.shot(this.time) ? (van.speed > 17 ? -0.25 : 0.4) : input.drive, held: new Set(), hit: () => false };
   }
 
   // ---- camera ----
@@ -193,7 +206,12 @@ export class Moments {
     this.play({
       html: rank ? card.rank(step) : card.reward(step), look: rank ? 'rank' : 'left', length: rank ? 4 : 3.1,
       start: () => {
-        this.view = this.heroShot();
+        // New paint belongs in the picture, wherever the van was left.
+        if (game.mode === 'foot' && (step.kind === 'paint' || step.wear?.paint)) {
+          game.player.showOff = game.travel.exitSpot(game.van, 'van');
+          game.player.cheerTime = 9;
+          this.view = this.around(game.van.position, game.van.yaw, 7.4, 2.1, 1.7);
+        } else this.view = this.heroShot();
         game.audio.fanfare(rank ? 3 : 1);
         if (rank) game.islanders.cheerNear(game.body.position.x, game.body.position.z, 45, 5);
       },

@@ -202,9 +202,9 @@ export class StormRace {
     // It comes on in surges: now breathing down your neck, now drawing back to roar.
     // On the last stretch it throws everything it has left.
     const last = kind.bolts ? clamp((this.vanS - this.length + 430) / 170) : 0;
-    const want = 35 - last * 13 + Math.sin(this.clock * 0.42) * (11 - last * 7);
+    const want = (kind.bolts ? 35 : 27) - last * 13 + Math.sin(this.clock * 0.42) * (11 - last * 7);
     // It hangs back from a good driver and closes on a slow one, and every wetting tires it a little.
-    const pace = clamp(kind.pace + (this.gap - want) * (this.gap > want ? (kind.bolts ? 0.55 : 0.42) + last * 0.5 : 0.24), kind.pace * kind.mercy, 46) - Math.min(this.tries, 4) * 2.2;
+    const pace = clamp(kind.pace + (this.gap - want) * (this.gap > want ? 0.55 + last * 0.5 : 0.24), kind.pace * kind.mercy, 46) - Math.min(this.tries, 4) * 2.2;
     // Whoever has hit something gets a moment to back out of it.
     this.grip = (this.grip ?? 1) + (clamp(van.speed / 13, 0.3, 1) - (this.grip ?? 1)) * ease(2, dt);
     this.s += pace * this.grip * clamp(this.time / 2.5, 0.35, 1) * dt;

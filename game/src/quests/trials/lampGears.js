@@ -3,11 +3,11 @@ import * as THREE from '../../../vendor/three.module.min.js';
 import { ease, TAU, wrapAngle } from '../../core/mathTools.js';
 import { build, createGlow } from './trialProps.js';
 
-const LIMIT = 40;
+const LIMIT = 30;
 const NEAR = 0.2;
 const HOLD = 0.7;
 /** The slip is how hard each wheel tries to roll back by itself, radians a second. */
-const WHEELS = [{ x: -3.35, y: 2.2, r: 1.45, teeth: 12, slip: 0 }, { x: 0, y: 3.15, r: 1.9, teeth: 16, slip: 0.35 }, { x: 3.35, y: 2.2, r: 1.45, teeth: 12, slip: -0.7 }];
+const WHEELS = [{ x: -3.35, y: 2.2, r: 1.45, teeth: 12, slip: 0 }, { x: 0, y: 3.15, r: 1.9, teeth: 16, slip: 0.6 }, { x: 3.35, y: 2.2, r: 1.45, teeth: 12, slip: -1 }];
 
 function drawWheel(b, { r, teeth }) {
   b.torus(r * 0.86, r * 0.16, '#d8a03a', { segments: 30, sides: 8 });
@@ -66,10 +66,11 @@ export class LampGears {
   start() {
     this.clock = LIMIT;
     this.now = 0;
+    this.done = false;
     this.speed = 0;
     this.rest = 0;
     this.wheels.forEach((w, i) => {
-      w.goal = (i % 2 ? 1 : -1) * (1.3 + Math.random() * 1.2);
+      w.goal = (i % 2 ? 1 : -1) * (0.75 + Math.random() * 0.8);
       w.angle = 0;
       w.locked = false;
       w.mark.rotation.z = -w.goal;
@@ -77,7 +78,7 @@ export class LampGears {
   }
 
   get share() {
-    return (this.now + Math.min(1, this.rest / HOLD) * 0.9) / 3;
+    return this.done ? 1 : (this.now + Math.min(1, this.rest / HOLD) * 0.9) / 3;
   }
 
   get hint() {
@@ -127,7 +128,7 @@ export class LampGears {
     });
     const w = this.wheels[this.now];
     this.step = (this.step ?? w.x) + (w.x - (this.step ?? w.x)) * ease(4, dt);
-    const spot = stage.at(this.step - 0.9, 9.6);
+    const spot = stage.at(this.step - 1.7, 9.2);
     stage.pose(dt, spot, stage.towardDoor, { state: 'glide', stride: w.angle * 3, cheer: stage.phase === 'won' ? 1 : 0 });
     stage.game.player.kite.visible = false;
   }

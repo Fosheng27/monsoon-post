@@ -26,7 +26,7 @@ export class HotCakes {
   }
 
   arrived() {
-    return this.heat >= HOT ? { coins: 25, text: 'Still steaming!' } : { coins: 0, text: 'A little cold, but eaten' };
+    return this.heat >= HOT ? { coins: 25, text: 'Still steaming' } : { coins: 0, text: 'A little cold, but eaten' };
   }
 
   update(dt, road) {
@@ -40,7 +40,7 @@ export class HotCakes {
       s.scale.setScalar(0.5 + t * 1.3);
       s.material.opacity = (1 - t) * 0.4 * clamp(this.heat / 80);
     });
-    if (!on || game.gang.active || game.storm.active || !game.journey.lesson.over) {
+    if (!on || game.moments.active || game.ui.dialog.isOpen || game.gang.active || game.storm.active || !game.journey.lesson.over) {
       if (this.shown) game.ui.hud.chip(null);
       this.shown = false;
       return;
