@@ -1,0 +1,165 @@
+// The full chart: every road, light and landmark, with a task list, zoom, and a marker you can place.
+import { clamp } from '../core/mathTools.js';
+import { HALF_WORLD, LIGHTHOUSES, REGIONS, WORLD_SIZE } from '../world/regions.js';
+import { drawIcon, mapSymbols, strokeRoute } from './mapPainter.js';
+
+export class FullMap {
+  constructor(parent, chart, game) {
+    this.game = game;
+    this.chart = chart;
+    this.root = document.createElement('section');
+    this.root.className = 'fullmap hidden';
+    this.root.innerHTML = `
+      <aside class="airmail"><h2>The Pelita Isles</h2><div class="lamps"></div><h3>Your mail round</h3><ol class="tasks"></ol>
+        <div class="legend"></div><p class="keys">Click the chart to set a marker. Wheel zooms, drag moves. <b>M</b> closes.</p></aside>
+      <div class="chart"><canvas></canvas></div>`;
+    parent.append(this.root);
+    this.canvas = this.root.querySelector('canvas');
+    this.g = this.canvas.getContext('2d');
+    this.zoom = 1;
+    this.centre = { x: 0, z: 0 };
+    this.isOpen = false;
+    this.bindMouse();
+    this.drawLegend();
+  }
+
+  bindMouse() {
+    const c = this.canvas;
+    let drag = null;
+    c.addEventListener('mousedown', (e) => (drag = { x: e.clientX, y: e.clientY, moved: 0 }));
+    addEventListener('mousemove', (e) => {
+      if (!drag || !this.isOpen) return;
+      const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y];
+      drag.moved += Math.abs(dx) + Math.abs(dy);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      this.centre.x -= dx / this.scale;
+      this.centre.z -= dy / this.scale;
+      this.draw();
+    });
+    addEventListener('mouseup', (e) => {
+      if (drag && drag.moved < 5 && this.isOpen) this.placeMarker(e);
+      drag = null;
+    });
+    c.addEventListener('wheel', (e) => {
+      this.zoom = clamp(this.zoom * (e.deltaY < 0 ? 1.18 : 0.85), 1, 5);
+      this.draw();
+    }, { passive: true });
+  }
+
+  placeMarker(e) {
+    const r = this.canvas.getBoundingClientRect();
+    const x = this.centre.x + (e.clientX - r.left - r.width / 2) / this.scale;
+    const z = this.centre.z + (e.clientY - r.top - r.height / 2) / this.scale;
+    const { game } = this;
+    const old = game.waypoint;
+    if (old && Math.hypot(old.x - x, old.z - z) < 26 / this.scale) game.setWaypoint(null);
+    else game.setWaypoint({ x, z });
+    this.refresh();
+  }
+
+  toggle(open = !this.isOpen) {
+    this.isOpen = open;
+    this.root.classList.toggle('hidden', !open);
+    if (!open) return;
+    this.game.input.release();
+    this.zoom = 1;
+    this.centre = { x: 0, z: 0 };
+    this.refresh();
+  }
+
+  refresh() {
+    const { game } = this;
+    const { journey, navigation } = game;
+    navigation.task = navigation.current();
+    navigation.plan();
+    this.root.querySelector('.lamps').innerHTML = LIGHTHOUSES.map((l) => `<i class="${journey.lit.includes(l.id) ? 'lit' : ''}" title="${l.name}"></i>`).join('') + `<span>${journey.lit.length} of ${LIGHTHOUSES.length} lights burning</span>`;
+    const list = this.root.querySelector('.tasks');
+    list.replaceChildren(...navigation.tasks().slice(0, 7).map((t) => {
+      const li = document.createElement('li');
+      li.className = t.id === navigation.task?.id ? 'on' : '';
+      li.innerHTML = `<b>${t.title}</b><span>${t.detail}</span>`;
+      li.onclick = () => {
+        journey.tracked = t.id;
+        this.refresh();
+      };
+      return li;
+    }));
+    this.draw();
+  }
+
+  drawLegend() {
+    const entries = [['mail', 'Mail waiting', {}], ['light', 'Dark light', {}], ['light', 'Lit light', { lit: true }], ['workshop', 'Workshop', {}], ['found', 'Discovery', {}], ['hint', 'Rumour', {}], ['van', 'Van', {}], ['boat', 'Boat', {}]];
+    const box = this.root.querySelector('.legend');
+    for (const [kind, label, options] of entries) {
+      const item = document.createElement('span');
+      const c = document.createElement('canvas');
+      c.width = c.height = 44;
+      drawIcon(c.getContext('2d'), kind, 22, 24, 34, options);
+      item.append(c, label);
+      box.append(item);
+    }
+  }
+
+  draw() {
+    const box = this.canvas.parentElement.getBoundingClientRect();
+    const ratio = Math.min(devicePixelRatio, 2);
+    this.canvas.width = box.width * ratio;
+    this.canvas.height = box.height * ratio;
+    const { g } = this;
+    g.setTransform(ratio, 0, 0, ratio, 0, 0);
+    this.scale = (Math.min(box.width, box.height) / (WORLD_SIZE * 0.93)) * this.zoom;
+    const limit = HALF_WORLD * (1 - 0.8 / this.zoom);
+    this.centre.x = clamp(this.centre.x, -Math.max(limit, 0), Math.max(limit, 0));
+    this.centre.z = clamp(this.centre.z, -Math.max(limit, 0), Math.max(limit, 0));
+    const project = (x, z) => [box.width / 2 + (x - this.centre.x) * this.scale, box.height / 2 + (z - this.centre.z) * this.scale];
+    g.fillStyle = '#144670';
+    g.fillRect(0, 0, box.width, box.height);
+    const [ox, oy] = project(-HALF_WORLD, -HALF_WORLD);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(this.chart, ox, oy, WORLD_SIZE * this.scale, WORLD_SIZE * this.scale);
+    this.drawGrid(g, box, project);
+    strokeRoute(g, this.game.navigation.route, project, 5);
+    this.drawLabels(g, project);
+  }
+
+  drawGrid(g, box, project) {
+    g.strokeStyle = 'rgba(255,255,255,.09)';
+    g.lineWidth = 1;
+    for (let v = -HALF_WORLD; v <= HALF_WORLD; v += 300) {
+      const [x, y] = project(v, v);
+      g.beginPath();
+      g.moveTo(x, 0); g.lineTo(x, box.height);
+      g.moveTo(0, y); g.lineTo(box.width, y);
+      g.stroke();
+    }
+  }
+
+  drawLabels(g, project) {
+    const { game } = this;
+    const write = (text, x, y, font, color) => {
+      g.font = font;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineJoin = 'round';
+      g.lineWidth = 4.5;
+      g.strokeStyle = 'rgba(16,34,54,.88)';
+      g.strokeText(text, x, y);
+      g.fillStyle = color;
+      g.fillText(text, x, y);
+    };
+    const symbols = mapSymbols(game);
+    for (const s of symbols) {
+      const [x, y] = project(s.x, s.z);
+      drawIcon(g, s.kind, x, y, s.size * (1 + (this.zoom - 1) * 0.15), s);
+      if (s.kind === 'light') write(s.label.replace(' Light', ''), x, y + 22, 'italic 13px Georgia, serif', s.lit ? '#ffe28a' : '#e8edf2');
+      else if (s.label && this.zoom > 1.6) write(s.label, x, y + 22, '12px "Trebuchet MS", sans-serif', '#fff');
+    }
+    for (const r of REGIONS) {
+      const [x, y] = project(r.x, r.z);
+      write(r.name, x, y + 40 * Math.min(this.zoom, 1.6), '700 17px Georgia, serif', r.tint);
+    }
+    if (game.navigation.goal) drawIcon(g, 'goal', ...project(game.navigation.goal.x, game.navigation.goal.z - 14 / this.scale), 32);
+    drawIcon(g, 'player', ...project(game.body.position.x, game.body.position.z), 27, { turn: Math.PI - game.body.yaw });
+  }
+}

@@ -1,0 +1,43 @@
+// Builds the whole archipelago in the right order: land, roads, places, then plants around them.
+import { buildFishingTown } from '../places/fishingTown.js';
+import { buildHarbourYard } from '../places/harbourYard.js';
+import { Landmarks } from '../places/landmarks.js';
+import { Lighthouses } from '../places/lighthouses.js';
+import { buildWaysideStops } from '../places/waysideStops.js';
+import { Discoveries } from '../quests/discoveries.js';
+import { GlassFloats } from '../quests/glassFloats.js';
+import { CollisionWorld } from './collisionWorld.js';
+import { Grass } from './grass.js';
+import { GroundPaint } from './groundPaint.js';
+import { HeightField } from './heightField.js';
+import { levelLighthouseSites, rawHeight } from './islandShape.js';
+import { buildRoadMeshes } from './roadMesh.js';
+import { RoadNetwork } from './roadNetwork.js';
+import { SeaLanes } from './seaLanes.js';
+import { TerrainMesh } from './terrainMesh.js';
+import { Vegetation } from './vegetation.js';
+import { Water } from './water.js';
+
+export function buildIslandWorld(scene) {
+  const field = new HeightField(rawHeight);
+  levelLighthouseSites(field);
+  const roads = new RoadNetwork(field);
+  const paint = new GroundPaint(field, roads);
+  const collision = new CollisionWorld(field, roads);
+  const world = { scene, field, roads, paint, collision, spots: {}, docks: [], moorings: [], farHidden: [] };
+  world.landmarks = new Landmarks(world);
+  world.lighthouses = new Lighthouses(world);
+  buildFishingTown(world);
+  buildHarbourYard(world);
+  buildWaysideStops(world);
+  world.discoveries = new Discoveries(world);
+  world.floats = new GlassFloats(world);
+  for (const d of world.docks) d.byRoad = roads.nearestAnywhere(d.headX, d.headZ).distance < 150;
+  world.seaLanes = new SeaLanes(field);
+  world.vegetation = new Vegetation(field, roads, collision);
+  world.terrain = new TerrainMesh(field, paint);
+  world.water = new Water(field, paint);
+  world.grass = new Grass(paint);
+  scene.add(world.terrain.group, buildRoadMeshes(roads, field), world.vegetation.group, world.water.mesh, world.grass.mesh);
+  return world;
+}

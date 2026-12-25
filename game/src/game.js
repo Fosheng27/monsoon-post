@@ -1,0 +1,375 @@
+// The game itself: owns every system, advances them in order each frame, and answers when they need each other.
+import * as THREE from '../vendor/three.module.min.js';
+import { Boat } from './actors/boat.js';
+import { Courier } from './actors/courier.js';
+import { Islanders } from './actors/islanders.js';
+import { Travel } from './actors/travel.js';
+import { Van } from './actors/van.js';
+import { Fireflies, Gulls, IslandTraffic, MooredBoats } from './actors/wildlife.js';
+import { Soundscape } from './audio/soundscape.js';
+import { ChaseCamera } from './core/chaseCamera.js';
+import { Input } from './core/input.js';
+import { createMaterials, worldUniforms } from './core/materials.js';
+import { DISCOVERIES } from './quests/discoveries.js';
+import { Interactions } from './quests/interactions.js';
+import { freshJourney, loadJourney, monsoonCloseness, saveJourney } from './quests/journey.js';
+import { Lightkeeping } from './quests/lightkeeping.js';
+import { Navigation } from './quests/navigation.js';
+import { PostService } from './quests/postService.js';
+import { StoryEnding } from './quests/storyEnding.js';
+import { Workshop } from './quests/workshop.js';
+import { DialogBox } from './ui/dialogBox.js';
+import { FullMap } from './ui/fullMap.js';
+import { Hud } from './ui/hud.js';
+import { paintChart } from './ui/mapPainter.js';
+import { Menus } from './ui/menus.js';
+import { DAY_SECONDS, DayNight } from './world/dayNight.js';
+import { buildIslandWorld } from './world/islandWorld.js';
+import { regionAt } from './world/regions.js';
+import { Sky } from './world/sky.js';
+import { Weather } from './world/weather.js';
+
+const QUALITY = { low: { pixels: 0.75, shadow: 1024, grass: 9000 }, medium: { pixels: 1, shadow: 2048, grass: 15000 }, high: { pixels: 1.5, shadow: 2048, grass: 26000 } };
+const HINTS = {
+  foot: '<kbd>W A S D</kbd> walk &nbsp; <kbd>Shift</kbd> run &nbsp; <kbd>Space</kbd> jump &nbsp; <kbd>E</kbd> act &nbsp; <kbd>M</kbd> chart',
+  van: '<kbd>W</kbd> <kbd>S</kbd> go and brake &nbsp; <kbd>A</kbd> <kbd>D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake &nbsp; <kbd>Tab</kbd> next task',
+  boat: '<kbd>W</kbd> <kbd>S</kbd> throttle &nbsp; <kbd>A</kbd> <kbd>D</kbd> steer &nbsp; Come in slowly to land',
+};
+
+export class Game {
+  constructor(canvas, uiRoot) {
+    this.THREE = THREE;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(58, 1, 0.3, 6000);
+    this.settings = this.loadSettings();
+    createMaterials();
+    this.buildWorld();
+    this.buildActors(canvas);
+    this.buildQuests(uiRoot);
+    this.time = 0;
+    this.playing = false;
+    this.slowFrames = 0;
+    this.pixelScale = 1;
+    this.saveTimer = 20;
+    this.changeSetting('quality', this.settings.quality);
+    addEventListener('resize', () => this.resize());
+    addEventListener('beforeunload', () => this.playing && this.save());
+    document.addEventListener('pointerlockchange', () => {
+      if (!document.pointerLockElement && this.playing && !this.busy) this.ui.menus.togglePause(true);
+    });
+    this.beginJourney(freshJourney());
+  }
+
+  buildWorld() {
+    this.world = buildIslandWorld(this.scene);
+    const { field, roads, collision, lighthouses, landmarks, discoveries } = this.world;
+    Object.assign(this, { field, roads, collision, lighthouses, landmarks, discoveries });
+    this.discoveryList = DISCOVERIES;
+    this.sky = new Sky();
+    this.scene.add(this.sky.mesh);
+    this.day = new DayNight(this.scene);
+    this.weather = new Weather(this.scene);
+  }
+
+  buildActors(canvas) {
+    const { scene, collision, world } = this;
+    this.input = new Input(canvas);
+    this.player = new Courier(scene, collision, world.water);
+    this.van = new Van(scene, collision, world.water);
+    this.boat = new Boat(scene, collision, world.water);
+    this.chase = new ChaseCamera(this.camera, collision, world.water);
+    this.moored = new MooredBoats(world, world.water);
+    this.islanders = new Islanders(world);
+    this.gulls = new Gulls(scene);
+    this.fireflies = new Fireflies(scene, this.field);
+    this.traffic = new IslandTraffic(world);
+    this.mode = 'foot';
+  }
+
+  buildQuests(uiRoot) {
+    this.journey = freshJourney();
+    this.audio = new Soundscape();
+    this.audio.setVolume(this.settings.volume);
+    this.audio.setMusic(this.settings.music);
+    const chart = paintChart(this.field, this.world.paint, this.roads);
+    this.ui = { hud: new Hud(uiRoot, chart), dialog: new DialogBox(uiRoot, this), map: new FullMap(uiRoot, chart, this), menus: new Menus(uiRoot, this) };
+    this.post = new PostService(this);
+    this.lights = new Lightkeeping(this);
+    this.workshop = new Workshop(this);
+    this.ending = new StoryEnding(this);
+    this.travel = new Travel(this);
+    this.navigation = new Navigation(this);
+    this.interactions = new Interactions(this);
+    this.player.onStep = (p, speed) => this.audio.footstep(speed, this.field.sample(p.x, p.z) < 0.2);
+    this.player.onLand = (speed) => speed > 5 && this.audio.thud(speed * 0.5);
+    this.van.onBump = (force) => {
+      this.audio.thud(force);
+      this.chase.shake = Math.min(1, force * 0.09);
+      this.post.shake(force);
+    };
+  }
+
+  get ride() {
+    return this.mode === 'van' ? this.van : this.boat;
+  }
+
+  /** Whatever the player is right now: the courier, the van or the boat. */
+  get body() {
+    return this.mode === 'foot' ? this.player : this.ride;
+  }
+
+  /** True while a panel or a scene has the player's attention. */
+  get busy() {
+    return this.ui.dialog.isOpen || this.ui.map.isOpen || this.ui.menus.isPaused || !!this.lights.scene;
+  }
+
+  // ---- journeys and saving ----
+
+  beginJourney(journey) {
+    this.journey = journey;
+    this.waypoint = null;
+    this.weather.forced = journey.finished === 'dry' ? 'clear' : null;
+    for (const t of this.lighthouses.towers) {
+      t.lit = false;
+      t.glow = 0;
+    }
+    journey.lit.forEach((id) => this.lighthouses.light(id, true));
+    const spot = this.world.spots.town;
+    const dock = this.world.docks[0];
+    this.travel.putVanOnRoad(spot.x + 12, spot.z);
+    if (journey.van) this.van.place(...journey.van);
+    this.boat.place(...(journey.boat ?? [dock.x, dock.z, dock.yaw]));
+    this.mode = 'foot';
+    if (journey.player) this.player.place(...journey.player);
+    else {
+      const [x, z] = [this.van.position.x + Math.cos(this.van.yaw) * 2.8, this.van.position.z - Math.sin(this.van.yaw) * 2.8];
+      this.player.place(x, z, Math.atan2(spot.x - x, spot.z - z));
+    }
+    this.mode = journey.mode ?? 'foot';
+    this.chase.snapTo(this.body.position, this.body.yaw);
+    this.applyUpgrades();
+    this.afterBagChange();
+    this.navigation.timer = 0;
+  }
+
+  start(continuing) {
+    const saved = continuing ? loadJourney() : null;
+    this.beginJourney(saved ?? freshJourney());
+    this.audio.start();
+    this.playing = true;
+    this.chase.hold(null);
+    this.ui.hud.show(true);
+    this.hintFor(this.mode);
+    if (!saved) this.ui.hud.banner('Port Semaya', 'Seven lights are dark. Every delivery earns the oil to relight one. Start at the post office.');
+  }
+
+  save() {
+    if (!this.playing) return;
+    const spot = (o) => [o.position.x, o.position.z, o.yaw];
+    Object.assign(this.journey, { player: [...spot(this.player), this.mode === 'foot' ? this.player.position.y : null], van: spot(this.van), boat: spot(this.boat), mode: this.mode });
+    saveJourney(this.journey);
+  }
+
+  applyUpgrades() {
+    const has = (id) => this.journey.owned.includes(id);
+    this.enginePower = has('engine') ? 1.24 : 1;
+    this.van.offroadGrip = has('tyres') ? 1 : 0;
+    this.boat.power = has('propeller') ? 1.33 : 1;
+    this.player.speedBoost = has('boots') ? 1.25 : 1;
+    this.player.canGlide = has('kite');
+  }
+
+  afterBagChange() {
+    const count = this.journey.bag.length;
+    this.van.showParcels(count);
+    this.player.parcel.visible = count > 0 && this.mode === 'foot';
+    if (this.navigation) this.navigation.timer = 0;
+  }
+
+  // ---- things the world can do to time and place ----
+
+  rest(hour) {
+    const { journey } = this;
+    const passed = (hour - journey.hour + 24) % 24;
+    if (hour <= journey.hour) journey.day++;
+    journey.hour = hour;
+    for (const parcel of journey.bag) parcel.age += passed * 60;
+    this.ui.hud.banner(`Day ${journey.day}`, hour < 12 ? 'Dawn, and the kettle is already on.' : 'The light turns gold. Lamps show best from here on.');
+    this.save();
+  }
+
+  lampPost(from) {
+    const others = this.lighthouses.towers.filter((t) => t.lit && t.spec.id !== from.id);
+    if (!others.length) {
+      this.ui.hud.toast('Light another lamp, and you can travel between them');
+      return;
+    }
+    const choices = others.map((t) => ({ label: t.spec.name, pick: () => this.player.place(t.door.x, t.door.z, t.facing) }));
+    choices.push({ label: 'Stay here', pick: () => {} });
+    this.ui.dialog.open({ speaker: from.name, role: 'Lamp line', text: 'Keepers used to send letters along the beams. A courier is only a heavy letter.', choices });
+  }
+
+  setWaypoint(at) {
+    this.waypoint = at;
+    this.journey.tracked = at ? 'waypoint' : null;
+    this.navigation.timer = 0;
+  }
+
+  hintFor(mode) {
+    if (this.journey.learned.includes(mode)) return;
+    this.journey.learned.push(mode);
+    this.ui.hud.hint(HINTS[mode]);
+  }
+
+  // ---- settings and picture ----
+
+  loadSettings() {
+    const defaults = { volume: 0.7, music: 0.55, mouse: 1, quality: 'medium' };
+    try {
+      return { ...defaults, ...JSON.parse(localStorage.getItem('monsoon-post-settings')) };
+    } catch {
+      return defaults;
+    }
+  }
+
+  changeSetting(name, value) {
+    this.settings[name] = value;
+    if (name === 'volume') this.audio.setVolume(value);
+    if (name === 'music') this.audio.setMusic(value);
+    if (name === 'mouse') this.chase.sensitivity = value;
+    if (name === 'quality') {
+      const q = QUALITY[value];
+      this.pixelScale = 1;
+      this.day.sun.shadow.mapSize.set(q.shadow, q.shadow);
+      this.day.sun.shadow.map?.dispose();
+      this.day.sun.shadow.map = null;
+      this.world.grass.mesh.geometry.instanceCount = q.grass;
+      this.resize();
+    }
+    try {
+      localStorage.setItem('monsoon-post-settings', JSON.stringify(this.settings));
+    } catch { /* private windows simply forget settings */ }
+  }
+
+  resize() {
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY[this.settings.quality].pixels) * this.pixelScale);
+    this.renderer.setSize(innerWidth, innerHeight, false);
+    this.camera.aspect = innerWidth / innerHeight;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Trade a little sharpness for a steady 60 frames when the machine struggles. */
+  watchFrameRate(rawDt) {
+    if (rawDt > 0.25) return;
+    this.slowFrames = rawDt > 0.0195 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 0.6);
+    if (this.slowFrames > 70 && this.pixelScale > 0.6) {
+      this.pixelScale = Math.max(0.6, this.pixelScale - 0.1);
+      this.slowFrames = 0;
+      this.resize();
+    }
+  }
+
+  // ---- one frame ----
+
+  frame(rawDt) {
+    const dt = Math.min(rawDt, 0.05);
+    this.time += dt;
+    worldUniforms.uTime.value += dt;
+    this.watchFrameRate(rawDt);
+    if (this.playing) this.readShortcuts();
+    if (!this.ui.menus.isPaused) this.advance(dt);
+    this.input.endFrame();
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  readShortcuts() {
+    const { input, ui } = this;
+    if (input.hit('KeyM') && !ui.dialog.isOpen && !ui.menus.isPaused && !this.lights.scene) ui.map.toggle();
+    else if (input.hit('Escape')) {
+      if (ui.map.isOpen) ui.map.toggle(false);
+      else if (!ui.dialog.isOpen && !this.lights.scene) ui.menus.togglePause();
+    }
+    if (this.busy) return;
+    if (input.hit('Tab')) this.navigation.cycle();
+    if (input.hit('KeyV')) this.travel.callVan();
+    if (input.hit('KeyH') && this.mode !== 'foot') this.audio.chime('horn');
+  }
+
+  advance(dt) {
+    const { journey, player, van, boat } = this;
+    const control = this.playing && !this.busy ? this.input : null;
+    const stopped = this.ui.map.isOpen;
+    const step = stopped ? 0 : dt;
+    if (this.playing) this.passTime(step);
+    if (step > 0) {
+      this.van.weatherSlick = this.weather.wet;
+      van.power = this.enginePower * (1 - (this.post.load ?? 0) * 0.13);
+      van.update(step, this.mode === 'van' ? control : null, this.day.night);
+      boat.update(step, this.mode === 'boat' ? control : null);
+      if (this.mode === 'foot') player.update(step, control, this.chase.yaw, this.time);
+      else player.sitIn(this.ride, this.ride.seat, step, this.time);
+      this.traffic.update(step, van, this.body.position);
+      this.islanders.update(step, this.time, this.body.position);
+      this.travel.update(step);
+    }
+    this.lights.update(dt);
+    if (this.playing) {
+      if (control) this.interactions.update(control);
+      this.post.update(step);
+      this.discoveries.update(this);
+      this.navigation.update(dt, this.time);
+      this.ui.hud.update(dt, this);
+      this.hintFor(this.mode);
+      this.greetRegion();
+    } else this.navigation.arrows.visible = this.navigation.pillar.visible = false;
+    this.world.floats.update(this, this.time);
+    const mode = this.mode === 'foot' && player.state === 'glide' ? 'glide' : this.mode;
+    this.chase.update(dt, control, { mode, position: this.body.position, heading: this.body.yaw, speed: this.body.speed });
+    this.showWorld(dt, journey);
+    this.audio.update(dt, this);
+  }
+
+  passTime(dt) {
+    const { journey } = this;
+    journey.seconds += dt;
+    journey.metres += Math.abs(this.body.speed) * dt;
+    journey.hour += (dt / DAY_SECONDS) * 24;
+    if (journey.hour >= 24) {
+      journey.hour -= 24;
+      journey.day++;
+    }
+    this.saveTimer -= dt;
+    if (this.saveTimer < 0) {
+      this.saveTimer = 20;
+      this.save();
+    }
+  }
+
+  greetRegion() {
+    const { x, z } = this.body.position;
+    const region = regionAt(x, z);
+    if (!region || region.id === this.lastRegion) return;
+    if (this.lastRegion && !this.busy) this.ui.hud.banner(region.name, region.kind);
+    this.lastRegion = region.id;
+  }
+
+  showWorld(dt, journey) {
+    const { world, camera, weather, day } = this;
+    const closeness = monsoonCloseness(journey);
+    weather.update(dt, journey.day, journey.hour, closeness, this.sky, (near) => this.audio.thunder(near));
+    day.update(journey.hour, weather.now.gloom, this.body.position, this.sky);
+    world.water.update(camera.position, weather.swell, day.light);
+    world.terrain.update(camera.position);
+    world.vegetation.update(camera.position);
+    world.grass.update(this.lights.scene ? camera.position : this.body.position);
+    this.landmarks.update(this.time, dt, weather.now.wind);
+    this.lighthouses.update(dt, day.night, weather.now.gloom, camera.position);
+    this.gulls.update(this.time, day.night);
+    this.moored.update(this.time, camera.position);
+    this.fireflies.points.visible = day.night > 0.2;
+    for (const f of world.farHidden) f.mesh.visible = f.centre.distanceTo(camera.position) < f.distance;
+  }
+}

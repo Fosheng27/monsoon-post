@@ -87,7 +87,7 @@ export function rawHeight(x, z) {
 /** Level the ground each lighthouse stands on. */
 export function levelLighthouseSites(field) {
   for (const l of LIGHTHOUSES) {
-    const y = Math.max(2.6, field.sample(l.x, l.z));
+    const y = Math.max(2.6, field.sample(l.x, l.z) - (l.reach === 'climb' ? 9 : 0));
     l.y = y;
     field.flatten(l.x, l.z, 9, 26, y);
   }

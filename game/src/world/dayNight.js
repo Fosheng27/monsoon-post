@@ -62,7 +62,7 @@ export class DayNight {
     this.sun.intensity = lerp(a[4], b[4], t) * (1 - gloom * 0.72);
     this.shade.color.lerpColors(a[5], b[5], t);
     this.shade.groundColor.lerpColors(a[6], b[6], t);
-    this.shade.intensity = lerp(a[7], b[7], t) * (1 + gloom * 0.25) * 1.15;
+    this.shade.intensity = lerp(a[7], b[7], t) * (1 + gloom * 0.25) * 1.55;
     u.uNight.value = Math.max(this.night, gloom * 0.55);
     u.uSunColor.value.copy(this.sun.color).multiplyScalar(this.night > 0.6 ? 0.25 : 1 - gloom * 0.85);
 

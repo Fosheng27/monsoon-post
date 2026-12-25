@@ -7,7 +7,7 @@ import { regionMask } from './islandShape.js';
 import { PLANTS } from './plantShapes.js';
 import { HALF_WORLD } from './regions.js';
 
-const GROVE = 120;
+const GROVE = 90;
 const SPACING = 7;
 
 function choosePlant(x, z, h, slope, random) {

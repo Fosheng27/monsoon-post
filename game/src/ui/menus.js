@@ -1,0 +1,48 @@
+// The title page and the pause menu: start, continue, volume, picture quality and the list of keys.
+const KEYS = [['W A S D', 'walk, drive, steer'], ['Mouse', 'look around'], ['Shift', 'run'], ['Space', 'jump, glide, handbrake'], ['E', 'talk, enter, relight'], ['Tab', 'next task'], ['M', 'chart'], ['V', 'call the van'], ['H', 'horn'], ['C', 'camera behind'], ['Esc', 'pause']];
+
+export class Menus {
+  constructor(parent, game) {
+    this.game = game;
+    this.title = this.panel(parent, 'title');
+    this.pause = this.panel(parent, 'pause hidden');
+    this.isPaused = false;
+  }
+
+  panel(parent, name) {
+    const s = document.createElement('section');
+    s.className = `menu ${name}`;
+    parent.append(s);
+    return s;
+  }
+
+  keyTable() {
+    return `<dl class="keys">${KEYS.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+  }
+
+  showTitle(saved, onStart) {
+    this.title.innerHTML = `<div class="masthead"><h1>Monsoon<br>Post</h1><p>Seven dark lighthouses. Fourteen parcels. One small van, and the rain already on the horizon.</p>
+      <nav>${saved ? `<button data-go="continue">Continue, day ${saved.day}</button>` : ''}<button data-go="new">${saved ? 'New season' : 'Start the round'}</button></nav></div>${this.keyTable()}`;
+    this.title.querySelectorAll('button').forEach((b) => (b.onclick = () => {
+      this.title.classList.add('hidden');
+      onStart(b.dataset.go === 'continue');
+    }));
+  }
+
+  togglePause(on = !this.isPaused) {
+    this.isPaused = on;
+    this.pause.classList.toggle('hidden', !on);
+    if (!on) return;
+    const { game } = this;
+    game.input.release();
+    game.save();
+    this.pause.innerHTML = `<div class="masthead airmail"><h2>Tea break</h2>
+      <label>Sound <input type="range" min="0" max="1" step="0.05" value="${game.settings.volume}" data-set="volume"></label>
+      <label>Music <input type="range" min="0" max="1" step="0.05" value="${game.settings.music}" data-set="music"></label>
+      <label>Mouse speed <input type="range" min="0.3" max="2.5" step="0.1" value="${game.settings.mouse}" data-set="mouse"></label>
+      <label>Picture <select data-set="quality">${['low', 'medium', 'high'].map((q) => `<option ${q === game.settings.quality ? 'selected' : ''}>${q}</option>`).join('')}</select></label>
+      <nav><button>Back to the road</button></nav><p>Your round is saved.</p></div>${this.keyTable()}`;
+    this.pause.querySelectorAll('[data-set]').forEach((field) => (field.oninput = () => game.changeSetting(field.dataset.set, field.type === 'range' ? Number(field.value) : field.value)));
+    this.pause.querySelector('button').onclick = () => this.togglePause(false);
+  }
+}

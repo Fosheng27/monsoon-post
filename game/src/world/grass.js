@@ -4,7 +4,7 @@ import { worldUniforms } from '../core/materials.js';
 import { seededRandom } from '../core/random.js';
 import { GROUND_UV } from './groundPaint.js';
 
-const AREA = 96;
+const AREA = 84;
 
 function tuftGeometry(count) {
   const position = [];
@@ -34,7 +34,7 @@ function tuftGeometry(count) {
 }
 
 export class Grass {
-  constructor(paint, count = 15000) {
+  constructor(paint, count = 26000) {
     this.focus = { value: new THREE.Vector2() };
     const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     material.onBeforeCompile = (shader) => {

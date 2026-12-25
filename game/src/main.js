@@ -1,84 +1,44 @@
-// Monsoon Post: boots the world and runs the frame loop.
-import * as THREE from '../vendor/three.module.min.js';
-import { Boat } from './actors/boat.js';
-import { Courier } from './actors/courier.js';
-import { Van } from './actors/van.js';
-import { ChaseCamera } from './core/chaseCamera.js';
-import { Input } from './core/input.js';
-import { createMaterials, materials, worldUniforms } from './core/materials.js';
-import { CollisionWorld } from './world/collisionWorld.js';
-import { DayNight } from './world/dayNight.js';
-import { Grass } from './world/grass.js';
-import { GroundPaint } from './world/groundPaint.js';
-import { HeightField } from './world/heightField.js';
-import { levelLighthouseSites, rawHeight } from './world/islandShape.js';
-import { buildRoadMeshes } from './world/roadMesh.js';
-import { RoadNetwork } from './world/roadNetwork.js';
-import { Sky } from './world/sky.js';
-import { TerrainMesh } from './world/terrainMesh.js';
-import { Vegetation } from './world/vegetation.js';
-import { Water } from './world/water.js';
-import { Weather } from './world/weather.js';
+// Monsoon Post starts here: show the title, build the isles, run the frame loop.
+import { Vector3 } from '../vendor/three.module.min.js';
+import { Game } from './game.js';
+import { loadJourney } from './quests/journey.js';
 
-const canvas = document.getElementById('world');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 1;
-renderer.shadowMap.enabled = true;
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(58, 1, 0.3, 6000);
-createMaterials();
-const field = new HeightField(rawHeight);
-levelLighthouseSites(field);
-const roads = new RoadNetwork(field);
-const paint = new GroundPaint(field, roads);
-const collision = new CollisionWorld(field, roads);
-const terrain = new TerrainMesh(field, paint);
-const vegetation = new Vegetation(field, roads, collision);
-const water = new Water(field, paint);
-const sky = new Sky();
-const grass = new Grass(paint);
-const day = new DayNight(scene);
-const weather = new Weather(scene);
-scene.add(terrain.group, buildRoadMeshes(roads, field), vegetation.group, water.mesh, sky.mesh, grass.mesh);
-const input = new Input(canvas);
-const player = new Courier(scene, collision, water);
-const van = new Van(scene, collision, water);
-const boat = new Boat(scene, collision, water);
-const chase = new ChaseCamera(camera, collision, water);
-player.place(-560, 262, 0);
-van.place(-575, 262, 0);
-boat.place(-560, 460, 0);
-const game = { THREE, scene, camera, renderer, field, roads, player, van, boat, chase, weather, day, collision, mode: 'foot', hour: 9, input, materials };
-window.game = game;
-function resize() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-  renderer.setSize(innerWidth, innerHeight, false);
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
+const uiRoot = document.getElementById('ui');
+
+function openingShot(game) {
+  game.journey.hour = 16.7;
+  const orbit = () => {
+    if (game.playing) return;
+    const a = game.time * 0.02 + 0.3;
+    game.chase.hold({ eye: new Vector3(-560 + Math.sin(a) * 210, 62, 330 + Math.cos(a) * 190), look: new Vector3(-420, 46, 60), fov: 52, rate: 60 });
+    requestAnimationFrame(orbit);
+  };
+  orbit();
 }
-addEventListener('resize', resize);
-resize();
-let last = performance.now();
-renderer.setAnimationLoop((now) => {
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  worldUniforms.uTime.value += dt;
-  const t = worldUniforms.uTime.value;
-  if (input.hit('KeyE')) game.mode = game.mode === 'foot' ? 'van' : 'foot';
-  van.update(dt, game.mode === 'van' ? input : null, day.night);
-  boat.update(dt, game.mode === 'boat' ? input : null);
-  const ride = game.mode === 'van' ? van : boat;
-  if (game.mode === 'foot') player.update(dt, input, chase.yaw, t);
-  else player.sitIn(ride, ride.seat, dt, t);
-  const body = game.mode === 'foot' ? player : ride;
-  chase.update(dt, input, { mode: game.mode, position: body.position, heading: body.yaw, speed: body.speed });
-  weather.update(dt, 1, game.hour, 0.1, sky);
-  day.update(game.hour, weather.now.gloom, body.position, sky);
-  water.update(camera.position, weather.swell, day.light);
-  terrain.update(camera.position);
-  vegetation.update(camera.position);
-  grass.update(body.position);
-  renderer.render(scene, camera);
-  input.endFrame();
-});
+
+/** Compile the night-time shaders now, so switching on the headlights never drops a frame. */
+function warmUp(game) {
+  for (const on of [true, false]) {
+    game.van.headlight.visible = on;
+    game.renderer.compile(game.scene, game.camera);
+  }
+}
+
+function begin() {
+  const loading = uiRoot.firstElementChild;
+  const game = new Game(document.getElementById('world'), uiRoot);
+  openingShot(game);
+  game.ui.menus.showTitle(loadJourney(), (continuing) => game.start(continuing));
+  warmUp(game);
+  let last = performance.now();
+  game.renderer.setAnimationLoop((now) => {
+    game.frame(Math.max(0, now - last) / 1000);
+    last = now;
+  });
+  loading.remove();
+  window.game = game;
+}
+
+uiRoot.innerHTML = '<div class="loading"><h1>Monsoon Post</h1><p>Drawing the islands</p></div>';
+// Two frames so the loading page is on screen before the islands are built.
+requestAnimationFrame(() => requestAnimationFrame(begin));

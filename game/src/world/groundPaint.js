@@ -10,7 +10,7 @@ const rgb = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 1
 const PAINT = Object.fromEntries(Object.entries({
   seabed: '#c9bd8a', deepbed: '#3f7f86', sand: '#f2d89c', wetSand: '#d3b37a', meadow: '#86b84a', dryMeadow: '#b8bf58', forest: '#4c8f42',
   jungle: '#2f7440', rock: '#8f8a86', highRock: '#b3a9ab', heath: '#a3a860', paddy: '#9bd24f', paddyGold: '#d9cf5a', paddyWater: '#6fa9a4',
-  mud: '#7a6a4c', mangroveGrass: '#6f9a55', townEarth: '#d8b98a', dock: '#b9b2a4', road: '#4b4a50', dirtRoad: '#b58a5a', verge: '#c4a06b',
+  mud: '#7a6a4c', mangroveGrass: '#6f9a55', townEarth: '#d8b98a', dock: '#b9b2a4', road: '#5d5b60', dirtRoad: '#b58a5a', verge: '#c4a06b',
 }).map(([k, v]) => [k, rgb(v)]));
 
 const mixInto = (out, paint, t) => {
@@ -46,10 +46,11 @@ function paintPoint(out, x, z, h, slope) {
 
   const terraces = regionMask('terraces', x, z, 0.62, 1.1);
   if (terraces > 0.05) {
-    const plot = noise(x / 31, z / 31, 107);
+    const level = Math.floor(h / 4.6 + 0.12);
+    const plot = noise(x / 42, z / 42, 107) * 0.8 + ((level * 7) % 3) * 0.24 - 0.2;
     const flat = smoothstep(0.42, 0.16, slope);
     mixInto(out, plot > 0.32 ? PAINT.paddyGold : PAINT.paddy, terraces * flat * 0.95);
-    const flooded = smoothstep(0.02, -0.06, plot) * flat * smoothstep(0.5, 0.8, terraces);
+    const flooded = smoothstep(0.0, -0.03, plot) * flat * smoothstep(0.5, 0.8, terraces);
     mixInto(out, PAINT.paddyWater, flooded * 0.9);
     out[3] = flooded;
     grass = lerp(grass, 1 - flooded * 1.2, terraces);
@@ -129,7 +130,7 @@ export class GroundPaint {
     t.magFilter = THREE.LinearFilter;
     t.minFilter = mipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
     t.generateMipmaps = mipmaps;
-    t.anisotropy = 4;
+    t.anisotropy = 2;
     t.needsUpdate = true;
     return t;
   }

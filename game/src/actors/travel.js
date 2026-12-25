@@ -1,0 +1,94 @@
+// Getting in, getting out, and getting your vehicles back when you left them on the wrong side of a mountain.
+export class Travel {
+  constructor(game) {
+    this.game = game;
+    this.wetTime = 0;
+  }
+
+  enter(mode) {
+    const { game } = this;
+    game.mode = mode;
+    game.audio.chime('door');
+    game.chase.pitch = 0.17;
+    game.input.lastLook = -10;
+    game.afterBagChange();
+  }
+
+  leave() {
+    const { game } = this;
+    const ride = game.ride;
+    const spot = this.exitSpot(ride, game.mode);
+    if (!spot) {
+      game.ui.hud.toast('Too deep to step out. Find a pier or a beach', 'warn');
+      return;
+    }
+    ride.velocity.multiplyScalar(0.2);
+    game.mode = 'foot';
+    game.player.place(spot.x, spot.z, ride.yaw, game.collision.groundAt(spot.x, spot.z, ride.position.y + 1.4, 1));
+    game.audio.chime('door');
+    game.afterBagChange();
+  }
+
+  exitSpot(ride, mode) {
+    const { collision, field } = this.game;
+    const reaches = mode === 'boat' ? [3, 4.5, 6, 8] : [1.9, 2.6, 3.6];
+    const angles = mode === 'boat' ? [1.57, -1.57, 0, 0.8, -0.8, 2.4, -2.4, 3.14] : [1.57, -1.57, 3.14, 0];
+    for (const reach of reaches) {
+      for (const a of angles) {
+        const p = { x: ride.position.x + Math.sin(ride.yaw + a) * reach, z: ride.position.z + Math.cos(ride.yaw + a) * reach, y: 0 };
+        const floor = collision.groundAt(p.x, p.z, ride.position.y + 1.4, 1);
+        if (floor < (mode === 'boat' ? -0.7 : -0.9)) continue;
+        p.y = floor;
+        const test = { ...p };
+        if (collision.resolve(test, 0.4) || Math.abs(field.sample(p.x, p.z) - floor) > 60) continue;
+        return p;
+      }
+    }
+    return null;
+  }
+
+  /** The post office tows the van to the nearest stretch of road. */
+  callVan() {
+    const { game } = this;
+    if (game.mode !== 'foot') return;
+    const p = game.player.position;
+    if (Math.hypot(game.van.position.x - p.x, game.van.position.z - p.z) < 22) {
+      game.ui.hud.toast('The van is right behind you');
+      return;
+    }
+    const near = game.roads.nearestAnywhere(p.x, p.z);
+    if (near.distance > 190) {
+      game.ui.hud.toast('No road near enough. The van waits where you left it', 'warn');
+      return;
+    }
+    this.putVanOnRoad(p.x, p.z);
+    game.audio.chime('horn');
+    game.ui.hud.toast('The van has been brought to the nearest road', 'good');
+  }
+
+  putVanOnRoad(x, z) {
+    const { road, index } = this.game.roads.nearestAnywhere(x, z);
+    const at = road.points[Math.min(road.points.length - 2, Math.max(1, index + (index > 3 ? -2 : 2)))];
+    this.game.van.place(at.x - at.dz * -1.7, at.z + at.dx * -1.7, Math.atan2(at.dx, at.dz));
+  }
+
+  callBoat(dock) {
+    const { game } = this;
+    game.boat.place(dock.x, dock.z, dock.yaw);
+    game.audio.chime('bell');
+    game.ui.hud.toast(`The mail boat is at ${dock.name}`, 'good');
+  }
+
+  update(dt) {
+    const { game } = this;
+    if (game.mode === 'van' && game.van.flooded) {
+      this.wetTime += dt;
+      if (this.wetTime > 1.6) {
+        this.wetTime = 0;
+        this.putVanOnRoad(game.van.position.x, game.van.position.z);
+        game.post.shake(6);
+        game.ui.hud.toast('Towed out of the water. The van does not swim', 'warn');
+      }
+    } else this.wetTime = 0;
+  }
+}

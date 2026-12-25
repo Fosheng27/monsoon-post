@@ -59,9 +59,9 @@ function canopyTree(detail) {
   }
   const sway = (p, up) => 0.05 + up * 0.05;
   const d = detail ? 1 : 0;
-  b.rock(3.1, '#2f7a3c', { y: 8.4, sy: 0.68, detail: d, seed: 1, sway, dark: 0.42 });
-  b.rock(2.3, '#3f8f42', { x: 1.9, y: 9.9, z: 0.8, sy: 0.62, detail: d, seed: 2, sway, dark: 0.36 });
-  b.rock(2, '#4a9c46', { x: -1.7, y: 9.6, z: -0.9, sy: 0.66, detail: d, seed: 3, sway, dark: 0.36 });
+  b.rock(3.1, '#4f9345', { y: 8.4, sy: 0.68, detail: d, seed: 1, sway, dark: 0.42 });
+  b.rock(2.3, '#66a84a', { x: 1.9, y: 9.9, z: 0.8, sy: 0.62, detail: d, seed: 2, sway, dark: 0.36 });
+  b.rock(2, '#78b552', { x: -1.7, y: 9.6, z: -0.9, sy: 0.66, detail: d, seed: 3, sway, dark: 0.36 });
   return b.geometry();
 }
 
@@ -121,11 +121,11 @@ function boulder(detail) {
 
 /** trunk: collider radius (0 for none). near: distance the detailed model is used to. */
 export const PLANTS = {
-  palm: { make: palm, trunk: 0.35, near: 130, far: 1000 },
-  canopy: { make: canopyTree, trunk: 0.6, near: 120, far: 1300 },
-  casuarina: { make: casuarina, trunk: 0.35, near: 120, far: 1000 },
-  mangrove: { make: mangroveTree, trunk: 0.8, near: 120, far: 800 },
-  banana: { make: banana, trunk: 0, near: 80, far: 260 },
+  palm: { make: palm, trunk: 0.35, near: 110, far: 1000 },
+  canopy: { make: canopyTree, trunk: 0.6, near: 82, far: 1300 },
+  casuarina: { make: casuarina, trunk: 0.35, near: 85, far: 1000 },
+  mangrove: { make: mangroveTree, trunk: 0.8, near: 85, far: 800 },
+  banana: { make: banana, trunk: 0, near: 65, far: 240 },
   shrub: { make: (d) => shrub(d, '#4d9a45', null), trunk: 0, near: 70, far: 280 },
   hibiscus: { make: (d) => shrub(d, '#4a9148', '#ff5d6e'), trunk: 0, near: 70, far: 260 },
   boulder: { make: boulder, trunk: 1.1, near: 90, far: 600 },

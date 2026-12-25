@@ -1,0 +1,175 @@
+// What you see while moving: the task card, compass, clock, speed, purse, prompts and postcards of news.
+import { wrapAngle } from '../core/mathTools.js';
+import { bagSize, daysLeft } from '../quests/journey.js';
+import { jobById } from '../quests/deliveryJobs.js';
+import { LANDMARKS, LIGHTHOUSES, REGIONS } from '../world/regions.js';
+import { PARCEL_COLORS } from '../actors/vanModel.js';
+import { drawIcon } from './mapPainter.js';
+import { MiniMap } from './miniMap.js';
+
+const metres = (d) => (d > 950 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`);
+
+export class Hud {
+  constructor(parent, chart) {
+    this.root = document.createElement('div');
+    this.root.className = 'hud hidden';
+    this.root.innerHTML = `
+      <section class="task airmail"><header><b class="title"></b><em class="distance"></em></header><p class="detail"></p><div class="meter"><i></i></div></section>
+      <canvas class="compass" width="960" height="112"></canvas>
+      <section class="clock"><div><b class="time"></b><span class="weather"></span></div><div class="season"><span></span><i><b></b></i></div></section>
+      <section class="purse"><div class="lamps"></div><p><b class="coins"></b> coins <b class="oil"></b> oil</p><div class="bag"></div></section>
+      <section class="speed"><b></b><span>km/h</span></section>
+      <div class="prompt"><kbd>E</kbd><span></span></div><div class="hint"></div><div class="toasts"></div>
+      <div class="banner"><h2></h2><p></p></div>`;
+    parent.append(this.root);
+    this.find = (s) => this.root.querySelector(s);
+    this.miniMap = new MiniMap(this.root, chart);
+    this.compass = this.find('.compass').getContext('2d');
+    this.written = new Map();
+    this.timer = 0;
+    this.compassTimer = 0;
+  }
+
+  /** Only touch the page when the text really changed. */
+  write(selector, text) {
+    if (this.written.get(selector) === text) return;
+    this.written.set(selector, text);
+    this.find(selector).textContent = text;
+  }
+
+  hide(hidden) {
+    this.root.classList.toggle('quiet', hidden);
+  }
+
+  show(on) {
+    this.root.classList.toggle('hidden', !on);
+  }
+
+  toast(text, tone = '') {
+    const box = this.find('.toasts');
+    const t = document.createElement('div');
+    t.className = tone;
+    t.textContent = text;
+    box.append(t);
+    while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(() => t.classList.add('gone'), 3600);
+    setTimeout(() => t.remove(), 4200);
+  }
+
+  banner(title, text) {
+    const b = this.find('.banner');
+    b.querySelector('h2').textContent = title;
+    b.querySelector('p').textContent = text;
+    b.classList.add('on');
+    clearTimeout(this.bannerTimer);
+    this.bannerTimer = setTimeout(() => b.classList.remove('on'), 6200);
+  }
+
+  hint(text) {
+    const h = this.find('.hint');
+    h.innerHTML = text;
+    h.classList.add('on');
+    clearTimeout(this.hintTimer);
+    this.hintTimer = setTimeout(() => h.classList.remove('on'), 11000);
+  }
+
+  prompt(label) {
+    this.find('.prompt').classList.toggle('on', !!label);
+    if (label) this.write('.prompt span', label);
+  }
+
+  update(dt, game) {
+    this.miniMap.update(dt, game);
+    this.compassTimer -= dt;
+    if (this.compassTimer <= 0) {
+      this.compassTimer = 0.05;
+      this.drawCompass(game);
+    }
+    this.timer -= dt;
+    if (this.timer > 0) return;
+    this.timer = 0.12;
+    this.showTask(game.navigation);
+    this.showSeason(game);
+    this.showPurse(game);
+    const riding = game.mode !== 'foot';
+    this.find('.speed').classList.toggle('on', riding);
+    if (riding) this.write('.speed b', String(Math.round(Math.abs(game.body.speed) * 3.6)));
+  }
+
+  showTask({ task, goal, distance }) {
+    this.find('.task').classList.toggle('off', !task);
+    if (!task) return;
+    this.write('.task .title', task.title);
+    this.write('.task .distance', metres(distance ?? 0));
+    const trait = task.trait ? `${task.trait.label}${task.left != null ? `, ${Math.ceil(task.left)}s fresh` : ''} | ` : '';
+    this.write('.task .detail', goal?.hint && !goal.water ? goal.hint : trait + task.detail);
+    const meter = this.find('.task .meter');
+    meter.classList.toggle('on', task.worth != null && !!task.trait);
+    if (task.worth != null) meter.firstChild.style.width = `${task.worth}%`;
+  }
+
+  showSeason({ journey, weather }) {
+    const h = Math.floor(journey.hour);
+    const m = Math.floor(((journey.hour % 1) * 60) / 10) * 10;
+    this.write('.time', `Day ${journey.day}  ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+    this.write('.weather', weather.name);
+    const left = daysLeft(journey);
+    this.write('.season span', journey.finished ? 'All seven lights burn' : left > 0 ? `Monsoon in ${left.toFixed(1)} days` : 'The monsoon is here');
+    this.find('.season i b').style.width = `${journey.finished ? 0 : Math.max(0, Math.min(1, 1 - left / 7)) * 100}%`;
+  }
+
+  showPurse({ journey }) {
+    this.write('.coins', String(journey.coins));
+    this.write('.oil', String(journey.oil));
+    const lamps = LIGHTHOUSES.map((l) => (journey.lit.includes(l.id) ? '<i class="lit"></i>' : '<i></i>')).join('');
+    if (this.lampsHtml !== lamps) this.find('.purse .lamps').innerHTML = this.lampsHtml = lamps;
+    let bag = '';
+    for (let i = 0; i < bagSize(journey); i++) {
+      const parcel = journey.bag[i];
+      bag += parcel ? `<i style="background:${PARCEL_COLORS[i]}" title="${jobById(parcel.id).item}"></i>` : '<i class="empty"></i>';
+    }
+    if (this.bagHtml !== bag) this.find('.bag').innerHTML = this.bagHtml = bag;
+  }
+
+  drawCompass(game) {
+    const g = this.compass;
+    const [w, h] = [960, 112];
+    g.clearRect(0, 0, w, h);
+    const facing = Math.PI - game.chase.yaw;
+    const place = (bearing) => w / 2 + wrapAngle(bearing - facing) * 300;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    for (let i = 0; i < 24; i++) {
+      const x = place((i / 24) * Math.PI * 2);
+      if (x < 20 || x > w - 20) continue;
+      const name = { 0: 'N', 6: 'E', 12: 'S', 18: 'W' }[i];
+      g.globalAlpha = Math.min(1, (w / 2 - Math.abs(x - w / 2)) / 150);
+      if (name) {
+        g.font = '700 34px Georgia, serif';
+        g.lineWidth = 7;
+        g.strokeStyle = 'rgba(16,34,54,.8)';
+        g.strokeText(name, x, 24);
+        g.fillStyle = name === 'N' ? '#ff8a78' : '#fff6e4';
+        g.fillText(name, x, 24);
+      } else {
+        g.fillStyle = 'rgba(16,34,54,.55)';
+        g.fillRect(x - 3, 14, 6, 20);
+        g.fillStyle = '#fff6e4';
+        g.fillRect(x - 1.5, 15, 3, 18);
+      }
+    }
+    const p = game.body.position;
+    const bearing = (x, z) => Math.atan2(x - p.x, -(z - p.z));
+    const mark = (kind, x, z, size, options) => {
+      const at = place(bearing(x, z));
+      if (at < 30 || at > w - 30) return;
+      g.globalAlpha = Math.min(1, (w / 2 - Math.abs(at - w / 2)) / 130);
+      drawIcon(g, kind, at, 74, size, options);
+    };
+    for (const t of game.lighthouses.towers) if (Math.hypot(t.spec.x - p.x, t.spec.z - p.z) < 1500) mark('light', t.spec.x, t.spec.z, 40, { lit: t.lit });
+    for (const l of LANDMARKS) mark('landmark', l.x, l.z, 42, { id: l.id, color: REGIONS.find((r) => r.id === l.region).tint });
+    if (game.navigation.goal) mark('goal', game.navigation.goal.x, game.navigation.goal.z, 54);
+    g.globalAlpha = 1;
+  }
+}

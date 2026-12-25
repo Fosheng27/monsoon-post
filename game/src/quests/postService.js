@@ -1,0 +1,103 @@
+// Parcels in motion: offers at every counter, the state of what you carry, and getting paid.
+import { ISLANDERS, JOBS, TRAITS, jobById } from './deliveryJobs.js';
+import { bagSize } from './journey.js';
+import { regionById } from '../world/regions.js';
+
+export class PostService {
+  constructor(game) {
+    this.game = game;
+  }
+
+  get journey() {
+    return this.game.journey;
+  }
+
+  offersAt(region) {
+    const { bag, delivered } = this.journey;
+    return JOBS.filter((j) => j.from === region && !delivered.includes(j.id) && !bag.some((b) => b.id === j.id));
+  }
+
+  arrivalsFor(region) {
+    return this.journey.bag.filter((b) => jobById(b.id).to === region);
+  }
+
+  talk(region) {
+    const person = ISLANDERS[region];
+    const arrived = this.arrivalsFor(region)[0];
+    if (arrived) return this.deliver(arrived, person);
+    this.showCounter(region, person);
+  }
+
+  showCounter(region, person) {
+    const { game, journey } = this;
+    const full = journey.bag.length >= bagSize(journey);
+    const offers = this.offersAt(region);
+    const choices = offers.map((job) => ({
+      label: `${job.item} to ${regionById(job.to).name}`,
+      note: `${job.trait ? `${TRAITS[job.trait].label}: ${TRAITS[job.trait].hint}. ` : ''}${job.pay} coins and a can of lamp oil`,
+      disabled: full,
+      pick: () => this.collect(job, person),
+    }));
+    const night = journey.hour > 17.5 || journey.hour < 6;
+    choices.push({ label: night ? 'Rest here until dawn' : 'Rest here until dusk', note: 'Time passes; so does the monsoon', pick: () => game.rest(night ? 6.4 : 17.4) });
+    const text = !offers.length ? person.idle : full ? `Your bag is full. ${person.idle}` : offers.length > 1 ? 'Two parcels waiting. Take whichever suits your road.' : 'One parcel waiting for a steady pair of hands.';
+    game.ui.dialog.open({ speaker: person.name, role: person.role, text, choices });
+  }
+
+  collect(job, person) {
+    const { game, journey } = this;
+    journey.bag.push({ id: job.id, worth: 100, age: 0 });
+    journey.tracked = `deliver:${job.id}`;
+    game.audio.chime('take');
+    game.ui.dialog.open({ speaker: person.name, role: person.role, text: job.ask, choices: [{ label: 'On my way', pick: () => {} }] });
+    game.afterBagChange();
+  }
+
+  deliver(parcel, person) {
+    const { game, journey } = this;
+    const job = jobById(parcel.id);
+    const share = parcel.worth / 100;
+    const pay = Math.max(8, Math.round(job.pay * (0.4 + 0.6 * share)));
+    journey.bag = journey.bag.filter((b) => b !== parcel);
+    journey.delivered.push(job.id);
+    journey.coins += pay;
+    journey.oil += 1;
+    if (job.gift && !journey.owned.includes(job.gift)) {
+      journey.owned.push(job.gift);
+      game.applyUpgrades();
+    }
+    if (journey.tracked === `deliver:${job.id}`) journey.tracked = null;
+    game.audio.chime('deliver');
+    const state = share > 0.95 ? 'Perfect condition.' : share > 0.6 ? 'A little worse for the road.' : 'It has had a hard day.';
+    game.ui.dialog.open({
+      speaker: person.name, role: person.role, text: job.thanks, reward: `+${pay} coins   +1 lamp oil   ${state}`,
+      choices: [{ label: 'Any more mail?', pick: () => this.talk(job.to) }, { label: 'Back to the road', pick: () => {} }],
+    });
+    game.afterBagChange();
+    game.save();
+  }
+
+  /** Rough driving shakes fragile things. */
+  shake(force) {
+    let hurt = 0;
+    for (const parcel of this.journey.bag) {
+      if (jobById(parcel.id).trait !== 'fragile') continue;
+      const loss = Math.min(30, Math.max(0, force - 2) * 2.6);
+      parcel.worth = Math.max(0, parcel.worth - loss);
+      hurt = Math.max(hurt, loss);
+    }
+    if (hurt > 2) this.game.ui.hud.toast(`Careful! Fragile parcel lost ${Math.round(hurt)}%`, 'warn');
+  }
+
+  update(dt) {
+    let heavy = 0;
+    for (const parcel of this.journey.bag) {
+      const job = jobById(parcel.id);
+      if (job.trait === 'heavy') heavy++;
+      if (job.trait !== 'fresh') continue;
+      parcel.age += dt;
+      if (parcel.age > job.limit) parcel.worth = Math.max(0, parcel.worth - dt * 0.55);
+    }
+    this.load = Math.min(heavy, 2);
+  }
+}

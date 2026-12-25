@@ -5,6 +5,7 @@ import { GRID } from './heightField.js';
 const NODES = {
   town: [-575, 262], terrace: [-470, -30], jungle: [-385, -440], pass: [70, -275], mangrove: [455, -190],
   valleyEast: [425, 150], beach: [345, 305], harbour: [700, 590], brasshand: [842, 580], tallow: [-716, 226],
+  cloudhook: [174, -380],
 };
 const ROADS = [
   { id: 'Rice Road', from: 'town', to: 'terrace', via: [[-615, 170], [-580, 60], [-520, -10]] },
@@ -18,6 +19,7 @@ const ROADS = [
   { id: 'Breakwater Road', from: 'harbour', to: 'brasshand', via: [[770, 582]] },
   { id: 'Tallow Lane', from: 'town', to: 'tallow', via: [[-640, 268], [-690, 256]] },
   { id: 'Valley Trail', from: 'terrace', to: 'valleyEast', via: [[-380, 25], [-270, 70], [-140, 90], [0, 105], [130, 60], [250, 75], [340, 125]], dirt: true },
+  { id: 'Cloud Stair', from: 'pass', to: 'cloudhook', via: [[112, -302], [168, -322], [232, -338], [288, -374], [303, -430], [272, -482], [214, -492], [168, -456], [160, -415]], dirt: true, foot: true },
 ];
 const SAMPLE_STEP = 4;
 const BRIDGE_BELOW = 0.9;
@@ -89,7 +91,7 @@ export class RoadNetwork {
     for (let pass = 0; pass < 1100; pass++) {
       for (let i = 1; i < last; i++) points[i].y = Math.max(2.2, lerp(points[i].y, (points[i - 1].y + points[i + 1].y) / 2, 0.7));
     }
-    this.raiseBridges(points);
+    this.raiseBridges(points, spec.id === 'Heron Bridge' ? 0.22 : 0.05);
     points.forEach((p, i) => {
       const a = points[Math.max(0, i - 1)];
       const b = points[Math.min(last, i + 1)];
@@ -97,13 +99,13 @@ export class RoadNetwork {
       p.dx = (b.x - a.x) / len;
       p.dz = (b.z - a.z) / len;
     });
-    const road = { ...spec, points, length, halfWidth: spec.dirt ? 2.6 : 3.7 };
+    const road = { ...spec, points, length, halfWidth: spec.foot ? 1.3 : spec.dirt ? 2.6 : 3.7 };
     from.links.push({ road, to: to.id, forward: true });
     to.links.push({ road, to: from.id, forward: false });
     return road;
   }
 
-  raiseBridges(points) {
+  raiseBridges(points, arch) {
     let start = -1;
     points.forEach((p, i) => {
       const wet = p.ground < BRIDGE_BELOW;
@@ -111,12 +113,13 @@ export class RoadNetwork {
       if ((!wet || i === points.length - 1) && start >= 0) {
         const span = i - start;
         if (span >= 6) {
-          const lift = Math.min(9, span * 0.22);
+          const lift = Math.min(9, span * arch);
           for (let k = start - 2; k <= i + 1; k++) {
             if (!points[k]) continue;
             const t = clamp((k - start + 2) / (span + 3));
             points[k].bridge = true;
-            points[k].y += Math.sin(t * Math.PI) ** 1.3 * lift;
+            // Junctions stay level, or two bridges meeting there would leave a step.
+            points[k].y += Math.sin(t * Math.PI) ** 1.3 * lift * clamp(Math.min(k, points.length - 1 - k) / 6);
           }
         }
         start = -1;
@@ -128,6 +131,7 @@ export class RoadNetwork {
     const nearest = new Float32Array(GRID * GRID).fill(1e9);
     const target = new Float32Array(GRID * GRID);
     const reach = 26;
+    const shoulder = new Float32Array(GRID * GRID);
     for (const road of this.roads) {
       for (let i = 0; i < road.points.length - 1; i++) {
         const a = road.points[i];
@@ -136,15 +140,17 @@ export class RoadNetwork {
         field.forEachNear((a.x + b.x) / 2, (a.z + b.z) / 2, reach, (k, px, pz) => {
           const t = clamp(((px - a.x) * (b.x - a.x) + (pz - a.z) * (b.z - a.z)) / (SAMPLE_STEP * SAMPLE_STEP));
           const d = Math.hypot(px - lerp(a.x, b.x, t), pz - lerp(a.z, b.z, t));
+          if (road.foot && d > 13) return;
           if (d < nearest[k]) {
             nearest[k] = d;
+            shoulder[k] = road.foot ? 1 : 0;
             target[k] = lerp(a.y, b.y, t);
           }
         });
       }
     }
     for (let k = 0; k < nearest.length; k++) {
-      if (nearest[k] < reach) field.data[k] = lerp(target[k], field.data[k], smoothstep(7.6, 24, nearest[k]));
+      if (nearest[k] < reach) field.data[k] = lerp(target[k], field.data[k], shoulder[k] ? smoothstep(2.8, 12, nearest[k]) : smoothstep(7.6, 24, nearest[k]));
     }
   }
 
@@ -180,9 +186,11 @@ export class RoadNetwork {
     return best ? { ...best, distance: bestD } : null;
   }
 
-  nearestAnywhere(x, z) {
+  /** Closest road sample at any distance. Footpaths only count for walkers. */
+  nearestAnywhere(x, z, onFoot = false) {
     let best = null;
     for (const road of this.roads) {
+      if (road.foot && !onFoot) continue;
       road.points.forEach((p, index) => {
         const distance = Math.hypot(p.x - x, p.z - z);
         if (!best || distance < best.distance) best = { road, index, p, distance };
@@ -204,9 +212,9 @@ export class RoadNetwork {
   }
 
   /** Shortest way by road: a list of points from near the start to near the goal. */
-  findRoute(from, to) {
-    const a = this.nearestAnywhere(from.x, from.z);
-    const b = this.nearestAnywhere(to.x, to.z);
+  findRoute(from, to, onFoot = false) {
+    const a = this.nearestAnywhere(from.x, from.z, onFoot);
+    const b = this.nearestAnywhere(to.x, to.z, onFoot);
     if (a.road === b.road) {
       const direct = Math.abs(a.index - b.index) * SAMPLE_STEP;
       if (direct < 500) return this.slicePoints(a.road, a.index, b.index);
@@ -220,6 +228,7 @@ export class RoadNetwork {
       open.delete(id);
       closed.add(id);
       for (const link of this.nodes[id].links) {
+        if (link.road.foot && !onFoot) continue;
         const cost = best[id] + link.road.length * (link.road.dirt ? 1.25 : 1);
         if (!closed.has(link.to) && cost < (best[link.to] ?? Infinity)) {
           best[link.to] = cost;

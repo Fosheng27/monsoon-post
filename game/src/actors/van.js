@@ -54,7 +54,8 @@ export class Van {
   update(dt, input, night) {
     const steps = Math.max(1, Math.ceil(dt / 0.012));
     for (let i = 0; i < steps; i++) this.step(dt / steps, input);
-    this.headlight.intensity = night > 0.25 && input ? 130 * night : 0;
+    this.headlight.visible = night > 0.25 && !!input;
+    this.headlight.intensity = 130 * night;
     this.showModel(dt);
   }
 
