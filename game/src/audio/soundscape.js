@@ -162,6 +162,12 @@ export class Soundscape {
     for (let i = 0; i < 6; i++) this.tone(880 - i * 55 + Math.random() * 60, i * 0.115, 0.13, 0.06, 'sawtooth', 0.62);
   }
 
+  /** One startled gull. */
+  squawk() {
+    this.tone(720, 0, 0.12, 0.09, 'sawtooth', 1.9);
+    this.tone(1300, 0.11, 0.25, 0.09, 'sawtooth', 0.45);
+  }
+
   /** Metal on tin, with a squawk. */
   clonk() {
     this.tone(310, 0, 0.18, 0.2, 'square', 0.5);

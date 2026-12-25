@@ -56,7 +56,7 @@ export class FirstRound {
     game.chase.snapTo(van.position, van.yaw);
     game.afterBagChange();
     game.stunts.boost = 1;
-    game.ui.hud.banner('First parcel aboard', 'Dry matches for Bramble Sook, up in the rice terraces. Do not dawdle.');
+    game.ui.hud.banner('First parcel aboard', 'Dry matches for Bramble Sook. Do not dawdle!');
   }
 
   skip() {

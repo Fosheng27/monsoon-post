@@ -1,6 +1,6 @@
 // The Gull Gang: now and then a delivery is ambushed, the parcel snatched, and the road to its owner becomes a chase.
 import * as THREE from '../../vendor/three.module.min.js';
-import { clamp, ease, turnToward } from '../core/mathTools.js';
+import { clamp, ease, turnToward, wrapAngle } from '../core/mathTools.js';
 import { GullRider, createFishBox, createStolenParcel } from '../actors/gullScooters.js';
 import { jobById } from './deliveryJobs.js';
 
@@ -10,10 +10,17 @@ const HORN_REACH = 14;
 const SHOO_REACH = 8.5;
 const HORN_REST = 4;
 /** Seconds in which a thief with a fresh fright or a fresh parcel cannot be caught. */
-const GETAWAY = 2.6;
+const GETAWAY = 2.8;
+/** How near counts as a hit, in metres from the middle of the van; a boost reaches further. */
+const RAM = 4;
+const BOOST_RAM = 5;
+/** The stretch in which lighting the boost takes a thief by surprise. */
+const POUNCE = [6, 34];
+/** Seconds of winking before a swerve. */
+const SIGNAL = 0.75;
 /** Samples of road past the customer before the gang turns back. */
 const LAP = 45;
-const FRIGHT = 1.8;
+const FRIGHT = 1.3;
 /** Each raid has its own trick, and its own words for it. */
 const TRICKS = {
   weave: { title: 'They weave like eels', boast: ['Finders squawkers!', 'Mine now! Mine!', 'Can\'t catch a gull!'] },
@@ -142,7 +149,7 @@ export class GullGang {
     this.thief = this.crew[0];
     this.vanS = this.project(van.position, 0, this.path.length);
     this.crew.forEach((r, i) => {
-      Object.assign(r, { s: Math.max(1, this.vanS - 30 - i * 5), lane: i ? 3 : -3, wantLane: i ? 3 : -3, speed: van.speed + 8, wobble: 0, spin: 0, hop: 0, hopV: 0, cheer: 0, hurt: 0, puff: 0 });
+      Object.assign(r, { s: Math.max(1, this.vanS - 30 - i * 5), lane: i ? 3 : -3, wantLane: i ? 3 : -3, speed: van.speed + 8, stagger: 0, stunned: 0, signal: 0, swerve: 1.5, wobble: 0, spin: 0, hop: 0, hopV: 0, cheer: 0, hurt: 0, puff: 0 });
       this.place(r, 1);
       r.root.visible = true;
     });
@@ -153,8 +160,12 @@ export class GullGang {
     this.speech = 0;
     journey.gang.met++;
     journey.gang.calm = 0;
-    this.nerve = this.full = first ? 2 : 3;
-    this.limit = first ? 80 : 58;
+    // A courier who has just been robbed meets a slightly wearier gang. Nobody mentions it.
+    this.mercy = Math.min(3, journey.gang.mercy ?? 0);
+    this.nerve = this.full = first || this.mercy ? 1 : 2;
+    this.limit = (first ? 85 : 52) + this.mercy * 10;
+    this.pounced = 0;
+    this.nextToss = 5;
     game.audio.cackle();
     game.ui.hud.banner('The Gull Gang!', first ? 'Scooters behind you. They want your parcel!' : `${TRICKS[this.trick].title}. ${this.trick === 'muffs' ? 'Swerve and boost away!' : 'Honk with H just as they reach you!'}`);
   }
@@ -184,7 +195,7 @@ export class GullGang {
     const t = at - i;
     const [dx, dz] = [c.x - a.x, c.z - a.z];
     const run = Math.hypot(dx, dz) || 1;
-    r.lane += (r.wantLane - r.lane) * ease(3.2, dt);
+    r.lane += (r.wantLane - r.lane) * ease(this.phase === 'chase' ? 1.9 : 3.2, dt);
     r.x = a.x + (b.x - a.x) * t - (dz / run) * r.lane;
     r.z = a.z + (b.z - a.z) * t + (dx / run) * r.lane;
     r.yaw = dt >= 1 ? Math.atan2(dx, dz) : turnToward(r.yaw, Math.atan2(dx, dz) - clamp((r.wantLane - r.lane) * 0.09, -0.3, 0.3), ease(9, dt));
@@ -234,7 +245,9 @@ export class GullGang {
   rattle(how) {
     const { game, thief } = this;
     this.nerve--;
+    // Hit once, the scooter staggers about right in front of the bumper: finish the job.
     thief.hurt = FRIGHT;
+    thief.stagger = 3;
     game.stunts.trick(how, how === 'Honk!' ? 150 : 260, 0.2);
     game.celebration.confetti(thief.x, thief.root.position.y + 1.4, thief.z, 14, new THREE.Vector3(Math.sin(thief.yaw), 0, Math.cos(thief.yaw)).multiplyScalar(thief.speed));
     this.say(['Squawk!', 'My feathers!', 'Oi! Rude!', 'Mind the paint!'][Math.floor(Math.random() * 4)], 1.6);
@@ -282,6 +295,7 @@ export class GullGang {
     const coins = 10 + Math.max(0, Math.round((this.limit - this.gone) / 8));
     journey.coins += coins;
     journey.gang.won++;
+    journey.gang.mercy = Math.max(0, this.mercy - 1);
     game.stunts.trick('Parcel saved', 500, 1);
     game.audio.chime('discover');
     game.audio.clonk();
@@ -298,6 +312,7 @@ export class GullGang {
     const { game, thief, parcel } = this;
     delete parcel.stolen;
     parcel.ransom = true;
+    game.journey.gang.mercy = this.mercy + 1;
     for (const r of this.riders) r.parcel.visible = false;
     this.throwParcel(this.rack(thief), () => this.roof(), 1.1, () => game.afterBagChange());
     this.phase = 'gloat';
@@ -327,7 +342,7 @@ export class GullGang {
     this[{ approach: 'approach', chase: 'chase' }[this.phase] ?? 'retire'](dt);
     if (this.phase === 'idle') return;
     this.crew.forEach((r, i) => {
-      r.hurt = Math.max(0, r.hurt - dt);
+      for (const k of ['hurt', 'stagger', 'stunned']) r[k] = Math.max(0, r[k] - dt);
       r.s += r.speed * dt;
       this.place(r, dt);
       r.away = Math.hypot(r.x - van.position.x, r.z - van.position.z);
@@ -362,32 +377,70 @@ export class GullGang {
     const { van } = game;
     this.gone += dt;
     const gap = thief.s - this.vanS;
-    // Quicker than a lazy driver, slower than a boost, and never quite able to resist waiting for an audience.
-    const ease01 = this.first ? 0.86 : 0.93;
-    const legs = 24.5 * van.power * ease01;
-    let want = gap < 0 ? legs + 5 : gap < 16 ? legs : gap < 45 ? legs * 0.88 : gap < 90 ? legs * 0.68 : legs * 0.5;
+    // Slower than a van at full tilt, much slower than a boost, and never able to resist waiting for an audience.
+    const legs = 24.5 * van.power * ((this.first ? 0.72 : 0.85) - this.mercy * 0.05);
+    let want = gap < 0 ? legs + 3 : gap < 22 ? legs : gap < 45 ? legs * 0.84 : gap < 90 ? legs * 0.62 : legs * 0.42;
     if (this.trick === 'sprint') {
       thief.puff = (thief.puff + dt) % 6.5;
       if (thief.puff < 3) want *= 1.16;
       else if (thief.puff > 4) want *= 0.6;
       if (this.speech < -2) this.say(TRICKS.sprint.boast[thief.puff < 3 ? 0 : 2]);
     }
-    // The getaway: whoever has just grabbed the parcel, or been bumped, finds a gear nobody knew the scooter had.
-    if (this.time < GETAWAY || thief.hurt > 0) want = Math.max(van.speed, legs * 0.8) + 13;
-    thief.speed += (want - thief.speed) * ease(this.time < GETAWAY || thief.hurt > 0 ? 5 : 2.2, dt);
-    const swing = this.trick === 'weave' ? [1.5, 2.5] : [0.8, 1.7];
-    thief.wantLane = Math.sin(this.gone * swing[0]) * swing[1];
+    // The getaway: whoever has just grabbed the parcel finds a gear nobody knew the scooter had.
+    const fleeing = this.time < GETAWAY;
+    if (fleeing) want = Math.max(van.speed, legs * 0.8) + 13;
+    this.pounce(gap, dt);
+    if (thief.stunned > 0) want = Math.min(want, legs * 0.6);
+    if (thief.stagger > 0) want = Math.min(want, clamp(van.speed * 0.72, 6, 13));
+    thief.speed += (want - thief.speed) * ease(fleeing || thief.stagger > 0 ? 5 : 2.2, dt);
+    this.swerve(thief, dt);
+    this.aimHelp(thief, gap, dt);
     const mate = this.crew.find((r) => r !== thief);
     const mateGap = mate.s - this.vanS;
-    const post = this.trick === 'fish' ? 19 : gap + 5;
+    const post = this.trick === 'fish' ? 19 : gap + 2;
     mate.speed += (Math.max(4, Math.max(van.speed, 8) + (post - mateGap) * 0.8) - mate.speed) * ease(2, dt);
-    mate.wantLane = -thief.wantLane * 0.9;
+    mate.wantLane = thief.wantLane > 0 ? -1.9 : 1.9;
     if (this.trick === 'fish' && this.gone > 2.5 && mateGap > 9 && mateGap < 40) this.dropFish(mate, dt);
-    if (this.trick === 'toss' && this.gone > this.nextToss && thief.hurt <= 0 && !this.toss) this.passOn(mate);
+    if (this.trick === 'toss' && this.gone > this.nextToss && thief.stagger <= 0 && !this.toss) this.passOn(mate);
     if (this.speech < -5) this.say(TRICKS[this.trick].boast[1 + Math.floor(Math.random() * 2)]);
     this.report(gap);
     const lost = this.first ? this.gone > this.limit : this.gone > this.limit || (gap > 230 && this.gone > 12);
     if (lost) this.lose();
+  }
+
+  /** Swerves are announced: an arm goes out, the lamp winks, and only then does the scooter change sides. */
+  swerve(r, dt) {
+    r.swerve -= dt;
+    const next = Math.abs(r.wantLane) < 0.5 ? this.gone % 2 > 1 ? 1 : -1 : -Math.sign(r.wantLane);
+    r.signal = r.swerve < SIGNAL && r.stagger <= 0 ? next : 0;
+    if (r.swerve > 0 || r.stagger > 0) return;
+    r.wantLane = next * (this.trick === 'weave' ? 2.1 : 1.4);
+    r.swerve = this.trick === 'weave' ? 2.1 : 3.4;
+  }
+
+  /** Light the boost at the right distance and the thief looks round, sees the van, and forgets to ride. */
+  pounce(gap, dt) {
+    const { van, stunts, audio } = this.game;
+    const fresh = van.boosting && !this.wasBoosting;
+    this.wasBoosting = van.boosting;
+    this.pounced -= dt;
+    if (!fresh || !this.catchable || this.pounced > 0 || gap < POUNCE[0] || gap > POUNCE[1]) return;
+    this.pounced = 4;
+    this.thief.stunned = 2.6;
+    this.thief.cheer = 0;
+    stunts.trick('Pounce', 150, 0.25);
+    audio.squawk();
+    this.say('Eep!', 1.4);
+  }
+
+  /** Close behind and nearly lined up, the wheel leans a little toward the scooter. Steering away switches it off. */
+  aimHelp(r, gap, dt) {
+    const { van, input } = this.game;
+    if (this.game.mode !== 'van' || !van.grounded || gap < 2 || gap > 32 || !this.catchable) return;
+    const [dx, dz] = [r.x - van.position.x, r.z - van.position.z];
+    const off = wrapAngle(Math.atan2(dx, dz) - van.yaw);
+    if (Math.abs(off) > 0.42 || (input.turn && Math.sign(-input.turn) !== Math.sign(off))) return;
+    van.yaw += clamp(off * 2.4, -0.62, 0.62) * dt * (van.boosting ? 1.4 : 1);
   }
 
   passOn(mate) {
@@ -415,7 +468,9 @@ export class GullGang {
       const { position: v } = this.game.van;
       return { id: 'gang', text: Math.hypot(v.x - p.x, v.z - p.z) > 22 ? 'Press [V] to call the van, then chase them!' : 'Get back in the van! Press [E] beside it' };
     }
-    if (!this.catchable) return { id: 'gang', text: this.time < GETAWAY ? 'Chase them! Follow the blue line' : 'Good hit! Get after them again' };
+    if (this.time < GETAWAY) return { id: 'gang', text: 'Chase them! Follow the blue line' };
+    if (this.thief.stagger > 0) return { id: 'gang', text: 'Got them wobbling! Hit them again!' };
+    if (away > POUNCE[0] && away < POUNCE[1] - 4 && this.game.stunts.boost > 0.1) return { id: 'gang', text: 'NOW! Hold [Shift] and ram them!' };
     if (away < HORN_REACH && this.trick === 'muffs') return { id: 'gang', text: 'Earmuffs! Hold [Shift] and ram the scooter!' };
     if (away < HORN_REACH) return { id: 'gang', text: this.horn > 0 ? 'Ram the scooter!' : 'Press [H] to honk, or ram the scooter!' };
     // Said once and then left alone until there is something worth burning.
@@ -430,15 +485,17 @@ export class GullGang {
     if (!this.active) return;
     const [dx, dz] = [r.x - van.position.x, r.z - van.position.z];
     const d = Math.hypot(dx, dz);
-    if (d > 2.5 || this.game.mode !== 'van' || r.hop > 1.6) return;
+    const reach = van.boosting ? BOOST_RAM : RAM;
+    if (d > reach || this.game.mode !== 'van' || r.hop > 2.2) return;
     const [sin, cos] = [Math.sin(van.yaw), Math.cos(van.yaw)];
     const ahead = dx * sin + dz * cos;
-    r.s += (ahead > 0 ? 1 : -1) * (2.5 - d) * 0.5;
-    r.wantLane += Math.sign(r.lane || 1) * 0.4;
+    if (d < 2.5) r.s += (ahead > 0 ? 1 : -1) * (2.5 - d) * 0.5;
+    // The wide reach is for bumpers, not for scooters riding quietly alongside.
+    if (d > 2.7 && (ahead < 0 || van.speed < r.speed - 1)) return;
     if (this.phase !== 'chase' || r.hurt > 0 || this.time < GETAWAY) return;
     r.startle(1.1);
     r.hurt = FRIGHT;
-    r.speed = Math.max(r.speed, van.speed + 6);
+    r.speed = Math.max(r.speed, van.speed + 2);
     this.game.audio.clonk();
     this.game.chase.shake = 0.7;
     if (r === this.thief) this.rattle('Scooter bumped');

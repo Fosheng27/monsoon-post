@@ -122,8 +122,12 @@ export class GroundPaint {
     const dirt = new Uint8Array(GRID * GRID);
     for (const road of roads.roads) {
       for (const p of road.points) {
-        if (p.bridge) continue;
         field.forEachNear(p.x, p.z, 11, (k, px, pz, d) => {
+          // Under a low deck nothing may grow tall enough to come up between the planks.
+          if (p.bridge) {
+            if (p.y - field.data[k] < 2.2) verge[k] = Math.max(verge[k], smoothstep(road.halfWidth + 2.5, road.halfWidth + 0.5, d));
+            return;
+          }
           const a = smoothstep(road.halfWidth + 1.6, road.halfWidth - 0.6, d);
           if (a > asphalt[k]) {
             asphalt[k] = a;

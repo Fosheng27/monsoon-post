@@ -90,6 +90,13 @@ export class GullRider {
     this.parcel.position.set(0, 0.88, -0.88);
     this.parcel.visible = false;
     this.root.add(this.parcel);
+    // Winkers, one a side, for swerves.
+    this.winkers = [-1, 1].map((side) => {
+      const w = mesh((b) => b.ball(0.17, '#ffa01e', { x: side * 0.52, y: 1.12, z: 0.1, detail: 8, glow: -1.6, dark: 0 }));
+      w.visible = false;
+      this.root.add(w);
+      return w;
+    });
     this.root.visible = false;
     scene.add(this.root);
   }
@@ -102,7 +109,7 @@ export class GullRider {
 
   update(dt, time) {
     this.cheer = Math.max(0, this.cheer - dt);
-    this.wobble = Math.max(0, this.wobble - dt * 0.9);
+    this.wobble = Math.max(this.stagger > 0 ? 0.6 : 0, this.wobble - dt * 0.9);
     this.hopV -= 17 * dt;
     this.hop = Math.max(0, this.hop + this.hopV * dt);
     if (this.hop === 0) this.hopV = Math.max(this.hopV, 0);
@@ -115,11 +122,13 @@ export class GullRider {
     this.lastGround = ground;
     this.root.position.set(this.x, ground + this.hop, this.z);
     this.lean += ((this.wantLane - this.lane) * -0.16 - this.lean) * ease(7, dt);
+    // On the road the right-hand side is the positive lane.
+    this.winkers.forEach((w, i) => (w.visible = !!this.signal && (i ? -1 : 1) === Math.sign(this.signal) && time % 0.24 < 0.15));
     const shake = Math.sin(time * 17) * this.wobble * 0.3;
-    this.root.rotation.set(-Math.atan2(front - back, 1.4) * (this.hop > 0.1 ? 0.3 : 1), this.yaw + this.spin + shake * 0.5, this.lean + shake);
+    this.root.rotation.set(-Math.atan2(front - back, 1.4) * (this.hop > 0.1 ? 0.3 : 1), this.yaw + this.spin + shake * 0.5, this.lean + shake - (this.signal ?? 0) * 0.14);
     // Seen from far off the loot looks bigger than it is, so the thief never melts into the traffic.
     this.parcel.scale.setScalar(1 + clamp((this.away - 12) / 50) * 1.9);
     for (const w of this.wheels) w.rotation.x += (this.speed * dt) / 0.26;
-    posePerson(this.person, dt, { state: 'drive', time, steer: Math.sin(time * 1.7) * 0.1 + shake, cheer: this.cheer > 0 || this.wobble > 0.75 ? 1 : 0 });
+    posePerson(this.person, dt, { state: 'drive', time, steer: Math.sin(time * 1.7) * 0.1 + shake + (this.signal ?? 0) * 0.5, cheer: this.cheer > 0 || this.wobble > 0.75 || this.stagger > 0 ? 1 : 0 });
   }
 }
