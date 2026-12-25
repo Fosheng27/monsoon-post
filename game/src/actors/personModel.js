@@ -114,7 +114,7 @@ function drawTorso(b, look) {
     for (const s of [-1, 1]) b.box(0.13, 0.5, 0.03, trim, { x: s * 0.1, y: -0.1, z: 0.158, rz: s * 0.05 });
     b.box(0.34, 0.5, 0.03, trim, { y: -0.1, z: -0.168 });
   } else if (look.outfit === 'jacket') {
-    b.tube(0.243, 0.243, 0.045, trim, { ...oval, y: -0.1, sides: 16 });
+    b.tube(0.236, 0.241, 0.03, coat, { ...oval, y: -0.1, sides: 16, dark: 0.4 });
     b.box(0.026, 0.51, 0.014, trim, { y: -0.07, z: 0.166, rx: 0.02, dark: 0 });
     for (const s of [-1, 1]) {
       b.box(0.115, 0.1, 0.03, coat, { x: s * 0.125, y: -0.03, z: 0.15, rz: s * 0.05, dark: 0.45 });
@@ -122,8 +122,6 @@ function drawTorso(b, look) {
       b.box(0.1, 0.085, 0.035, trim, { x: s * 0.065, y: 0.44, z: 0.115, rz: s * -0.62, rx: -0.5 });
     }
     for (const y of [0.1, 0.22, 0.33]) b.ball(0.016, '#7a4526', { x: 0.035, y, z: 0.168, detail: 6 });
-    // The yoke across the back, with the post-horn badge.
-    b.box(0.31, 0.03, 0.02, trim, { y: 0.29, z: -0.166 });
   } else {
     b.tube(0.242, 0.242, 0.03, trim, { ...oval, y: -0.09, sides: 14 });
     for (const y of [0.12, 0.26]) b.ball(0.014, '#f7efd8', { y, z: 0.163, detail: 5 });
@@ -139,10 +137,14 @@ function drawTorso(b, look) {
 /** The mail satchel: strap over one shoulder, big flap, buckles, and a letter that never quite fits. */
 function drawSatchel(b, leather) {
   const strap = '#6d3d22';
-  b.beam([-0.13, 0.52, 0.03], [0.03, 0.27, 0.175], 0.03, strap, { sides: 4, flat: 0.014 });
-  b.beam([0.03, 0.27, 0.175], [0.25, 0.0, 0.1], 0.03, strap, { sides: 4, flat: 0.014 });
-  b.beam([-0.13, 0.52, -0.03], [0.05, 0.24, -0.185], 0.03, strap, { sides: 4, flat: 0.014 });
-  b.beam([0.05, 0.24, -0.185], [0.25, 0.0, -0.1], 0.03, strap, { sides: 4, flat: 0.014 });
+  // It lies on the coat all the way: over the shoulder, across front and back, down to the bag.
+  const line = [[-0.13, 0.53, 0.03], [-0.11, 0.45, 0.125], [-0.05, 0.35, 0.168], [0.02, 0.24, 0.17], [0.1, 0.12, 0.146], [0.18, 0.01, 0.12], [0.25, -0.05, 0.07]];
+  for (const side of [1, -1]) {
+    for (let i = 0; i < line.length - 1; i++) {
+      const [[ax, ay, az], [bx, by, bz]] = [line[i], line[i + 1]];
+      b.beam([ax, ay, az * side], [bx, by, bz * side], 0.021, strap, { sides: 6 });
+    }
+  }
   b.box(0.13, 0.25, 0.35, leather, { x: 0.305, y: -0.25, rz: 0.06, dark: 0.3 });
   b.box(0.15, 0.15, 0.365, '#a8602f', { x: 0.31, y: -0.12, rz: 0.06 });
   b.box(0.1, 0.12, 0.2, '#fff6e4', { x: 0.29, y: -0.02, z: 0.03, rx: 0.12 });
@@ -204,10 +206,10 @@ export function createPerson(look) {
   });
   const torso = joint(body, 0, 0, 0, (b) => drawTorso(b, look));
   const head = joint(torso, 0, 0.61, 0, (b) => drawHead(b, look));
-  const scarfTail = look.scarf ? joint(torso, 0.05, 0.52, -0.12, (b) => {
-    b.box(0.12, 0.3, 0.022, look.scarf, { y: -0.3, dark: 0 });
-    b.box(0.1, 0.2, 0.02, look.scarf, { x: 0.03, y: -0.5, z: -0.01, rz: 0.12, dark: 0 });
-    b.box(0.12, 0.035, 0.026, '#fff1d2', { y: -0.27, dark: 0 });
+  const scarfTail = look.scarf ? joint(torso, -0.05, 0.53, -0.13, (b) => {
+    // One narrow end, blown off to the side the bag is not on.
+    b.box(0.066, 0.17, 0.02, look.scarf, { x: -0.075, y: -0.17, z: -0.03, rz: -0.44, dark: 0 });
+    b.box(0.058, 0.13, 0.018, look.scarf, { x: -0.1, y: -0.29, z: -0.038, rz: -0.2, dark: 0 });
   }) : null;
   const bare = look.outfit === 'dress' || look.outfit === 'apron' || look.sleeves === 'short';
   const arm = (side) => {

@@ -1,9 +1,13 @@
 // Parcels in motion: offers at every counter, the state of what you carry, and getting paid.
 import * as THREE from '../../vendor/three.module.min.js';
+import { wrapAngle } from '../core/mathTools.js';
 import { FIRST_JOB } from './firstRound.js';
 import { ISLANDERS, JOBS, TRAITS, jobById } from './deliveryJobs.js';
 import { bagSize } from './journey.js';
 import { regionById } from '../world/regions.js';
+
+/** How far the camera stands from whoever is talking, in metres. */
+const REACH = 3.5;
 
 export class PostService {
   constructor(game) {
@@ -40,7 +44,7 @@ export class PostService {
     const offers = this.offersAt(region);
     const choices = offers.map((job) => ({
       label: `${job.item} to ${regionById(job.to).name}`,
-      star: job.id === FIRST_JOB && !journey.delivered.length ? 'Good first parcel: short and easy' : null,
+      star: job.id === FIRST_JOB && !journey.delivered.length ? 'Good first parcel' : null,
       note: `${this.roadLength(region, job.to)} by road. ${job.trait ? `${TRAITS[job.trait].label}: ${TRAITS[job.trait].hint}. ` : ''}${job.pay} coins and a can of lamp oil`,
       disabled: full,
       pick: () => this.collect(job, person),
@@ -129,27 +133,54 @@ export class PostService {
     game.chase.hold(this.shot);
   }
 
-  /** Over the courier's shoulder if there is room, or from whichever side is clear. */
+  /** The buildings around a counter, as drawn: awnings and steps block a view though nobody bumps into them. */
+  solidsNear(keeper, y) {
+    const at = new THREE.Vector3(keeper.x, y + 1, keeper.z);
+    const sphere = new THREE.Sphere();
+    const list = [];
+    this.game.scene.traverseVisible((o) => {
+      if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.castShadow) return;
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      sphere.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+      if (sphere.distanceToPoint(at) < REACH) list.push(o);
+    });
+    return list;
+  }
+
+  /** Face, both shoulders and belt must all be in plain sight. */
+  sees(eye, keeper, y, solids) {
+    const [dx, dz] = [(eye.z - keeper.z) / REACH, (keeper.x - eye.x) / REACH];
+    return [[0, 1.62], [0.42, 1.35], [-0.42, 1.35], [0, 0.85]].every(([side, up]) => {
+      const to = new THREE.Vector3(keeper.x + dx * side, y + up, keeper.z + dz * side).sub(eye);
+      const reach = to.length();
+      return !new THREE.Raycaster(eye, to.normalize(), 0.1, reach - 0.3).intersectObjects(solids, false).length;
+    });
+  }
+
+  /** From the side, so the street or the hills stand behind the face, with nobody and nothing in the way. */
   findShot(keeper) {
     const { game } = this;
-    const y = game.collision.groundAt(keeper.x, keeper.z, 1e5);
+    const { collision } = game;
+    const y = collision.groundAt(keeper.x, keeper.z, 1e5);
     const from = game.body.position;
-    const bearing = Math.atan2(from.x - keeper.x, from.z - keeper.z);
-    const front = keeper.homeYaw;
-    const clearOf = (x, z) => {
-      const van = Math.hypot(game.van.position.x - x, game.van.position.z - z);
-      const half = Math.hypot(game.van.position.x - (x + keeper.x) / 2, game.van.position.z - (z + keeper.z) / 2);
-      return Math.min(van, half);
-    };
-    let best = null;
-    for (const a of [bearing + 0.62, bearing - 0.62, front + 0.5, front - 0.5, front + 1, front - 1, bearing + 1.2, bearing - 1.2, front]) {
-      const [x, z] = [keeper.x + Math.sin(a) * 3.7, keeper.z + Math.cos(a) * 3.7];
-      const wall = game.collision.resolve({ x, y: y + 1, z }, 0.5) ? 5 : 0;
-      const seen = game.collision.clearDistance(keeper.x, y + 1.5, keeper.z, Math.sin(a), Math.cos(a), 3.9);
-      const score = Math.min(clearOf(x, z), 4.5) * 1.6 - wall - (seen < 3.5 ? 6 : 0) - Math.abs(Math.sin((a - front) / 2)) * 2;
-      if (!best || score > best.score) best = { score, x, z };
+    const courier = Math.atan2(from.x - keeper.x, from.z - keeper.z);
+    const shots = [];
+    for (let turn = -1.25; turn <= 1.25; turn += 0.125) {
+      const a = keeper.homeYaw + turn;
+      const [sin, cos] = [Math.sin(a), Math.cos(a)];
+      const [x, z] = [keeper.x + sin * REACH, keeper.z + cos * REACH];
+      let score = Math.min(collision.clearDistance(keeper.x, y + 1.5, keeper.z, -sin, -cos, 16), 16) / 5 - Math.abs(Math.abs(turn) - 1.1) * 5;
+      if (collision.resolve({ x, y: y + 1, z }, 0.5) || collision.clearDistance(keeper.x, y + 1.5, keeper.z, sin, cos, REACH) < REACH - 0.4) score -= 9;
+      // The courier may share the picture, but not stand in it.
+      if (game.mode === 'foot') score -= Math.max(0, 0.62 - Math.abs(wrapAngle(a - courier))) * 16;
+      for (const t of [0.35, 0.7, 1]) if (Math.hypot(game.van.position.x - keeper.x - sin * REACH * t, game.van.position.z - keeper.z - cos * REACH * t) < 3) score -= 4;
+      score -= Math.max(0, game.field.sample(x, z) - y - 0.6) * 5;
+      shots.push({ score, eye: new THREE.Vector3(x, Math.max(y + 1.62, game.field.sample(x, z) + 0.7), z) });
     }
-    return { eye: new THREE.Vector3(best.x, y + 1.62, best.z), look: new THREE.Vector3(keeper.x, y + 0.82, keeper.z), fov: 44, rate: 7 };
+    shots.sort((a, b) => b.score - a.score);
+    const inTheWay = this.solidsNear(keeper, y);
+    const { eye } = shots.find((s) => this.sees(s.eye, keeper, y, inTheWay)) ?? shots[0];
+    return { eye, look: new THREE.Vector3(keeper.x, y + 0.68, keeper.z), fov: 44, rate: 7 };
   }
 
   /** Rough driving shakes fragile things. */

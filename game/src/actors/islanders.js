@@ -40,7 +40,7 @@ export class Islanders {
     const random = seededRandom(909);
     for (const [region, who] of Object.entries(ISLANDERS)) {
       const spot = world.spots[region];
-      this.byRegion[region] = this.add(who.look, spot.x - Math.sin(spot.turn) * 1.7, spot.z - Math.cos(spot.turn) * 1.7, spot.turn, 0);
+      this.byRegion[region] = this.add(who.look, spot.x - Math.sin(spot.turn) * 0.6, spot.z - Math.cos(spot.turn) * 0.6, spot.turn, 0);
     }
     for (const [region, trades] of Object.entries(CROWD)) {
       const r = regionById(region);

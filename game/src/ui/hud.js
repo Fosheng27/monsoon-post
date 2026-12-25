@@ -221,15 +221,25 @@ export class Hud {
     }
     const p = game.body.position;
     const bearing = (x, z) => Math.atan2(x - p.x, -(z - p.z));
+    const taken = [];
+    // Most wanted first; whatever would touch an icon already drawn stays off this time.
     const mark = (kind, x, z, size, options) => {
       const at = place(bearing(x, z));
-      if (at < 30 || at > w - 30) return;
+      if (at < 30 || at > w - 30 || taken.some((o) => Math.abs(o.at - at) < (o.size + size) / 2 + 4)) return;
+      taken.push({ at, size });
       g.globalAlpha = Math.min(1, (w / 2 - Math.abs(at - w / 2)) / 70);
       drawIcon(g, kind, at, 74, size, options);
     };
-    for (const t of game.lighthouses.towers) if (Math.hypot(t.spec.x - p.x, t.spec.z - p.z) < 1500) mark('light', t.spec.x, t.spec.z, 40, { lit: t.lit });
-    for (const l of LANDMARKS) mark('landmark', l.x, l.z, 42, { id: l.id, color: REGIONS.find((r) => r.id === l.region).tint });
-    if (game.navigation.goal) mark('goal', game.navigation.goal.x, game.navigation.goal.z, 54);
+    const { goal } = game.navigation;
+    if (goal) mark('goal', goal.x, goal.z, 54);
+    if (game.mode !== 'van' && goal?.kind !== 'van') mark('van', game.van.position.x, game.van.position.z, 42);
+    if (game.journey.lesson.over) {
+      const sights = [
+        ...game.lighthouses.towers.map((t) => ({ kind: 'light', x: t.spec.x, z: t.spec.z, size: 40, options: { lit: t.lit } })),
+        ...LANDMARKS.map((l) => ({ kind: 'landmark', x: l.x, z: l.z, size: 42, options: { id: l.id, color: REGIONS.find((r) => r.id === l.region).tint } })),
+      ].map((s) => ({ ...s, away: Math.hypot(s.x - p.x, s.z - p.z) }));
+      for (const s of sights.sort((a, b) => a.away - b.away)) if (s.away < 1500 || s.kind === 'landmark') mark(s.kind, s.x, s.z, s.size, s.options);
+    }
     g.globalAlpha = 1;
   }
 }

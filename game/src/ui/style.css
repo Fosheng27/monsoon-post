@@ -15,7 +15,7 @@ button kbd { margin-left: 7px; background: rgba(255, 255, 255, .22); }
 
 .hud { position: fixed; inset: 0; pointer-events: none; transition: opacity .6s; }
 .hud.quiet > :not(.banner):not(.toasts) { opacity: 0; }
-.hud.talking :is(.prompt, .hint, .help, .look) { opacity: 0; transition: none; }
+.hud.talking :is(.prompt, .hint, .help, .look, .compass) { opacity: 0; transition: none; }
 .task { position: absolute; left: 22px; top: 20px; width: 318px; padding: 8px 14px 9px; }
 .task.free .distance, .task.free .detail, .task.free .meter { display: none; }
 .task header { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; }
@@ -119,10 +119,13 @@ button kbd { margin-left: 7px; background: rgba(255, 255, 255, .22); }
 .dialog li.disabled { opacity: .45; cursor: default; }
 .dialog li span { display: block; font-size: 14.5px; color: #5e594d; }
 .dialog li span:empty, .dialog li em:empty { display: none; }
-.dialog li em { margin-left: 9px; padding: 2px 9px; border-radius: 9px; background: #1268cf; color: #fff; font: 700 13.5px "Trebuchet MS", sans-serif; }
+.dialog li em { display: inline-block; white-space: nowrap; margin-left: 9px; padding: 2px 9px; border-radius: 9px; background: #1268cf; color: #fff; font: 700 13.5px "Trebuchet MS", sans-serif; }
 
 .fullmap { position: fixed; inset: 0; display: grid; grid-template-columns: 330px 1fr; background: #144670; }
-.fullmap aside { box-sizing: border-box; padding: 16px 18px; overflow: auto; z-index: 1; }
+.fullmap aside { box-sizing: border-box; min-height: 0; padding: 16px 18px; display: flex; flex-direction: column; z-index: 1; }
+/* Only the task list scrolls: the legend and the help below it are always in view. */
+.fullmap aside > * { flex: none; }
+.fullmap .tasks { flex: 0 1 auto; min-height: 90px; overflow: auto; }
 .fullmap h2 { margin: 0 0 9px; font: 700 31px/1.05 Georgia, serif; }
 .fullmap h3 { margin: 17px 0 6px; font: 700 19px Georgia, serif; }
 .fullmap .lamps span { margin-left: 5px; font-size: 14px; }
@@ -133,7 +136,7 @@ button kbd { margin-left: 7px; background: rgba(255, 255, 255, .22); }
 .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; margin-top: 15px; font-size: 14px; }
 .legend span { display: flex; gap: 6px; align-items: center; }
 .legend canvas { width: 24px; height: 24px; }
-.fullmap .keys { font-size: 13.5px; color: #5e594d; }
+.fullmap .keys { margin: 10px 0 0; font-size: 13.5px; color: #5e594d; }
 .chart { position: relative; overflow: hidden; }
 .chart canvas { position: absolute; width: 100%; height: 100%; cursor: crosshair; }
 

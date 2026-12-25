@@ -185,7 +185,8 @@ export class Game {
     // A new season opens west of the post office: van ahead, shop on the right, clock tower beyond.
     const kerb = this.roads.nearestAnywhere(spot.x - 17, spot.z).p;
     const east = Math.atan2(kerb.dx, kerb.dz) + (kerb.dx < 0 ? Math.PI : 0);
-    this.van.place(kerb.x - Math.cos(east) * 1.9, kerb.z + Math.sin(east) * 1.9, east);
+    // Parked on the far verge, so nothing stands between the courier and the counter.
+    this.van.place(kerb.x + Math.cos(east) * 5.2, kerb.z - Math.sin(east) * 5.2, east);
     if (journey.van) this.van.place(...journey.van);
     this.boat.place(...(journey.boat ?? [dock.x, dock.z, dock.yaw]));
     this.mode = 'foot';
