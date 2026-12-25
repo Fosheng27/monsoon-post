@@ -1,26 +1,18 @@
-// The first round: eight small lessons, one at a time, from the post office door to the first relit lamp.
-import { ISLANDERS } from './deliveryJobs.js';
+// The first round: five lessons at full speed, from the lighthouse lane to the first doorstep.
 
 export const FIRST_JOB = 'matches';
 export const FIRST_LIGHT = 'tallow';
+/** Where a new season opens: on this road, this many samples along, pointing at the town. */
+const OPENING = { road: 'Tallow Lane', index: 62 };
 
 /** Facts are read from the journey, so a player who does things in another order simply gets ahead. */
 const LESSONS = [
-  { label: 'Walk to the post office', done: (g, j) => nearCounter(g) || j.lesson.talked },
-  { label: 'Press E to talk', done: (g, j) => j.lesson.talked },
-  { label: 'Choose a parcel', done: (g, j) => j.bag.length > 0 },
-  { label: 'Get into the van with E', done: (g, j) => j.bag.length > 0 && g.mode === 'van' },
-  { label: 'Follow the blue line', done: (g, j) => j.bag.length > 0 && g.navigation.task?.kind === 'deliver' && g.navigation.goal?.kind === 'person' && toGoal(g) < 24 },
+  { label: 'Drive with W', done: (g, j) => j.metres > 25 },
+  { label: 'Boost with Shift', done: (g, j) => j.lesson.boosted },
+  { label: 'Jump a ramp', done: (g, j) => j.lesson.jumped || j.gang.met > 0 },
+  { label: 'Meet the Gull Gang', done: (g, j) => j.gang.met > 0 && !g.gang.active },
   { label: 'Stop and deliver with E', done: (g, j) => j.delivered.length > 0 },
-  { label: 'Relight a lighthouse', done: (g, j) => j.lit.length > 0 },
-  { label: 'Open the chart with M', done: (g, j) => j.lit.length > 0 && g.ui.map.isOpen },
 ];
-
-const toGoal = ({ navigation: { goal }, body: { position: p } }) => Math.hypot(goal.x - p.x, goal.z - p.z);
-
-function nearCounter({ world, body: { position: p } }) {
-  return Object.keys(ISLANDERS).some((region) => Math.hypot(world.spots[region].x - p.x, world.spots[region].z - p.z) < 5);
-}
 
 export class FirstRound {
   constructor(game) {
@@ -41,10 +33,30 @@ export class FirstRound {
     return this.active ? { step, count: LESSONS.length, last: LESSONS[step - 1]?.label ?? null, now: LESSONS[step].label } : null;
   }
 
-  /** The last lesson has no task of its own, so it writes its own line on the card. */
+  /** Two of the lessons have words of their own; the others are what the task card says anyway. */
   get instruction() {
-    if (!this.active || this.state.step < LESSONS.length - 1 || this.game.ui.dialog.isOpen) return null;
-    return { id: 'chart', text: 'Choose your own round: press [M] for the chart' };
+    const { game, state } = this;
+    if (!this.active || game.mode !== 'van' || game.ui.dialog.isOpen) return null;
+    if (state.step === 0) return { id: 'drive', text: 'Hold [W] to drive. Steer with [A] and [D]' };
+    if (state.step === 1) return { id: 'boost', text: 'Hold [Shift] to BOOST!' };
+    if (state.step === 2) return { id: 'jump', text: 'Jump the striped ramp ahead!' };
+    return null;
+  }
+
+  /** In the van, engine warm, first parcel on the roof: the round starts with driving, not with walking. */
+  open() {
+    const { game } = this;
+    const { journey, roads, van } = game;
+    const road = roads.roads.find((r) => r.id === OPENING.road);
+    const p = road.points[OPENING.index];
+    van.place(p.x, p.z, Math.atan2(-p.dx, -p.dz));
+    game.mode = 'van';
+    journey.bag.push({ id: FIRST_JOB, worth: 100, age: 0, raided: false });
+    journey.tracked = `deliver:${FIRST_JOB}`;
+    game.chase.snapTo(van.position, van.yaw);
+    game.afterBagChange();
+    game.stunts.boost = 1;
+    game.ui.hud.banner('First parcel aboard', 'Dry matches for Bramble Sook, up in the rice terraces. Do not dawdle.');
   }
 
   skip() {
@@ -52,12 +64,7 @@ export class FirstRound {
   }
 
   restart() {
-    this.game.journey.lesson = { step: 0, talked: false, over: false };
-  }
-
-  /** The post office was visited. */
-  talked() {
-    this.state.talked = true;
+    this.game.journey.lesson = { ...this.game.journey.lesson, step: 0, over: false, boosted: false, jumped: false };
   }
 
   /** A first parcel is worth a first lamp: point at the nearest one. */
@@ -77,7 +84,6 @@ export class FirstRound {
     game.ui.hud.tickLesson();
     if (reached < LESSONS.length) return;
     state.over = true;
-    game.ui.hud.toast('First round done. The isles are yours', 'good');
     game.save();
   }
 }

@@ -21,6 +21,12 @@ const ROADS = [
   { id: 'Valley Trail', from: 'terrace', to: 'valleyEast', via: [[-380, 25], [-270, 70], [-140, 90], [0, 105], [130, 60], [250, 75], [340, 125]], dirt: true },
   { id: 'Cloud Stair', from: 'pass', to: 'cloudhook', via: [[112, -302], [168, -322], [232, -338], [288, -374], [303, -430], [272, -482], [214, -492], [168, -456], [160, -415]], dirt: true, foot: true },
 ];
+/** Couriers' shortcuts: narrow tracks from one road to another. The blue line never mentions them. */
+const CUTS = [
+  { id: 'Long Grass Cut', from: ['Coast Road', 42], to: ['Valley Trail', 146] },
+  { id: 'Kite Drop', from: ['Kite Descent', 78], to: ['Valley Trail', 186] },
+  { id: 'Buffalo Track', from: ['Coast Road', 146], to: ['Valley Trail', 70] },
+];
 const SAMPLE_STEP = 4;
 const BRIDGE_BELOW = 0.9;
 
@@ -66,6 +72,7 @@ export class RoadNetwork {
     this.nodes = {};
     for (const [id, [x, z]] of Object.entries(NODES)) this.nodes[id] = { id, x, z, y: Math.max(2.4, this.averageGround(x, z)), links: [] };
     this.roads = ROADS.map((spec) => this.surveyRoad(spec));
+    this.roads.push(...CUTS.map((cut) => this.surveyCut(cut)));
     this.carveInto(field);
     this.buildLookup();
   }
@@ -103,6 +110,25 @@ export class RoadNetwork {
     from.links.push({ road, to: to.id, forward: true });
     to.links.push({ road, to: from.id, forward: false });
     return road;
+  }
+
+  /** A shortcut joins two roads part way along, so it borrows their heights at both ends. */
+  surveyCut({ id, from, to }) {
+    const [a, b] = [from, to].map(([name, i]) => this.roads.find((r) => r.id === name).points[i]);
+    const bow = 0.1;
+    const [mx, mz] = [(a.x + b.x) / 2 - (b.z - a.z) * bow, (a.z + b.z) / 2 + (b.x - a.x) * bow];
+    const { points, length } = sampleCurve([[a.x, a.z], [mx, mz], [b.x, b.z]]);
+    const last = points.length - 1;
+    points.forEach((p) => (p.y = p.ground = this.field.sample(p.x, p.z)));
+    points[0].y = a.y;
+    points[last].y = b.y;
+    for (let pass = 0; pass < 500; pass++) for (let i = 1; i < last; i++) points[i].y = lerp(points[i].y, (points[i - 1].y + points[i + 1].y) / 2, 0.7);
+    points.forEach((p, i) => {
+      const [q, r] = [points[Math.max(0, i - 1)], points[Math.min(last, i + 1)]];
+      const len = Math.hypot(r.x - q.x, r.z - q.z) || 1;
+      Object.assign(p, { dx: (r.x - q.x) / len, dz: (r.z - q.z) / len });
+    });
+    return { id, points, length, halfWidth: 2.6, dirt: true, cut: true };
   }
 
   raiseBridges(points, arch) {
@@ -187,10 +213,10 @@ export class RoadNetwork {
   }
 
   /** Closest road sample at any distance. Footpaths only count for walkers. */
-  nearestAnywhere(x, z, onFoot = false) {
+  nearestAnywhere(x, z, onFoot = false, cuts = true) {
     let best = null;
     for (const road of this.roads) {
-      if (road.foot && !onFoot) continue;
+      if ((road.foot && !onFoot) || (road.cut && !cuts)) continue;
       road.points.forEach((p, index) => {
         const distance = Math.hypot(p.x - x, p.z - z);
         if (!best || distance < best.distance) best = { road, index, p, distance };
@@ -228,9 +254,11 @@ export class RoadNetwork {
   }
 
   /** Shortest way by road: a list of points from near the start to near the goal. */
-  findRoute(from, to, onFoot = false) {
-    const a = this.nearestAnywhere(from.x, from.z, onFoot);
-    const b = this.nearestAnywhere(to.x, to.z, onFoot);
+  findRoute(from, to, onFoot = false, offCut = true) {
+    const here = offCut ? this.nearest(from.x, from.z) : null;
+    if (here?.road.cut && here.distance < 9) return this.routeOffCut(here, to, onFoot);
+    const a = this.nearestAnywhere(from.x, from.z, onFoot, false);
+    const b = this.nearestAnywhere(to.x, to.z, onFoot, false);
     if (a.road === b.road) {
       const direct = Math.abs(a.index - b.index) * SAMPLE_STEP;
       if (direct < 500) return this.slicePoints(a.road, a.index, b.index);
@@ -264,6 +292,17 @@ export class RoadNetwork {
       node = id;
     }
     return this.slicePoints(a.road, a.index, node === a.road.from ? 0 : a.road.points.length - 1).concat(path);
+  }
+
+  /** On a shortcut the way leads out of whichever end is nearer the goal. */
+  routeOffCut({ road, index }, to, onFoot) {
+    const last = road.points.length - 1;
+    const beyond = (end) => {
+      const p = road.points[end];
+      return this.slicePoints(road, index, end).concat(this.findRoute(p, to, onFoot, false));
+    };
+    const [one, two] = [beyond(0), beyond(last)];
+    return one.length <= two.length ? one : two;
   }
 
   slicePoints(road, from, to) {

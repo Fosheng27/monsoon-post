@@ -6,7 +6,8 @@ const KEY = 'monsoon-post-journey-1';
 
 export const freshJourney = () => ({
   day: 1, hour: 7.6, coins: 10, oil: 0, bag: [], delivered: [], lit: [], found: [], floats: [], owned: [],
-  tracked: null, finished: null, delay: 0, metres: 0, seconds: 0, player: null, van: null, boat: null, mode: 'foot', learned: [], surprises: [], spied: [], bestDash: null, lesson: { step: 0, talked: false, over: false },
+  tracked: null, finished: null, delay: 0, metres: 0, seconds: 0, player: null, van: null, boat: null, mode: 'foot', learned: [], surprises: [], spied: [], bestDash: null,
+  style: 0, bestCombo: 0, stars: {}, cuts: [], gang: { met: 0, won: 0, calm: 0 }, lesson: { step: 0, over: false, version: 2, boosted: false, jumped: false },
 });
 
 export const unlitLights = (j) => LIGHTHOUSES.filter((l) => !j.lit.includes(l.id));
@@ -30,10 +31,9 @@ export function loadJourney() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
     if (!saved?.day) return null;
-    // Saves from before the first-round lessons: whoever has already worked a round is not sent back to school.
-    const seasoned = !saved.lesson && (saved.delivered?.length || saved.lit?.length || saved.bag?.length);
     const journey = { ...freshJourney(), ...saved };
-    if (seasoned) journey.lesson.over = true;
+    // The first round was rebuilt. A save from an older season has done its lessons, whatever they were.
+    if (saved.lesson?.version !== 2) journey.lesson = { ...freshJourney().lesson, over: true };
     return journey;
   } catch {
     return null;

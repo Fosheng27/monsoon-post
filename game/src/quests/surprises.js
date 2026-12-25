@@ -52,6 +52,7 @@ export class Surprises {
   }
 
   honk() {
+    this.game.gang.honk();
     if (!this.quiet) this.goats.honk();
   }
 

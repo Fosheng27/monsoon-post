@@ -24,6 +24,8 @@ export class ChaseCamera {
     /** How far a landing has pressed the view down; it eases back up. */
     this.dip = 0;
     this.surge = 0;
+    /** 0 to 1 while the boost burns: a wider lens and a longer reach. */
+    this.boost = 0;
     this.sensitivity = 1;
     this.scene = null;
   }
@@ -89,7 +91,7 @@ export class ChaseCamera {
     const pull = clamp((speed - (this.lastSpeed ?? speed)) / Math.max(dt, 0.001) / 9, -1, 1);
     this.lastSpeed = speed;
     this.surge = lerp(this.surge, mode === 'foot' ? 0 : pull, ease(3, dt));
-    const want = this.view.distance * this.zoom * (mode === 'foot' ? 1 : 1 + rush * 0.16 + this.surge * 0.1);
+    const want = this.view.distance * this.zoom * (mode === 'foot' ? 1 : 1 + rush * 0.16 + this.surge * 0.1 + this.boost * 0.1);
     const flat = Math.cos(this.pitch);
     const [dx, dz] = [-Math.sin(this.yaw), -Math.cos(this.yaw)];
     let clear = this.collision.clearDistance(this.focus.x, this.focus.y, this.focus.z, dx, dz, want * flat + 0.6) / flat;
@@ -113,10 +115,10 @@ export class ChaseCamera {
     }
     const floor = Math.max(this.collision.field.sample(cam.position.x, cam.position.z), this.water.heightAt(cam.position.x, cam.position.z));
     cam.position.y = Math.max(cam.position.y, floor + 0.55);
-    this.shake = Math.max(0, this.shake - dt * 2.2);
+    this.shake = Math.max(this.boost * 0.2, this.shake - dt * 2.2);
     if (this.shake > 0) cam.position.y += Math.sin(performance.now() * 0.06) * this.shake * 0.12;
     cam.lookAt(this.focus.x - Math.cos(this.yaw) * side, this.focus.y + 0.15, this.focus.z + Math.sin(this.yaw) * side);
-    const fov = this.view.fov + (mode === 'foot' ? 0 : rush * rush * 13);
+    const fov = this.view.fov + (mode === 'foot' ? 0 : rush * rush * 13 + this.boost * 15);
     if (Math.abs(cam.fov - fov) > 0.05) {
       cam.fov = lerp(cam.fov, fov, ease(5, dt));
       cam.updateProjectionMatrix();

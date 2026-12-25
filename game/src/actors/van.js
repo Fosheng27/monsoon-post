@@ -1,6 +1,8 @@
 // How the van drives: weight on four springs, grip that lets go, and a hard time off the road.
 import * as THREE from '../../vendor/three.module.min.js';
 import { clamp, ease, lerp } from '../core/mathTools.js';
+import { SpeedEffects } from './speedEffects.js';
+import { createTrophies } from './vanTrophies.js';
 import { createVanModel } from './vanModel.js';
 
 const WHEELBASE = 2.26;
@@ -13,12 +15,14 @@ export class Van {
     this.water = water;
     const { root, body, wheels, parcels, wheelRing, brakes } = createVanModel();
     Object.assign(this, { model: root, body, wheels, parcels, wheelRing, brakes });
+    this.trophies = createTrophies(body);
     this.pose = 'drive';
     scene.add(root);
     this.headlight = new THREE.SpotLight('#ffe9bf', 0, 70, 0.62, 0.55, 1.1);
     this.headlight.position.set(0, 1, 1.9);
     this.headlight.target.position.set(0, -0.6, 14);
     root.add(this.headlight, this.headlight.target);
+    this.effects = new SpeedEffects(scene, this);
     this.position = new THREE.Vector3();
     this.velocity = new THREE.Vector3();
     this.up = new THREE.Vector3(0, 1, 0);
@@ -37,6 +41,12 @@ export class Van {
     /** Seconds spent pushing against something, and which way the nose is being helped round. */
     this.blocked = 0;
     this.onStranded = null;
+    /** Burning the boost; how far the nose points away from the way it travels; seconds left on something slippery. */
+    this.boosting = false;
+    this.slipAngle = 0;
+    this.greased = 0;
+    this.leapt = false;
+    this.onLeap = null;
   }
 
   place(x, z, yaw) {
@@ -68,6 +78,7 @@ export class Van {
     const v = this.velocity;
     const gas = input ? input.drive : 0;
     const handbrake = !input || input.held.has('Space');
+    this.greased = Math.max(0, this.greased - dt);
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
     let along = v.x * sin + v.z * cos;
@@ -75,8 +86,11 @@ export class Van {
     const near = this.collision.roads.nearest(p.x, p.z);
     this.onRoad = !!near && near.distance < near.road.halfWidth + 1.6;
     this.onDirt = this.onRoad && !!near.road.dirt;
-    const hold = this.onRoad ? (near.road.dirt ? 0.85 : 1) : 0.5 + this.offroadGrip * 0.32;
-    const topSpeed = 24.5 * this.power * lerp(0.42, 1, hold);
+    const hold = this.onRoad ? (near.road.dirt ? 0.95 : 1) : 0.5 + this.offroadGrip * 0.32;
+    const boosting = this.boosting && !!input;
+    const topSpeed = boosting ? lerp(27, 37, hold) : 24.5 * this.power * lerp(0.42, 1, hold);
+    // The handbrake at speed with some lock on is a drift: hardly any braking, very little grip.
+    const drifting = !!input && handbrake && Math.abs(along) + Math.abs(across) > 8 && (input.turn !== 0 || this.slipAngle > 0.2);
 
     const wantSteer = input ? -input.turn : 0;
     // Slow means nimble: nearly full lock at walking pace, a gentle hand at speed.
@@ -86,18 +100,27 @@ export class Van {
     if (this.grounded) {
       const slopePull = GRAVITY * 0.62 * (this.up.x * sin + this.up.z * cos);
       let push = slopePull;
-      if (gas > 0) push += along < -0.5 ? 17 : 8.6 * this.power * hold * clamp(1 - (along / topSpeed) ** 2, -1, 1) + Math.max(0, -slopePull) * 0.55;
+      if (gas > 0) push += along < -0.5 ? 17 : 8.6 * this.power * hold * clamp(1 - (along / topSpeed) ** 2, -0.55, 1) + Math.max(0, -slopePull) * 0.55;
+      if (boosting) push += 15 * clamp(1.15 - along / topSpeed);
       else if (gas < 0) push -= along > 0.5 ? 17 * lerp(0.6, 1, hold) : 6 * clamp(1 + along / 7);
       along += push * dt;
       along -= along * (0.12 + (1 - hold) * 0.5) * dt;
       if (gas === 0) along -= Math.sign(along) * Math.min(Math.abs(along), 1.6 * dt);
-      if (handbrake) along -= Math.sign(along) * Math.min(Math.abs(along), (input ? 9 : 14) * dt);
-      const grip = (handbrake && input ? 1.5 : 6.4) * lerp(0.42, 1, hold) * (1 - clamp(this.weatherSlick ?? 0) * 0.3);
+      if (handbrake) along -= Math.sign(along) * Math.min(Math.abs(along), (!input ? 14 : drifting ? 0.3 : 9) * dt);
+      const grip = (this.greased > 0 ? 0.7 : handbrake && input ? 1.7 : 6.4) * lerp(0.42, 1, hold) * (1 - clamp(this.weatherSlick ?? 0) * 0.3);
+      const kept = across * across;
       across -= across * ease(grip, dt);
+      // Tyres that bite turn the slide back into speed, so a tidy drift costs almost nothing.
+      if (along > 4) along = Math.sqrt(along * along + (kept - across * across) * (drifting ? 1.05 : 0.6));
+      const angle = Math.atan2(across, Math.max(Math.abs(along), 0.1));
+      this.slipAngle = Math.abs(angle);
       const turnRate = (along * Math.tan(this.steer)) / WHEELBASE;
-      this.yaw += turnRate * dt * (handbrake && input ? 1.35 : 1);
+      // The slide settles at a showy angle instead of ending in a spin.
+      const hang = drifting && turnRate * angle < 0 ? clamp(1.25 - this.slipAngle / 0.85) : 1;
+      this.yaw += turnRate * dt * (drifting ? 1.45 * hang : handbrake && input ? 1.35 : 1);
+      if (this.greased > 0) this.yaw += Math.sin(this.greased * 9) * 2.6 * dt;
       this.slip = Math.abs(across);
-    }
+    } else this.yaw += this.steer * 1.6 * dt;
     const s2 = Math.sin(this.yaw);
     const c2 = Math.cos(this.yaw);
     // Keep the old sideways momentum while the nose turns: that is what makes it drift.
@@ -108,14 +131,35 @@ export class Van {
     const newAlong = v.x * s2 + v.z * c2;
     this.throttle = lerp(this.throttle, gas, ease(6, dt));
     this.braking = !!input && ((gas !== 0 && gas * along < -0.6) || (input.held.has('Space') && Math.abs(along) > 0.5));
+    const [fromX, fromZ] = [p.x, p.z];
     p.x += v.x * dt;
     p.z += v.z * dt;
+    this.leap(fromX, fromZ);
     this.collide(s2, c2);
     this.helpFree(dt, input, s2, c2);
     this.standOnWheels(dt, s2, c2);
     this.rockBody(dt, (newAlong - (this.lastAlong ?? newAlong)) / dt, this.grounded ? this.steer * newAlong * Math.abs(newAlong) * 0.05 : 0);
     this.lastAlong = newAlong;
     this.wheelTurn = (this.wheelTurn ?? 0) + (newAlong * dt) / 0.37;
+  }
+
+  /** Over the crest of a ramp with some speed on: up and away. */
+  leap(fromX, fromZ) {
+    if (!this.grounded) return;
+    const { x, z } = this.position;
+    for (const r of this.collision.ramps) {
+      if (Math.abs(r.x - x) > 4 || Math.abs(r.z - z) > 4) continue;
+      const before = (fromX - r.x) * r.sin + (fromZ - r.z) * r.cos;
+      const after = (x - r.x) * r.sin + (z - r.z) * r.cos;
+      if (before * after > 0 || before === after || Math.abs((x - r.x) * r.cos - (z - r.z) * r.sin) > r.halfWidth + 0.5) continue;
+      const pace = Math.hypot(this.velocity.x, this.velocity.z);
+      if (pace < 9) continue;
+      this.position.y = r.crest + 0.05;
+      this.velocity.y = Math.min(10.5, 1.8 + pace * 0.24);
+      this.grounded = false;
+      this.leapt = true;
+      this.onLeap?.(pace);
+    }
   }
 
   collide(sin, cos) {
@@ -195,7 +239,8 @@ export class Van {
       const impact = slopeSpeed - v.y;
       if (!this.grounded || impact > 3) {
         this.lean.yV -= Math.min(impact, 9) * 0.32;
-        if (impact > 7.5) this.onBump?.(impact * 0.6);
+        // Springs are made for landings: a jump shakes a parcel far less than a wall does.
+        if (impact > 7.5) this.onBump?.(impact * (this.leapt ? 0.24 : 0.6), true);
       }
       p.y = floor;
       v.y = slopeSpeed;
@@ -237,6 +282,11 @@ export class Van {
       if (w.z > 0) w.steer.rotation.y = lerp(w.steer.rotation.y, this.steer * 1.2, ease(20, dt));
       w.spin.rotation.x = this.wheelTurn ?? 0;
     });
+  }
+
+  showTrophies(stars) {
+    for (const id in this.trophies) this.trophies[id].visible = stars.has(id);
+    this.effects.setFire(stars.has('gold') ? '#b06bff' : '#ff8a2e');
   }
 
   showParcels(count) {

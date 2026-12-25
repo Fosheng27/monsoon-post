@@ -121,16 +121,21 @@ export class IslandTraffic {
   constructor(world) {
     this.world = world;
     this.lane = RING.flatMap((id) => world.roads.roads.find((r) => r.id === id).points.slice(0, -1));
-    this.trucks = [['#4f9a6a', '#e8cf8a'], ['#3b6ea5', '#f2a33a'], ['#f4b52e', '#7cc04a'], ['#e9e2d0', '#e4573d'], ['#6a55b8', '#e8cf8a']].map(([paint, load], i) => {
+    this.trucks = [['#4f9a6a', '#e8cf8a'], ['#3b6ea5', '#f2a33a'], ['#f4b52e', '#7cc04a'], ['#e9e2d0', '#e4573d'], ['#6a55b8', '#e8cf8a'], ['#d98a5a', '#7cc04a'], ['#2b8f8a', '#f2a33a'], ['#a8432f', '#e8cf8a']].map(([paint, load], i) => {
       const b = new MeshBuilder();
       drawTruck(b, paint, load);
       const mesh = b.mesh(materials.solid);
       world.scene.add(mesh);
-      return { mesh, at: (i / 5) * this.lane.length + 40, speed: 0, held: 0, aside: 0, way: i % 2 ? 1 : -1, x: 0, z: 0, yaw: 0 };
+      return { mesh, at: (i / 8) * this.lane.length + 40, speed: 0, held: 0, aside: 0, way: i % 2 ? 1 : -1, x: 0, z: 0, yaw: 0 };
     });
   }
 
-  update(dt, van, body) {
+  /** Nobody hauls coconuts through a race: trucks near here carry on from the far side of the island. */
+  clearRoad({ x, z }, reach) {
+    for (const t of this.trucks) if (Math.hypot(t.x - x, t.z - z) < reach) t.at += this.lane.length / 2;
+  }
+
+  update(dt, van, body, scooters = []) {
     const n = this.lane.length;
     for (const t of this.trucks) {
       const i = Math.floor(t.at);
@@ -150,8 +155,10 @@ export class IslandTraffic {
       });
       // Nose to nose for a moment: the truck gives way, pulls onto the verge and creeps past.
       t.held = blocked ? t.held + dt : Math.max(0, t.held - dt * 0.5);
-      t.aside += ((t.held > 0.8 ? 1 : 0) - t.aside) * ease(1.6, dt);
-      const pace = !blocked ? 13 : t.aside > 0.75 ? 3.5 : 0;
+      const ramp = this.world.collision.ramps.some((r) => Math.abs(r.x - t.x) < 20 && Math.abs(r.z - t.z) < 20);
+      const wild = scooters.some((r) => Math.abs(r.x - t.x) < 45 && Math.abs(r.z - t.z) < 45);
+      t.aside += ((t.held > 0.8 || ramp || wild ? 1 : 0) - t.aside) * ease(1.6, dt);
+      const pace = !blocked ? 13 : t.held > 0.8 && t.aside > 0.75 ? 3.5 : 0;
       t.speed += (pace - t.speed) * ease(blocked ? 4 : 0.8, dt);
       t.at += (t.way * t.speed * dt) / 4;
       const y = this.world.collision.groundAt(t.x, t.z, 1e5);

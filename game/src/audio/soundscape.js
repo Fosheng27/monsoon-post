@@ -138,6 +138,37 @@ export class Soundscape {
     else this.burst(3600, 0.1, 0.03 * loud, 'highpass');
   }
 
+  /** Boost lit: a cough, then a rising roar. */
+  boost() {
+    this.burst(420, 0.5, 0.5);
+    this.burst(1800, 0.9, 0.2, 'bandpass');
+    this.tone(90, 0, 0.7, 0.16, 'sawtooth', 3.2);
+  }
+
+  /** Each trick in a combo rings a step higher. */
+  trick(count) {
+    const f = 523 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.min(count - 1, 8)] / 12);
+    this.tone(f, 0, 0.3, 0.13, 'triangle');
+    this.tone(f * 1.5, 0.07, 0.35, 0.09);
+  }
+
+  leap() {
+    this.tone(240, 0, 0.5, 0.09, 'triangle', 2.4);
+    this.burst(900, 0.5, 0.1, 'bandpass');
+  }
+
+  /** The Gull Gang laughing. */
+  cackle() {
+    for (let i = 0; i < 6; i++) this.tone(880 - i * 55 + Math.random() * 60, i * 0.115, 0.13, 0.06, 'sawtooth', 0.62);
+  }
+
+  /** Metal on tin, with a squawk. */
+  clonk() {
+    this.tone(310, 0, 0.18, 0.2, 'square', 0.5);
+    this.burst(1400, 0.15, 0.35, 'bandpass');
+    this.tone(1250, 0.05, 0.22, 0.08, 'sawtooth', 0.45);
+  }
+
   bleat() {
     for (let i = 0; i < 3; i++) this.tone(430 + i * 60, i * 0.32, 0.26, 0.05, 'sawtooth', 0.86);
   }
@@ -181,21 +212,35 @@ export class Soundscape {
     const speed = Math.abs(body.speed);
     const shore = clamp(1 - Math.abs(game.field.sample(body.position.x, body.position.z)) / 9);
     to(this.surf.gain.gain, (0.05 + shore * 0.13) * (0.75 + 0.25 * Math.sin(t * 0.7)), 0.4);
-    to(this.wind.gain.gain, weather.now.wind * 0.05 + clamp(body.position.y / 200) * 0.1 + (game.player.state === 'glide' ? 0.2 : 0) + speed * 0.0022, 0.3);
-    to(this.wind.filter.frequency, 280 + speed * 14 + Math.sin(t * 0.4) * 80, 0.3);
+    const rush = mode === 'van' && game.van.boosting ? 1 : 0;
+    this.pulse(dt, game.gang.chasing);
+    to(this.wind.gain.gain, rush * 0.22 + weather.now.wind * 0.05 + clamp(body.position.y / 200) * 0.1 + (game.player.state === 'glide' ? 0.2 : 0) + speed * 0.0022, 0.3);
+    to(this.wind.filter.frequency, 280 + speed * 14 + rush * 500 + Math.sin(t * 0.4) * 80, 0.3);
     to(this.rain.gain.gain, weather.now.rain * 0.11, 0.6);
     const riding = mode !== 'foot';
     const throttle = riding ? Math.abs(game.ride.throttle) : 0;
     const gear = mode === 'van' ? (speed % 8.5) / 8.5 : speed / 22;
-    const pitch = mode === 'van' ? 44 + gear * 40 + Math.floor(speed / 8.5) * 9 + throttle * 8 : 60 + gear * 50 + throttle * 14;
+    const pitch = mode === 'van' ? 44 + gear * 40 + Math.floor(speed / 8.5) * 9 + throttle * 8 + rush * 26 : 60 + gear * 50 + throttle * 14;
     for (const v of this.engine.voices) to(v.o.frequency, pitch * v.ratio, 0.05);
     to(this.engine.filter.frequency, 260 + throttle * 420 + speed * 16, 0.08);
-    to(this.engine.gain.gain, riding ? 0.045 + throttle * 0.05 : 0, 0.15);
+    to(this.engine.gain.gain, riding ? 0.045 + throttle * 0.05 + rush * 0.05 : 0, 0.15);
     const skid = mode === 'van' ? clamp((game.van.slip - 2.4) / 6) : 0;
     to(this.road.gain.gain, mode === 'van' && game.van.grounded ? speed * (game.van.onRoad ? 0.004 : 0.011) + skid * 0.2 : mode === 'boat' ? speed * 0.012 : 0, 0.1);
     to(this.road.filter.frequency, mode === 'boat' ? 900 : lerp(240, 1500, skid), 0.1);
     this.creatures(dt, shore, day.night, game);
     this.music.update(day.night, weather.now.gloom, riding);
+  }
+
+  /** A light drum under a chase. */
+  pulse(dt, on) {
+    this.beat = on ? (this.beat ?? 0) - dt : 0;
+    if (!on || this.beat > 0) return;
+    this.beat = 0.21;
+    this.beats = ((this.beats ?? 0) + 1) % 8;
+    const b = this.beats;
+    if (b % 4 === 0 || b === 3) this.tone(82, 0, 0.16, 0.2, 'sine', 0.55);
+    if (b % 2) this.burst(5200, 0.04, 0.05, 'highpass');
+    if (b % 2 === 0) this.tone([196, 196, 233, 262][b / 2], 0, 0.14, 0.035, 'square');
   }
 
   creatures(dt, shore, night, game) {

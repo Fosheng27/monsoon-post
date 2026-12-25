@@ -59,6 +59,7 @@ export class MailDash {
     const yaw = Math.atan2(-p.dx, -p.dz);
     game.van.place(p.x - Math.cos(yaw) * 1.9, p.z + Math.sin(yaw) * 1.9, yaw);
     if (game.mode !== 'van') game.travel.enter('van');
+    game.traffic.clearRoad(this.points[3], 480);
     game.chase.snapTo(game.van.position, yaw);
     this.run = { next: 0, time: 0, count: 3 };
     this.gates.forEach((g) => (g.visible = true));

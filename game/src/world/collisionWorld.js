@@ -8,6 +8,7 @@ export class CollisionWorld {
     this.solids = new Map();
     this.decks = new Map();
     this.keepOuts = [];
+    this.ramps = [];
   }
 
   insert(map, item, reach) {

@@ -26,12 +26,11 @@ export class PostService {
   }
 
   arrivalsFor(region) {
-    return this.journey.bag.filter((b) => jobById(b.id).to === region);
+    return this.journey.bag.filter((b) => !b.stolen && jobById(b.id).to === region);
   }
 
   talk(region) {
     const person = ISLANDERS[region];
-    this.game.firstRound.talked();
     this.counter = region;
     const arrived = this.arrivalsFor(region)[0];
     if (arrived) return this.deliver(arrived, person);
@@ -63,7 +62,7 @@ export class PostService {
 
   collect(job, person) {
     const { game, journey } = this;
-    journey.bag.push({ id: job.id, worth: 100, age: 0 });
+    journey.bag.push({ id: job.id, worth: 100, age: 0, raided: false });
     journey.tracked = `deliver:${job.id}`;
     game.audio.chime('take');
     game.ui.dialog.open({ speaker: person.name, role: person.role, text: job.ask, choices: [{ label: 'On my way', pick: () => {} }] });
@@ -75,7 +74,10 @@ export class PostService {
     const job = jobById(parcel.id);
     const share = parcel.worth / 100;
     const lucky = game.surprises.shower.bonus > 1;
-    const pay = Math.max(8, Math.round(job.pay * (0.4 + 0.6 * share) * game.surprises.shower.bonus));
+    game.stunts.bank();
+    const stars = game.stars.award(parcel);
+    const pay = Math.max(8, Math.round(job.pay * (0.4 + 0.6 * share) * (parcel.ransom ? 0.5 : 1) * game.surprises.shower.bonus)) + stars.coins;
+    if (!parcel.raided) journey.gang.calm++;
     journey.bag = journey.bag.filter((b) => b !== parcel);
     journey.delivered.push(job.id);
     journey.coins += pay;
@@ -87,10 +89,9 @@ export class PostService {
     if (journey.tracked === `deliver:${job.id}`) journey.tracked = null;
     game.firstRound.delivered();
     game.audio.chime('deliver');
-    this.celebrate(job.to, pay);
-    const state = share > 0.95 ? 'Perfect condition.' : share > 0.6 ? 'A little worse for the road.' : 'It has had a hard day.';
+    this.celebrate(job.to, pay, stars);
     game.ui.dialog.open({
-      speaker: person.name, role: person.role, text: job.thanks, reward: `+${pay} coins   +1 lamp oil   ${state}${lucky ? '   Rainbow bonus!' : ''}`,
+      speaker: person.name, role: person.role, text: job.thanks, reward: `+${pay} coins   +1 lamp oil${lucky ? '   Rainbow bonus!' : ''}${parcel.ransom ? '   The Gulls kept half the postage' : ''}`, stars,
       choices: [{ label: 'Any more mail?', pick: () => this.talk(job.to) }, { label: 'Back to the road', pick: () => {} }],
     });
     game.afterBagChange();
@@ -98,7 +99,7 @@ export class PostService {
   }
 
   /** Paper in the air, arms up, and a postmark on the whole affair. */
-  celebrate(region, pay) {
+  celebrate(region, pay, stars) {
     const { game } = this;
     const keeper = game.islanders.byRegion[region];
     const y = game.collision.groundAt(keeper.x, keeper.z, 1e5);
@@ -107,7 +108,7 @@ export class PostService {
     game.player.waveTime = 2.4;
     game.celebration.confetti(keeper.x, y + 1.9, keeper.z, 90);
     game.audio.cheer();
-    game.ui.hud.stamp(`+${pay} coins   +1 lamp oil`);
+    game.ui.hud.stamp(`+${pay} coins   +1 lamp oil`, stars.stars);
   }
 
   /** While someone talks, look them in the face. */
@@ -187,6 +188,7 @@ export class PostService {
   shake(force) {
     let hurt = 0;
     for (const parcel of this.journey.bag) {
+      if (parcel.stolen) continue;
       if (jobById(parcel.id).trait !== 'fragile') continue;
       const loss = Math.min(30, Math.max(0, force - 2) * 2.6);
       parcel.worth = Math.max(0, parcel.worth - loss);
@@ -198,6 +200,7 @@ export class PostService {
   update(dt) {
     let heavy = 0;
     for (const parcel of this.journey.bag) {
+      if (parcel.stolen) continue;
       const job = jobById(parcel.id);
       if (job.trait === 'heavy') heavy++;
       if (job.trait !== 'fresh') continue;

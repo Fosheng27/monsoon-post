@@ -16,12 +16,14 @@ export class Hud {
     this.root = document.createElement('div');
     this.root.className = 'hud hidden';
     this.root.innerHTML = `
-      <section class="task airmail"><header><b class="title"></b><em class="distance"></em></header><p class="next"></p><p class="detail"></p><div class="meter"><i></i></div><footer class="lesson"><span class="ticked"></span><small></small><i></i></footer></section>
+      <section class="task airmail"><header><b class="title"></b><em class="distance"></em></header><p class="next"></p><p class="detail"></p><p class="goals"><span></span><span></span><span></span></p><div class="meter"><i></i></div><footer class="lesson"><span class="ticked"></span><small></small><i></i></footer></section>
       <canvas class="compass" width="960" height="112"></canvas>
       <section class="clock"><div><b class="time"></b><span class="weather"></span></div><div class="season"><span></span><i><b></b></i></div></section>
       <section class="chip"><b></b><span></span></section>
-      <section class="stamp"><b>Delivered</b><span></span></section>
-      <section class="purse"><div class="lamps"></div><p><b class="coins"></b> coins <b class="oil"></b> oil</p><div class="bag"></div></section>
+      <section class="stamp"><b>Delivered</b><em></em><span></span></section>
+      <section class="combo"><b></b><span></span></section>
+      <section class="boost"><kbd>Shift</kbd><i><b></b></i></section>
+      <section class="purse"><div class="lamps"></div><p><b class="coins"></b> coins <b class="oil"></b> oil <b class="starcount"></b> \u2605</p><div class="bag"></div></section>
       <section class="speed"><b></b><span>km/h</span></section>
       <div class="prompt"><kbd>E</kbd><span></span></div><div class="hint"></div><div class="help"></div><div class="look">Click the picture to look around with the mouse</div><div class="toasts"></div>
       <div class="banner"><h2></h2><p></p></div>`;
@@ -79,14 +81,44 @@ export class Hud {
   }
 
   /** The postmark that comes down when a parcel is handed over. */
-  stamp(text) {
+  stamp(text, stars = 1) {
     this.find('.banner').classList.remove('on');
     this.find('.toasts').replaceChildren();
     const s = this.find('.stamp');
     s.querySelector('span').textContent = text;
+    s.querySelector('em').innerHTML = `${'\u2605'.repeat(stars)}<i>${'\u2605'.repeat(3 - stars)}</i>`;
     s.classList.remove('on');
     void s.offsetWidth;
     s.classList.add('on');
+  }
+
+  /** The boost tank beside the speed: how full, and whether it burns. */
+  boost(on, level, tank, burning) {
+    const box = this.find('.boost');
+    box.classList.toggle('on', on);
+    if (!on) return;
+    box.classList.toggle('burning', burning);
+    box.classList.toggle('full', level > tank * 0.97);
+    const width = `${Math.round((level / tank) * 200) / 2}%`;
+    if (this.boostWidth !== width) box.querySelector('i b').style.width = this.boostWidth = width;
+  }
+
+  /** The combo: the latest trick, the points so far and the number they will be multiplied by. */
+  combo(state) {
+    const box = this.find('.combo');
+    clearTimeout(this.comboTimer);
+    const { name, points = 0, count = 0, live, banked, lost, empty } = state ?? {};
+    box.classList.toggle('on', !!state);
+    box.classList.toggle('lost', !!(lost || empty));
+    if (!state) return;
+    this.write('.combo b', empty ? 'Tank empty' : lost ? 'Combo lost' : banked ? `+${banked}` : live ? `${name} ${live}` : `${name}!`);
+    this.write('.combo span', empty ? 'drift, jump or pass close to fill it' : lost ? 'mind the walls' : banked ? 'style points' : count ? `${points} x ${count}` : 'keep sliding');
+    if (!live) {
+      box.classList.remove('pop');
+      void box.offsetWidth;
+      box.classList.add('pop');
+    }
+    if (banked || lost || empty) this.comboTimer = setTimeout(() => box.classList.remove('on'), 1500);
   }
 
   hint(text) {
@@ -134,6 +166,8 @@ export class Hud {
     this.root.classList.toggle('talking', game.busy);
     this.find('.look').classList.toggle('on', !game.input.locked && !game.busy);
     this.showTask(game.navigation, game.step, game.firstRound.progress);
+    this.showGoals(game.gang.active ? null : game.stars.live());
+    this.write('.starcount', String(game.stars.total));
     this.showSeason(game);
     this.showPurse(game);
     const riding = game.mode !== 'foot';
@@ -156,6 +190,16 @@ export class Hud {
     const meter = this.find('.task .meter');
     meter.classList.toggle('on', task.worth != null && !!task.trait);
     if (task.worth != null) meter.firstChild.style.width = `${task.worth}%`;
+  }
+
+  /** Speed, care and style, each with the star it would win right now. */
+  showGoals(goals) {
+    const row = this.find('.goals');
+    row.classList.toggle('on', !!goals);
+    goals?.forEach(({ on, text }, i) => {
+      row.children[i].classList.toggle('won', on);
+      this.write(`.goals span:nth-child(${i + 1})`, `\u2605 ${text}`);
+    });
   }
 
   showLesson(lesson) {

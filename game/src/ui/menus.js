@@ -1,5 +1,5 @@
 // The title page and the pause menu: start, continue, volume, picture quality and the list of keys.
-const KEYS = [['W A S D', 'walk, drive, steer'], ['Mouse', 'look around'], ['Shift', 'run'], ['Space', 'jump, glide, handbrake'], ['E', 'talk, enter, relight'], ['Tab', 'next task'], ['M', 'chart'], ['V', 'call the van'], ['H', 'horn'], ['T', 'show the hint again'], ['C', 'camera behind'], ['Esc', 'pause']];
+const KEYS = [['W A S D', 'walk, drive, steer'], ['Mouse', 'look around'], ['Shift', 'boost in the van, run on foot'], ['Space', 'drift in the van, jump on foot'], ['E', 'talk, enter, relight'], ['Tab', 'next task'], ['M', 'chart'], ['V', 'call the van'], ['H', 'horn: gulls hate it'], ['T', 'show the hint again'], ['C', 'camera behind'], ['Esc', 'pause']];
 
 export class Menus {
   constructor(parent, game) {
@@ -21,7 +21,7 @@ export class Menus {
   }
 
   showTitle(saved, onStart) {
-    this.title.innerHTML = `<div class="masthead"><h1>Monsoon<br>Post</h1><p>Seven dark lighthouses. Fourteen parcels. One small van, and the rain already on the horizon.</p>
+    this.title.innerHTML = `<div class="masthead"><h1>Monsoon<br>Post</h1><p>Seven dark lighthouses. Fourteen parcels. One very fast little van, and a gang of gulls who want your mail.</p>
       <nav>${saved ? `<button data-go="continue">Continue, day ${saved.day}</button>` : ''}<button data-go="new">${saved ? 'New season' : 'Start the round'}</button></nav></div>${this.keyTable()}`;
     this.title.querySelectorAll('button').forEach((b) => (b.onclick = () => {
       this.title.classList.add('hidden');

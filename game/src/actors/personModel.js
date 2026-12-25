@@ -26,6 +26,17 @@ const HATS = {
     b.ball(0.222, c, { y: 0.2, z: -0.035, sy: 0.98, dark: 0.15 });
     b.ball(0.06, c, { y: 0.1, z: -0.23, sy: 1.4 });
   },
+  /** A home-made gull: white hood, orange beak, and eyes that do not agree with each other. */
+  gull: (b, c) => {
+    b.ball(0.262, c, { y: 0.24, z: -0.03, sy: 1.02, detail: 14, dark: 0.08 });
+    b.cone(0.125, 0.4, '#ff9d2e', { y: 0.32, z: 0.17, rx: 1.75, sy: 1, sides: 8, dark: 0 });
+    b.ball(0.035, '#d8432f', { y: 0.27, z: 0.47, detail: 6 });
+    for (const s of [-1, 1]) {
+      b.ball(0.088, '#ffffff', { x: s * 0.125, y: 0.45, z: 0.12, detail: 10, dark: 0 });
+      b.ball(0.042, DARK, { x: s * 0.13 + 0.015, y: 0.46 + s * 0.022, z: 0.192, detail: 8, dark: 0 });
+    }
+    for (const x of [-0.05, 0, 0.05]) b.beam([x, 0.48, -0.06], [x * 2.4, 0.66, -0.14], 0.018, c, { sides: 4 });
+  },
   band: (b, c) => b.tube(0.212, 0.212, 0.05, c, { y: 0.235, z: -0.012, sides: 16 }),
   cap: (b, c) => {
     b.ball(0.218, c, { y: 0.245, z: -0.015, sy: 0.72, dark: 0.1 });

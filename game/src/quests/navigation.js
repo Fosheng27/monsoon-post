@@ -124,6 +124,13 @@ export class Navigation {
 
   update(dt) {
     this.timer -= dt;
+    if (this.game.gang.chasing) {
+      Object.assign(this, this.game.gang.chaseTask());
+      this.goal.label = this.goal.name;
+      this.goal.distance = this.distance = Math.hypot(this.goal.x - this.game.body.position.x, this.goal.z - this.game.body.position.z);
+      this.timer = 0;
+      return this.guide.update(this.game.lights.scene ? null : this.goal, this.route);
+    }
     if (this.timer <= 0) {
       this.timer = this.game.mode === 'boat' ? 1.5 : 0.7;
       this.task = this.current();

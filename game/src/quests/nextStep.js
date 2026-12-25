@@ -101,6 +101,10 @@ export function nextStep(game) {
 
 /** One longer piece of help for each kind of step, for a player who has got stuck on it. */
 const HELP = {
+  'gang': 'Hold [Shift] to boost along the blue line. Bump the scooter with the van, or press [H] when it is close. Each time they lose courage, a dot under the clock goes out.',
+  'gang-near': 'Keep the van on the road. When the scooters are beside you, press [H]: gulls hate a good horn.',
+  'boost': 'Hold the [Shift] key on the left of the keyboard while you hold [W]. The bar at the lower right shows how much is left.',
+  'jump': 'Orange and white ramps stand in the middle of the main roads. Drive straight over one with some speed.',
   'dialog': 'Each line has a number in front. Press that number on the keyboard, or click the line. [Esc] closes the talk.',
   'to-van': 'The van is orange and cream. Move the mouse until the blue arrow points up, then hold [W]. If you cannot reach it, walk to a road and press [V].',
   'van-door': 'Stand close to the side of the van and press [E] once.',

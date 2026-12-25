@@ -4,7 +4,7 @@ export class DialogBox {
     this.game = game;
     this.root = document.createElement('section');
     this.root.className = 'dialog airmail hidden';
-    this.root.innerHTML = '<header><b></b><em></em></header><p class="said"></p><p class="reward"></p><ol></ol>';
+    this.root.innerHTML = '<header><b></b><em></em></header><p class="said"></p><p class="stars"></p><p class="reward"></p><ol></ol>';
     parent.append(this.root);
     this.ending = document.createElement('section');
     this.ending.className = 'ending hidden';
@@ -14,7 +14,7 @@ export class DialogBox {
     addEventListener('keydown', (e) => this.key(e));
   }
 
-  open({ speaker, role = '', text, reward = '', choices }) {
+  open({ speaker, role = '', text, reward = '', stars = null, choices }) {
     this.isOpen = true;
     this.openedAt = performance.now();
     this.choices = choices;
@@ -24,6 +24,7 @@ export class DialogBox {
     find('em').textContent = role;
     find('.said').textContent = text;
     find('.reward').textContent = reward;
+    find('.stars').innerHTML = stars ? `<b>${'\u2605'.repeat(stars.stars)}<i>${'\u2605'.repeat(3 - stars.stars)}</i></b>${['speed', 'care', 'style'].map((k) => `<span class="${stars[k] ? 'won' : ''}">${stars[k] ? '\u2713' : '\u2717'} ${k}</span>`).join('')}<em>${stars.next}</em>` : '';
     find('ol').replaceChildren(...choices.map((c, i) => {
       const li = document.createElement('li');
       li.innerHTML = `<kbd>${i + 1}</kbd><div><b></b><em></em><span></span></div>`;

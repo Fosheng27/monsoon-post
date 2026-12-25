@@ -13,6 +13,7 @@ import { Input } from './core/input.js';
 import { createMaterials, worldUniforms } from './core/materials.js';
 import { DISCOVERIES } from './quests/discoveries.js';
 import { FirstRound } from './quests/firstRound.js';
+import { GullGang } from './quests/gullGang.js';
 import { GentleHints } from './quests/gentleHints.js';
 import { Interactions } from './quests/interactions.js';
 import { freshJourney, loadJourney, monsoonCloseness, saveJourney } from './quests/journey.js';
@@ -20,6 +21,8 @@ import { Lightkeeping } from './quests/lightkeeping.js';
 import { Navigation } from './quests/navigation.js';
 import { nextStep } from './quests/nextStep.js';
 import { PostService } from './quests/postService.js';
+import { RoadStunts } from './quests/roadStunts.js';
+import { StarRating } from './quests/starRating.js';
 import { Surprises } from './quests/surprises.js';
 import { StoryEnding } from './quests/storyEnding.js';
 import { Workshop } from './quests/workshop.js';
@@ -47,7 +50,7 @@ const LIGHTER = [
 ];
 const HINTS = {
   foot: '<kbd>W A S D</kbd> walk &nbsp; <kbd>Shift</kbd> run &nbsp; <kbd>Space</kbd> jump &nbsp; <kbd>E</kbd> act &nbsp; <kbd>M</kbd> chart',
-  van: '<kbd>W</kbd> <kbd>S</kbd> go and brake &nbsp; <kbd>A</kbd> <kbd>D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake &nbsp; <kbd>Tab</kbd> next task',
+  van: '<kbd>W</kbd> <kbd>S</kbd> go and brake &nbsp; <kbd>A</kbd> <kbd>D</kbd> steer &nbsp; <kbd>Shift</kbd> boost &nbsp; <kbd>Space</kbd> drift &nbsp; <kbd>H</kbd> horn',
   boat: '<kbd>W</kbd> <kbd>S</kbd> throttle &nbsp; <kbd>A</kbd> <kbd>D</kbd> steer &nbsp; Come in slowly to land',
 };
 
@@ -118,6 +121,9 @@ export class Game {
     this.ending = new StoryEnding(this);
     this.travel = new Travel(this);
     this.navigation = new Navigation(this);
+    this.stars = new StarRating(this);
+    this.stunts = new RoadStunts(this);
+    this.gang = new GullGang(this);
     this.surprises = new Surprises(this);
     this.interactions = new Interactions(this);
     this.firstRound = new FirstRound(this);
@@ -138,11 +144,14 @@ export class Game {
       this.travel.putVanOnRoad(this.van.position.x, this.van.position.z);
       this.ui.hud.toast('Wedged tight. A few islanders pushed you back onto the road', 'good');
     };
-    this.van.onBump = (force) => {
+    this.van.onBump = (force, landing = false) => {
       this.audio.thud(force);
       this.chase.shake = Math.min(1, force * 0.09);
       this.post.shake(force);
+      this.stars.knock(force, landing);
+      if (!landing) this.stunts.crash(force);
     };
+    this.van.onLeap = () => this.audio.leap();
   }
 
   get ride() {
@@ -201,6 +210,9 @@ export class Game {
     this.afterBagChange();
     this.navigation.timer = 0;
     this.surprises.reset();
+    this.stunts.reset();
+    this.gang.reset();
+    this.van.showTrophies(this.stars);
   }
 
   /** teach: false leaves out the first-round lessons. */
@@ -209,7 +221,7 @@ export class Game {
     this.beginJourney(saved ?? freshJourney());
     if (!saved) {
       this.journey.lesson.over = !teach;
-      this.journey.tracked = 'pickup:town';
+      this.firstRound.open();
     }
     this.audio.start();
     this.playing = true;
@@ -238,7 +250,7 @@ export class Game {
   }
 
   afterBagChange() {
-    const count = this.journey.bag.length;
+    const count = this.journey.bag.filter((b) => !b.stolen).length;
     this.van.showParcels(count);
     this.player.parcel.visible = count > 0 && this.mode === 'foot';
     if (this.navigation) this.navigation.timer = 0;
@@ -391,7 +403,7 @@ export class Game {
       player.inHands = this.nearCounter(9);
       if (this.mode === 'foot') player.update(step, control, this.chase.yaw, this.time);
       else player.sitIn(this.ride, this.ride.seat, step, this.time);
-      this.traffic.update(step, van, this.body.position);
+      this.traffic.update(step, van, this.body.position, this.gang.active ? this.gang.crew : []);
       this.islanders.update(step, this.time, this.body.position, van);
       this.travel.update(step);
       this.dust.update(step, this);
@@ -402,16 +414,23 @@ export class Game {
       if (control) this.interactions.update(control);
       this.post.update(step);
       this.post.frameTalk();
+      if (step > 0 && !this.busy) {
+        this.stunts.update(step, control);
+        this.gang.update(step);
+        this.stars.update(step);
+      }
       if (step > 0) this.surprises.update(step);
       this.discoveries.update(this);
       this.navigation.update(dt);
       this.firstRound.update();
-      this.step = this.firstRound.instruction ?? nextStep(this);
+      this.step = (this.gang.active ? this.gang.step : this.firstRound.instruction) ?? nextStep(this);
       if (control) this.hints.update(dt);
       this.ui.hud.update(dt, this);
       this.hintFor(this.mode);
       this.greetRegion();
     } else this.navigation.guide.hide();
+    this.van.effects.update(step, this.playing && this.mode === 'van');
+    this.chase.boost += ((this.van.boosting && this.mode === 'van' ? 1 : 0) - this.chase.boost) * Math.min(1, dt * 5);
     this.world.floats.update(this, this.time);
     const mode = this.mode === 'foot' && player.state === 'glide' ? 'glide' : this.mode;
     this.chase.update(dt, control, { mode, position: this.body.position, heading: this.body.yaw, speed: this.body.speed, van: this.mode === 'van' ? null : van.position });
