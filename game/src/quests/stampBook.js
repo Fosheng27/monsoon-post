@@ -2,6 +2,7 @@
 import { LIGHTHOUSES, REGIONS } from '../world/regions.js';
 import { DISCOVERIES } from './discoveries.js';
 import { JOBS, jobById } from './deliveryJobs.js';
+import { UPGRADES } from './workshop.js';
 
 const JUMPS = ['Jump', 'Big air', 'Huge air'];
 const sum = (tally, names) => names.reduce((a, n) => a + (tally[n] ?? 0), 0);
@@ -121,9 +122,15 @@ export class StampBook {
   checkErrand() {
     const { game, errand } = this;
     const { journey } = game;
-    if (!errand || errand.done) {
+    if (!errand || errand.done || errand.shop < game.time) {
       this.rest -= 0.3;
       if (this.rest > 0) return;
+      // Coins are for spending: say so whenever there is something worth having.
+      const wish = UPGRADES.find((u) => ['engine', 'tyres', 'rack'].includes(u.id) && !journey.owned.includes(u.id) && journey.coins >= u.cost);
+      if (wish && !errand?.shop) {
+        this.errand = { words: `Buy a ${wish.name.toLowerCase()} at a workshop`, need: 1, have: (j) => j.owned.length, from: journey.owned.length, done: false, shop: game.time + 120 };
+        return;
+      }
       const pool = ERRANDS.filter(([words]) => words !== errand?.words);
       const [words, need, have] = pool[Math.floor(Math.random() * pool.length)];
       this.errand = { words, need, have, from: have(journey), done: false };

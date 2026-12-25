@@ -320,6 +320,8 @@ export class Game {
   }
 
   hintFor(mode) {
+    if (this.hinted && this.hinted !== mode) this.ui.hud.find('.hint').classList.remove('on');
+    this.hinted = mode;
     if (this.journey.learned.includes(mode)) return;
     this.journey.learned.push(mode);
     this.ui.hud.hint(HINTS[mode]);

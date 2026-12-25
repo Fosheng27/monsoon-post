@@ -211,9 +211,9 @@ export class PostService {
       parcel.worth = Math.max(0, parcel.worth - loss);
       hurt = Math.max(hurt, loss);
     }
-    if (hurt > 2 && this.game.time > (this.warned ?? 0) + 5) {
-      this.warned = this.game.time;
-      this.game.ui.hud.toast(`Careful! Fragile parcel lost ${Math.round(hurt)}%`, 'warn');
+    if (hurt > 2 && this.warned !== this.journey.delivered.length) {
+      this.warned = this.journey.delivered.length;
+      this.game.ui.hud.toast(`Careful! Fragile parcel lost ${Math.round(hurt)}%: hard knocks cost coins`, 'warn');
     }
   }
 
