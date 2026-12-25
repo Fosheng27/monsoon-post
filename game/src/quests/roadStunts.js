@@ -83,7 +83,7 @@ export class RoadStunts {
     const driving = game.mode === 'van';
     if (driving) game.stamps.topSpeed(van.speed * 3.6);
     this.shy = Math.max(0, this.shy - dt);
-    this.burn(dt, driving ? input : null);
+    this.burn(dt, game.mode === 'foot' ? null : input, driving ? van : game.boat);
     if (driving && input) {
       this.watchDrift(dt);
       this.watchAir(dt);
@@ -95,25 +95,27 @@ export class RoadStunts {
       this.combo.wait -= dt;
       if (this.combo.wait <= 0) this.bank();
     }
-    game.ui.hud.boost(driving, this.boost, this.tank, van.boosting);
+    game.ui.hud.boost(game.mode !== 'foot', this.boost, this.tank, van.boosting || game.boat.boosting);
   }
 
-  burn(dt, input) {
-    const { van, journey, audio } = this.game;
+  burn(dt, input, ride) {
+    const { van, boat, journey, audio } = this.game;
+    if (ride !== van) van.boosting = false;
+    if (ride !== boat) boat.boosting = false;
     const held = !!input && (input.held.has('ShiftLeft') || input.held.has('ShiftRight'));
-    const on = held && this.boost > (van.boosting ? 0 : 0.06) && input.drive >= 0;
-    if (on && !van.boosting) {
+    const on = held && this.boost > (ride.boosting ? 0 : 0.06) && input.drive >= 0;
+    if (on && !ride.boosting) {
       audio.boost();
       this.game.chase.shake = 0.5;
     }
     if (held && input.hit('ShiftLeft') && !on && this.boost <= 0.06) this.game.ui.hud.combo({ empty: true });
-    van.boosting = on;
+    ride.boosting = on;
     if (on) {
       this.boost = Math.max(0, this.boost - BURN * dt);
       this.burnt = (this.burnt ?? 0) + dt;
       if (this.burnt > 1) journey.lesson.boosted = true;
     } else if (this.game.gang.chasing) this.fill(dt * 0.05);
-    else if (van.speed > 13) this.fill(dt * 0.02);
+    else if (ride.speed > 13) this.fill(dt * (ride === boat ? 0.06 : 0.02));
   }
 
   watchDrift(dt) {

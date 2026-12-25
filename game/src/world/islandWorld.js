@@ -3,6 +3,7 @@ import { buildFishingTown } from '../places/fishingTown.js';
 import { buildHarbourYard } from '../places/harbourYard.js';
 import { Landmarks } from '../places/landmarks.js';
 import { Lighthouses } from '../places/lighthouses.js';
+import { buildBoostPads } from '../places/boostPads.js';
 import { buildRamps } from '../places/ramps.js';
 import { buildShortcutSigns } from '../places/shortcutSigns.js';
 import { buildRoadside } from '../places/roadside.js';
@@ -32,6 +33,7 @@ export function buildIslandWorld(scene) {
   const collision = new CollisionWorld(field, roads);
   const world = { scene, field, roads, paint, collision, spots: {}, docks: [], moorings: [], farHidden: [], footprints: [], lamps: [] };
   buildRamps(world);
+  world.boostPads = buildBoostPads(world);
   buildShortcutSigns(world);
   world.landmarks = new Landmarks(world);
   world.lighthouses = new Lighthouses(world);

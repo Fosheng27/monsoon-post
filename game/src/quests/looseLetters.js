@@ -66,6 +66,29 @@ export class LooseLetters {
     for (const row of this.rows) this.refill(row);
   }
 
+  /** On the water the letters float in long curls along the way to go; a new way brings new letters. */
+  laySea(route) {
+    this.rows = this.rows.filter((r) => !r.sea);
+    let run = 0;
+    let next = 55;
+    for (let i = 1; i < route.length; i++) {
+      const [a, b] = [route[i - 1], route[i]];
+      const length = Math.hypot(b.x - a.x, b.z - a.z);
+      while (next < run + length) {
+        const [ux, uz] = [(b.x - a.x) / length, (b.z - a.z) / length];
+        const way = next % 2 < 1 ? 1 : -1;
+        this.addRow(Array.from({ length: ROW }, (_, k) => {
+          const d = next - run + k * 9;
+          const off = Math.sin(k * 1.1) * 3.6 * way;
+          return { x: a.x + ux * d - uz * off, z: a.z + uz * d + ux * off, y: 1.5 };
+        }));
+        this.rows.at(-1).sea = true;
+        next += 85;
+      }
+      run += length;
+    }
+  }
+
   refill(row) {
     row.taken = row.wait = 0;
     for (const l of row.letters) l.gone = false;
@@ -74,9 +97,13 @@ export class LooseLetters {
   update(dt, playing) {
     const { game, mesh, pose } = this;
     const { van, body, time } = game;
-    const pull = game.rewards.has('magnet') ? 60 : 6;
+    const pull = (game.rewards.has('magnet') ? 60 : 6) + (game.mode === 'boat' ? 14 : 0);
     const p = body.position;
     let shown = 0;
+    if (game.mode === 'boat' && game.navigation.goal?.water && this.seaFor !== game.navigation.goal.name) {
+      this.seaFor = game.navigation.goal.name;
+      this.laySea(game.navigation.route);
+    }
     for (const row of this.rows) {
       if (row.wait > 0) {
         row.wait -= dt;

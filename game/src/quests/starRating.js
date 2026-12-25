@@ -74,7 +74,7 @@ export class StarRating {
     const pace = Math.round((parcel.metres / Math.max(8, parcel.time)) * 3.6);
     const best = journey.records;
     // One new record is news; the most telling one gets the ribbon.
-    const record = !best.score ? `First in your book: ${score.toLocaleString('en')} points` : score > best.score ? 'NEW RECORD: best delivery' : pace > (best.pace ?? 0) ? `NEW RECORD: fastest round, ${pace} km/h` : null;
+    const record = result.stars < 2 ? null : !best.score ? `First in your book: ${score.toLocaleString('en')} points` : score > best.score ? 'NEW RECORD: best delivery' : pace > (best.pace ?? 0) ? `NEW RECORD: fastest round, ${pace} km/h` : null;
     best.score = Math.max(best.score ?? 0, score);
     if (pace < 160) best.pace = Math.max(best.pace ?? 0, pace);
     const goals = [

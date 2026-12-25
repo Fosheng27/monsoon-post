@@ -26,6 +26,7 @@ import { nextStep } from './quests/nextStep.js';
 import { PostService } from './quests/postService.js';
 import { LooseLetters } from './quests/looseLetters.js';
 import { LampTrials } from './quests/lampTrials.js';
+import { RoadSurprises } from './quests/roadSurprises.js';
 import { StormRace } from './quests/stormRace.js';
 import { Rewards } from './quests/rewards.js';
 import { RoadStunts } from './quests/roadStunts.js';
@@ -60,7 +61,7 @@ const LIGHTER = [
 const HINTS = {
   foot: '<kbd>W A S D</kbd> walk &nbsp; <kbd>Shift</kbd> run &nbsp; <kbd>Space</kbd> jump &nbsp; <kbd>E</kbd> act &nbsp; <kbd>M</kbd> chart',
   van: '<kbd>W</kbd> <kbd>S</kbd> go and brake &nbsp; <kbd>A</kbd> <kbd>D</kbd> steer &nbsp; <kbd>Shift</kbd> boost &nbsp; <kbd>Space</kbd> drift &nbsp; <kbd>H</kbd> horn',
-  boat: '<kbd>W</kbd> <kbd>S</kbd> throttle &nbsp; <kbd>A</kbd> <kbd>D</kbd> steer &nbsp; Come in slowly to land',
+  boat: '<kbd>W</kbd> <kbd>S</kbd> throttle &nbsp; <kbd>A</kbd> <kbd>D</kbd> steer &nbsp; <kbd>Shift</kbd> boost &nbsp; Come in slowly to land',
 };
 
 export class Game {
@@ -134,6 +135,7 @@ export class Game {
     this.fame = new LocalFame(this);
     this.lampRuns = new LampRuns(this);
     this.storm = new StormRace(this);
+    this.roadside = new RoadSurprises(this);
     this.post = new PostService(this);
     this.lights = new Lightkeeping(this);
     this.workshop = new Workshop(this);
@@ -239,6 +241,7 @@ export class Game {
     this.stamps.reset();
     this.lampRuns.reset();
     this.storm.reset();
+    this.roadside.reset();
     this.trials.clear();
     this.world.spirit.refresh(journey);
     this.fame.refresh();
@@ -480,6 +483,7 @@ export class Game {
       if (step > 0 && (!this.busy || this.moments.busy)) this.storm.update(step);
       if (step > 0 && !this.busy) {
         this.stamps.update(step);
+        this.roadside.update(step);
       }
       this.rewards.update(step);
       this.fame.update(step);
@@ -488,15 +492,15 @@ export class Game {
       this.discoveries.update(this);
       this.navigation.update(dt);
       this.firstRound.update();
-      this.step = (this.storm.active ? this.storm.step : this.gang.active ? this.gang.step : this.lampRuns.run ? { id: 'run', text: 'Race through the lantern gates! Hold [Shift] to boost' } : this.firstRound.instruction) ?? nextStep(this);
+      this.step = (this.storm.active ? this.storm.step : this.gang.active ? this.gang.step : this.lampRuns.run ? { id: 'run', text: 'Race through the lantern gates! Hold [Shift] to boost' } : this.firstRound.instruction ?? this.roadside.step) ?? nextStep(this);
       if (control) this.hints.update(dt);
       this.ui.hud.update(dt, this);
       this.hintFor(this.mode);
       this.greetRegion();
     } else this.navigation.guide.hide();
-    this.letters.update(step, this.playing && this.mode === 'van' && step > 0);
+    this.letters.update(step, this.playing && this.mode !== 'foot' && step > 0);
     this.van.effects.update(step, this.playing && this.mode === 'van');
-    this.chase.boost += ((this.van.boosting && this.mode === 'van' ? 1 : 0) - this.chase.boost) * Math.min(1, dt * 5);
+    this.chase.boost += ((this.ride.boosting && this.mode !== 'foot' ? 1 : 0) - this.chase.boost) * Math.min(1, dt * 5);
     this.world.floats.update(this, this.time);
     const mode = this.mode === 'foot' && player.state === 'glide' ? 'glide' : this.storm.active && this.mode === 'van' ? 'storm' : this.mode;
     this.chase.update(dt, control, { mode, position: this.body.position, heading: this.body.yaw, speed: this.body.speed, van: this.mode === 'van' ? null : van.position });
@@ -543,7 +547,7 @@ export class Game {
     const { world, camera, weather, day } = this;
     const closeness = monsoonCloseness(journey);
     weather.update(dt, journey.day, journey.hour, closeness, this.sky, (near) => this.audio.thunder(near));
-    day.update(this.lights.skyHour(this.storm.skyHour(journey.hour)), weather.now.gloom, this.body.position, this.sky);
+    day.update(this.moments.skyHour(this.lights.skyHour(this.storm.skyHour(journey.hour))), weather.now.gloom, this.body.position, this.sky);
     world.water.update(camera.position, weather.swell, day.light);
     world.terrain.update(camera.position);
     world.vegetation.update(camera.position);

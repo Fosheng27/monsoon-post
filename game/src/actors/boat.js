@@ -160,9 +160,10 @@ export class Boat {
     this.throttle = lerp(this.throttle, gas, ease(2.2, dt));
     let along = v.x * sin + v.z * cos;
     let across = v.x * cos - v.z * sin;
-    const top = 19 * this.power;
-    along += this.throttle * (this.throttle > 0 ? 7.4 * this.power : 4) * dt;
-    along -= along * Math.abs(along) * (7.4 / (top * top)) * this.power * dt + along * 0.1 * dt;
+    const boosting = this.boosting && !!input;
+    const top = 23 * this.power + (boosting ? 13 : 0);
+    along += this.throttle * (this.throttle > 0 ? 9 * this.power : 5) * dt + (boosting ? 13 * dt : 0);
+    along -= along * Math.abs(along) * ((9 * this.power + (boosting ? 13 : 0)) / (top * top)) * dt + along * 0.1 * dt;
     across -= across * ease(1.7, dt);
     this.turning = lerp(this.turning, input ? -input.turn : 0, ease(3, dt));
     this.lean01 = this.turning;
@@ -192,8 +193,10 @@ export class Boat {
       next[axis] += v[axis] * dt;
       const ahead = Math.min(depth(next.x + sin * 2.6, next.z + cos * 2.6), depth(next.x - sin * 2.2, next.z - cos * 2.2), depth(next.x, next.z));
       const now = Math.min(depth(p.x + sin * 2.6, p.z + cos * 2.6), depth(p.x - sin * 2.2, p.z - cos * 2.2), depth(p.x, p.z));
-      if (ahead > 0.35 || ahead > now) p[axis] = next[axis];
-      else v[axis] *= 1 - ease(12, dt);
+      // A flat hull slides over almost anything wet; only real sand stops it, and gently.
+      if (ahead > 0.02 || ahead > now) p[axis] = next[axis];
+      else v[axis] *= 1 - ease(7, dt);
+      if (ahead < 0.3) v[axis] *= 1 - ease(0.35, dt);
     }
     p.x = clamp(p.x, -1180, 1180);
     p.z = clamp(p.z, -1180, 1180);

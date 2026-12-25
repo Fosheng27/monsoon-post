@@ -55,7 +55,8 @@ export class Travel {
     const { game } = this;
     if (game.mode !== 'foot') return;
     const p = game.player.position;
-    if (Math.hypot(game.van.position.x - p.x, game.van.position.z - p.z) < 22) {
+    const parked = game.roads.nearestAnywhere(game.van.position.x, game.van.position.z).distance < 9;
+    if (parked && Math.hypot(game.van.position.x - p.x, game.van.position.z - p.z) < 22) {
       game.ui.hud.toast('The van is right behind you');
       return;
     }
@@ -75,11 +76,32 @@ export class Travel {
     this.game.van.place(at.x - at.dz * -1.7, at.z + at.dx * -1.7, Math.atan2(at.dx, at.dz));
   }
 
+  /** One bell, and the courier is aboard: nobody plays this game to walk along a pier. */
   callBoat(dock) {
     const { game } = this;
     game.boat.place(dock.x, dock.z, dock.yaw);
+    this.enter('boat');
+    game.chase.snapTo(game.boat.position, dock.yaw);
+    game.navigation.timer = 0;
     game.audio.chime('bell');
-    game.ui.hud.toast(`The mail boat is at ${dock.name}`, 'good');
+    game.ui.hud.toast(`Casting off from ${dock.name}`, 'good');
+  }
+
+  /** The pier with a road behind it that the boat is lying at, if any. */
+  get mooring() {
+    const p = this.game.boat.position;
+    return this.game.world.docks.find((d) => d.byRoad && Math.hypot(d.x - p.x, d.z - p.z) < 24) ?? null;
+  }
+
+  /** And the van is waiting on the road when the boat comes back. */
+  moor() {
+    const { game } = this;
+    const dock = this.mooring;
+    this.putVanOnRoad(dock.headX, dock.headZ);
+    game.boat.velocity.set(0, 0, 0);
+    this.enter('van');
+    game.chase.snapTo(game.van.position, game.van.yaw);
+    game.navigation.timer = 0;
   }
 
   update(dt) {

@@ -21,6 +21,15 @@ export class CollisionWorld {
         map.get(key).push(item);
       }
     }
+    return item;
+  }
+
+  /** Take away something that was only there for a while. */
+  remove(map, item) {
+    for (const list of map.values()) {
+      const i = list.indexOf(item);
+      if (i >= 0) list.splice(i, 1);
+    }
   }
 
   near(map, x, z) {
@@ -28,7 +37,7 @@ export class CollisionWorld {
   }
 
   addPost(x, z, r, bottom = -50, top = 500) {
-    this.insert(this.solids, { x, z, r, bottom, top }, r + 2);
+    return this.insert(this.solids, { x, z, r, bottom, top }, r + 2);
   }
 
   addWall(x, z, halfW, halfD, turn, bottom = -50, top = 500) {
@@ -37,7 +46,7 @@ export class CollisionWorld {
 
   /** A platform you can stand on. rise tilts it along its own depth. */
   addDeck(x, z, halfW, halfD, turn, y, rise = 0) {
-    this.insert(this.decks, { x, z, halfW, halfD, sin: Math.sin(turn), cos: Math.cos(turn), y, rise }, Math.hypot(halfW, halfD) + 1);
+    return this.insert(this.decks, { x, z, halfW, halfD, sin: Math.sin(turn), cos: Math.cos(turn), y, rise }, Math.hypot(halfW, halfD) + 1);
   }
 
   /** Ask plants to leave a circle clear. */
@@ -109,6 +118,27 @@ export class CollisionWorld {
       if (!hit || depth > hit.depth) hit = { nx, nz, depth };
     }
     return hit;
+  }
+
+  /** Is a trunk or a wall in the way between two points, not counting the last few metres? Leaves count as wide trunks near the eye. */
+  blocks(eye, to, shy) {
+    const [dx, dz] = [to.x - eye.x, to.z - eye.z];
+    const far = Math.hypot(dx, dz) || 1;
+    for (let d = 0; d < far - shy; d += 0.4) {
+      const [x, z] = [eye.x + (dx * d) / far, eye.z + (dz * d) / far];
+      for (const s of this.near(this.solids, x, z)) {
+        if (eye.y > s.top || eye.y < s.bottom) continue;
+        const room = d < 2 ? 1.3 : 0.25;
+        if (s.r !== undefined) {
+          if (Math.hypot(x - s.x, z - s.z) < s.r + room) return true;
+          continue;
+        }
+        const u = (x - s.x) * s.cos - (z - s.z) * s.sin;
+        const v = (x - s.x) * s.sin + (z - s.z) * s.cos;
+        if (Math.abs(u) < s.halfW + 0.3 && Math.abs(v) < s.halfD + 0.3) return true;
+      }
+    }
+    return false;
   }
 
   /** How far a ray along the ground travels before something tall blocks it, up to max. */

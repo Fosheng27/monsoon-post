@@ -13,6 +13,7 @@ export class Interactions {
     const p = game.body.position;
     const at = (x, z) => Math.hypot(x - p.x, z - p.z);
     const list = [];
+    const wanted = (...ids) => ids.includes(game.step?.id);
     const add = (distance, reach, label, run) => distance < reach && list.push({ rank: distance / reach, label, run });
 
     if (mode === 'foot') {
@@ -25,22 +26,28 @@ export class Interactions {
       for (const key of ['townWorkshop', 'harbourWorkshop']) add(at(world.spots[key].x, world.spots[key].z), 4.4, 'Visit the workshop', () => game.workshop.open());
       for (const t of game.lighthouses.towers) {
         const { spec } = t;
-        if (!journey.lit.includes(spec.id)) add(at(t.door.x, t.door.z), 5, `Relight ${spec.name}${spec.oil ? ` (${spec.oil} oil)` : ''}`, () => game.trials.begin(spec));
+        if (!journey.lit.includes(spec.id)) add(wanted('at-door', 'to-door') ? at(t.door.x, t.door.z) * 0.1 : at(t.door.x, t.door.z), wanted('at-door', 'to-door') ? 0.7 : 5, `Relight ${spec.name}${spec.oil ? ` (${spec.oil} oil)` : ''}`, () => game.trials.begin(spec));
         else add(at(t.door.x, t.door.z), 3.6, 'Send yourself by lamplight', () => game.lampPost(spec));
       }
       for (const d of world.docks) {
-        if (Math.hypot(boat.position.x - d.x, boat.position.z - d.z) > 30) add(Math.min(at(d.standX, d.standZ), at(d.headX, d.headZ)), 7, 'Ring for the mail boat', () => game.travel.callBoat(d));
+        add(Math.min(at(d.standX, d.standZ), at(d.headX, d.headZ)), 7, 'Take the mail boat', () => game.travel.callBoat(d));
       }
     } else {
       const parked = Math.abs(game.body.speed) < 6;
       // When the card says to get out here, E gets out, whoever else is standing about.
-      if (parked) add(game.step?.id === 'step-out' ? 0 : 0.99, 1, mode === 'van' ? 'Step out' : 'Step ashore', () => game.travel.leave());
+      // Right outside a customer's door nobody wants to climb out by mistake.
+      const { goal } = game.navigation;
+      const nearly = mode === 'van' && (goal?.kind === 'person' || goal?.kind === 'start' || goal?.dock) && at(goal.x, goal.z) < 34 && Math.abs(game.body.speed) > 0.6;
+      const landing = mode !== 'boat' || !!game.travel.exitSpot(game.boat, 'boat');
+      if (parked && !nearly && landing) add(game.step?.id === 'step-out' ? 0 : 0.99, 1, mode === 'van' ? 'Step out' : 'Step ashore', () => game.travel.leave());
+      if (parked && goal?.dock && mode === 'van') add(at(goal.x, goal.z), 34, `Take the mail boat from ${goal.dock.name}`, () => game.travel.callBoat(goal.dock));
+      if (mode === 'boat' && Math.abs(game.body.speed) < 9 && game.travel.mooring) add(0, 1, 'Moor and take the van', () => game.travel.moor());
       if (mode === 'van' && parked) {
-        for (const key of ['townWorkshop', 'harbourWorkshop']) add(at(world.spots[key].x, world.spots[key].z), 12, 'Visit the workshop', () => game.workshop.open());
+        for (const key of ['townWorkshop', 'harbourWorkshop']) add(at(world.spots[key].x, world.spots[key].z), 14, 'Visit the workshop', () => game.workshop.open());
         for (const region of Object.keys(ISLANDERS)) {
           const spot = world.spots[region];
           const waiting = game.post.arrivalsFor(region).length || game.post.offersAt(region).length;
-          if (waiting) add(at(spot.x, spot.z), 13, game.post.arrivalsFor(region).length ? `Deliver to ${ISLANDERS[region].name}` : `Ask ${ISLANDERS[region].name} for mail`, () => game.post.talk(region));
+          if (waiting) add(at(spot.x, spot.z), 21, game.post.arrivalsFor(region).length ? `Deliver to ${ISLANDERS[region].name}` : `Ask ${ISLANDERS[region].name} for mail`, () => game.post.talk(region));
         }
       }
     }

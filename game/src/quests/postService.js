@@ -84,7 +84,8 @@ export class PostService {
     const lucky = game.surprises.shower.bonus > 1;
     game.stunts.bank();
     const stars = game.stars.award(parcel);
-    const pay = Math.max(8, Math.round((job.pay + this.farPay(job.from, job.to)) * (0.4 + 0.6 * share) * (parcel.ransom ? 0.5 : 1) * game.surprises.shower.bonus)) + stars.coins;
+    const extra = game.roadside.arrived(job.id);
+    const pay = Math.max(8, Math.round((job.pay + this.farPay(job.from, job.to)) * (0.4 + 0.6 * share) * (parcel.ransom ? 0.5 : 1) * game.surprises.shower.bonus)) + stars.coins + (extra?.coins ?? 0);
     if (!parcel.raided) journey.gang.calm++;
     if (journey.coins + pay >= 60 && !journey.owned.some((id) => id !== 'kite') && !journey.toldShop) {
       journey.toldShop = true;
@@ -108,7 +109,7 @@ export class PostService {
     this.cheer(job.to);
     const { from, to } = { from: game.stunts.boost, to: game.stunts.tank };
     game.stunts.fill(1);
-    const note = [lucky && 'Rainbow bonus', parcel.ransom && 'The Gulls kept half the postage', '+1 lamp oil'].filter(Boolean).join('. ');
+    const note = [extra?.text, lucky && 'Rainbow bonus', parcel.ransom && 'The Gulls kept half the postage', '+1 lamp oil'].filter(Boolean).join('. ');
     game.moments.delivery({ ...stars, item: job.item, who: person.name, thanks: job.thanks, note, coins: pay, fuel: { from: from / to, to: 1 } });
     game.rewards.add(100 + stars.stars * 40);
     game.rewards.unveil();

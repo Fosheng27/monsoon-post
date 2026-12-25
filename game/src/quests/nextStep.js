@@ -10,7 +10,7 @@ function onFoot(game, task, leg, away) {
   if (leg.kind === 'van') return away < 4 ? ['van-door', 'Press [E] to get into the van'] : ['to-van', 'Walk to the van and press [E] to get in'];
   if (leg.kind === 'boat') return away < 5.2 ? ['boat-side', 'Press [E] to board the mail boat'] : ['to-boat', 'Walk along the pier to the mail boat and press [E]'];
   if (leg.callVan) return ['call-van', 'It is far on foot. Press [V] to call the van'];
-  if (leg.kind === 'dock') return away < 7 ? ['ring-boat', 'Press [E] to ring for the mail boat'] : ['to-dock', `Walk to the end of ${name}, then press [E] to ring for the boat`];
+  if (leg.kind === 'dock') return away < 7 ? ['ring-boat', 'Press [E] to take the mail boat'] : ['to-dock', `Walk to ${name} and press [E] to take the mail boat`];
   if (leg.kind === 'door') {
     if (task.climb && away > 30) return ['climb', `Climb the Cloud Stair on foot. Follow the blue line up to ${name}`];
     return away < 5 ? ['at-door', `Press [E] to relight ${name}`] : ['to-door', `Walk to the foot of ${name} and press [E]`];
@@ -51,7 +51,7 @@ function inVan(game, task, leg, away) {
   const name = placeName(leg);
   if (leg.kind === 'person') {
     const act = task.kind === 'deliver' ? `deliver to ${name}` : `talk to ${name}`;
-    if (away < 13) return ['stop-person', moving ? `Hold [S] to stop, then press [E] to ${act}` : `Press [E] to ${act}`];
+    if (away < 20) return ['stop-person', moving ? `Hold [S] to stop, then press [E] to ${act}` : `Press [E] to ${act}`];
     if (noseBlocked(game)) return BACK_UP;
     // Each piece of advice stays until it is clearly out of date, so the card never flickers.
     const { id } = game.step;
@@ -60,9 +60,10 @@ function inVan(game, task, leg, away) {
     return ['drive', `Hold [W] and follow the blue line to ${name}`];
   }
   if (away < 34) {
+    if (leg.dock) return ['take-boat', `${moving ? 'Stop with [S], then press' : 'Press'} [E] to take the mail boat`];
     const then = { dock: 'walk out along the pier', saddle: 'climb the Cloud Stair on foot', door: `walk to ${name}`, point: 'look around' }[leg.kind];
     if (leg.kind === 'start' && task.kind === 'finale') return away < 15 ? ['run-start', moving ? 'Stop here with [S], then press [E]' : 'Press [E] to carry the last flame'] : ['drive', 'Drive to Old Tallow Light. The last flame is waiting'];
-    if (leg.kind === 'start') return away < 11 ? ['run-start', moving ? 'Stop under the arch with [S], then press [E]' : 'Press [E] to start the Lamp Run'] : ['drive', `Roll up to the lantern arch of ${name}`];
+    if (leg.kind === 'start') return away < 18 ? ['run-start', moving ? 'Stop near the arch with [S], then press [E]' : 'Press [E] to start the Lamp Run'] : ['drive', `Roll up to the lantern arch of ${name}`];
     return ['step-out', `${moving ? 'Stop with [S], press' : 'Press'} [E] to get out, then ${then}`];
   }
   if (noseBlocked(game)) return BACK_UP;
@@ -71,6 +72,7 @@ function inVan(game, task, leg, away) {
 }
 
 function inBoat(game, task, leg, away) {
+  if (away < 24 && game.travel.mooring) return ['ashore', Math.abs(game.boat.speed) > 9 ? 'Slow down with [S], then press [E] for the van' : 'Press [E] to moor and take the van'];
   if (away < 14) return ['ashore', Math.abs(game.boat.speed) > 6 ? 'Slow down with [S], then press [E] to step ashore' : 'Press [E] to step ashore'];
   if (away < 70) return ['slow-boat', `Slow down with [S] and come alongside ${placeName(leg)}`];
   return ['sail', `Hold [W] and follow the blue line across the water to ${placeName(leg)}`];

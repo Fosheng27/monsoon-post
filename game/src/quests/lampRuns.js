@@ -63,7 +63,7 @@ export class LampRuns {
   options() {
     if (this.run) return [];
     const { body, mode } = this.game;
-    return this.open.map((c) => [Math.hypot(c.spot.x - body.position.x, c.spot.z - body.position.z), mode === 'van' ? 11 : 6, `Lamp Run: ${c.name}`, () => this.ask(c)]);
+    return this.open.map((c) => [Math.hypot(c.spot.x - body.position.x, c.spot.z - body.position.z), mode === 'van' ? 18 : 6, `Lamp Run: ${c.name}`, () => this.ask(c)]);
   }
 
   ask(c) {
@@ -128,9 +128,10 @@ export class LampRuns {
     }
     const p = game.van.position;
     game.celebration.confetti(p.x, p.y + 2.6, p.z, 90, game.van.velocity);
-    game.audio.fanfare(Math.max(1, medal));
     const wish = medal < 3 ? ` ${MEDALS[medal + 1]} needs ${this.times(c)[medal]} s.` : '';
-    ui.hud.banner(`${MEDALS[medal]}! ${time.toFixed(1)} s`, `${record && before ? 'New record. ' : ''}${c.name}.${wish}`);
+    if (journey.tracked === `run:${c.id}` || medal) journey.tracked = null;
+    game.navigation.timer = 0;
+    game.moments.medal({ medal, title: `${MEDALS[medal]}!`, line: `${c.name}: ${time.toFixed(1)} s.${wish}${medal > before ? `  +${10 * (medal - before)} coins` : ''}`, record: record && before ? 'NEW RECORD' : null });
     game.save();
   }
 

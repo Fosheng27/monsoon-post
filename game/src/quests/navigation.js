@@ -125,17 +125,25 @@ export class Navigation {
       if (reachable.length) {
         const cost = (d) => Math.hypot(d.standX - from.x, d.standZ - from.z) + toTask(d) * 0.6;
         const dock = reachable.reduce((a, b) => (cost(b) < cost(a) ? b : a));
-        leg = walking ? { x: dock.standX, z: dock.standZ, kind: 'dock', name: dock.name } : { x: dock.headX, z: dock.headZ, kind: 'dock', name: dock.name };
+        leg = walking ? { ...(dock.byRoad && Math.hypot(dock.headX - from.x, dock.headZ - from.z) < Math.hypot(dock.standX - from.x, dock.standZ - from.z) ? { x: dock.headX, z: dock.headZ } : { x: dock.standX, z: dock.standZ }), kind: 'dock', name: dock.name } : this.parkingFor(dock);
         const boat = game.boat.position;
-        if (walking && Math.hypot(boat.x - dock.x, boat.z - dock.z) < 30 && near(leg) < LONG_WALK) return { x: boat.x, z: boat.z, kind: 'boat', name: 'Mail boat' };
+        if (walking && Math.hypot(boat.x - dock.x, boat.z - dock.z) < 30 && near(leg) < LONG_WALK && near(boat) < near(leg)) return { x: boat.x, z: boat.z, kind: 'boat', name: 'Mail boat' };
       }
     }
     // Landed on a beach instead of the jetty: the boat right there will do.
     if (walking && cutOff && leg.kind === 'dock' && near(game.boat.position) < Math.min(90, near(leg))) return { x: game.boat.position.x, z: game.boat.position.z, kind: 'boat', name: 'Mail boat' };
-    if (!walking || cutOff || near(leg) < LONG_WALK) return leg;
+    // From where the van has to stop to the end of the pier is always a walk, never a reason to get back in.
+    const stroll = leg.kind === 'dock' ? game.roads.nearestAnywhere(leg.x, leg.z).distance + 45 : 0;
+    if (!walking || cutOff || near(leg) < Math.max(LONG_WALK, stroll)) return leg;
     const van = game.van.position;
     if (near(van) < Math.min(VAN_IN_REACH, near(leg))) return { x: van.x, z: van.z, kind: 'van', name: 'Mail van' };
     return roadGap <= 190 ? { ...leg, callVan: true } : leg;
+  }
+
+  /** The van stops where the road comes closest; the boat is brought from there. */
+  parkingFor(dock) {
+    const { p } = this.game.roads.nearestAnywhere(dock.headX, dock.headZ);
+    return { x: p.x, z: p.z, kind: 'dock', name: dock.name, dock };
   }
 
   /** Keep the marker on things that move, and hang it at a sensible height. */
@@ -179,7 +187,8 @@ export class Navigation {
     const crow = Math.hypot(this.goal.x - from.x, this.goal.z - from.z);
     const end = { x: this.goal.x, z: this.goal.z };
     if (this.goal.water) this.route = crow < 60 ? [{ x: from.x, z: from.z }, end] : game.world.seaLanes.findRoute(from, this.goal);
-    else if (crow < 45) this.route = [{ x: from.x, z: from.z }, end];
+    // On an islet the only road is across the sea: walk straight at it.
+    else if (crow < 45 || (game.mode === 'foot' && game.roads.nearestAnywhere(from.x, from.z).distance > 120)) this.route = [{ x: from.x, z: from.z }, end];
     else this.route = [{ x: from.x, z: from.z }, ...game.roads.findRoute(from, this.goal, game.mode === 'foot'), end];
     this.distance = 0;
     for (let i = 1; i < this.route.length; i++) this.distance += Math.hypot(this.route[i].x - this.route[i - 1].x, this.route[i].z - this.route[i - 1].z);

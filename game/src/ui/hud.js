@@ -54,15 +54,35 @@ export class Hud {
     this.root.classList.toggle('hidden', !on);
   }
 
+  /** One at a time, and never over a banner: news can wait a moment, a warning cannot. */
   toast(text, tone = '') {
+    const box = this.find('.toasts');
+    this.news ??= [];
+    const crowded = box.querySelector('div:not(.gone)') || this.find('.banner').classList.contains('on');
+    if (tone !== 'warn' && crowded) {
+      if (!this.news.includes(text)) this.news.push(text);
+      if (this.news.length > 4) this.news.shift();
+      clearTimeout(this.newsTimer);
+      const next = () => {
+        const busy = box.querySelector('div:not(.gone)') || this.find('.banner').classList.contains('on') || this.root.classList.contains('blank');
+        if (!busy && this.news.length) this.showToast(this.news.shift(), 'good');
+        if (this.news.length) this.newsTimer = setTimeout(next, 500);
+      };
+      this.newsTimer = setTimeout(next, 500);
+      return;
+    }
+    this.showToast(text, tone);
+  }
+
+  showToast(text, tone) {
     const box = this.find('.toasts');
     const t = document.createElement('div');
     t.className = tone;
     t.textContent = text;
     box.append(t);
-    while (box.children.length > 3) box.firstChild.remove();
-    setTimeout(() => t.classList.add('gone'), 3600);
-    setTimeout(() => t.remove(), 4200);
+    while (box.children.length > 2) box.firstChild.remove();
+    setTimeout(() => t.classList.add('gone'), 2900);
+    setTimeout(() => t.remove(), 3500);
   }
 
   banner(title, text) {
@@ -71,7 +91,7 @@ export class Hud {
     b.querySelector('p').textContent = text;
     b.classList.add('on');
     clearTimeout(this.bannerTimer);
-    this.bannerTimer = setTimeout(() => b.classList.remove('on'), 6200);
+    this.bannerTimer = setTimeout(() => b.classList.remove('on'), 4400);
   }
 
   /** A small card under the clock for a timed game; null puts it away. */
@@ -184,7 +204,7 @@ export class Hud {
     this.root.classList.toggle('talking', game.busy);
     this.find('.look').classList.toggle('on', !game.input.locked && !game.busy);
     this.showTask(game.navigation, game.step, game.firstRound.progress);
-    this.showErrand(game.firstRound.active || game.gang.active || game.storm.active ? null : game.stamps.line);
+    this.showErrand(game.firstRound.active || game.gang.active || game.storm.active || game.mode !== 'van' ? null : game.stamps.line);
     this.rank.update(game.rewards);
     this.showGoals(game.gang.active ? null : game.stars.live());
     this.write('.starcount', String(game.stars.total));

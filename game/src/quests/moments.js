@@ -106,10 +106,15 @@ export class Moments {
       const clear = collision.clearDistance(at.x, at.y + 1.6, at.z, sin, cos, reach + 1);
       const bank = Math.max(0, field.sample(at.x + sin * reach, at.z + cos * reach) - at.y - height * 0.6);
       const eye = new THREE.Vector3(at.x + sin * reach, at.y + height, at.z + cos * reach);
-      const to = new THREE.Vector3(at.x, at.y + 1.3, at.z).sub(eye);
-      const far = to.length();
-      const hidden = new THREE.Raycaster(eye, to.normalize(), 0.1, far - 1.6).intersectObjects(solids, false).length;
-      const score = Math.min(0, clear - reach) * 2 - bank * 3 - (hidden ? 12 : 0) - Math.abs(Math.abs(turn) - 0.6);
+      // The middle, both sides and the feet: three lines of sight blocked is a wall, one is a post.
+      let hidden = 0;
+      for (const [side, up] of [[0, 1.3], [1.5, 1.2], [-1.5, 1.2], [0, 0.5]]) {
+        const to = new THREE.Vector3(at.x + cos * side, at.y + up, at.z - sin * side).sub(eye);
+        const far = to.length();
+        if (new THREE.Raycaster(eye, to.normalize(), 0.1, far - 1.7).intersectObjects(solids, false).length) hidden++;
+        else if (collision.blocks(eye, { x: at.x + cos * side, z: at.z - sin * side }, 1.7)) hidden++;
+      }
+      const score = Math.min(0, clear - reach) * 2 - bank * 3 - hidden * 5 - Math.abs(Math.abs(turn) - 0.6);
       if (!best || score > best.score) best = { score, a, way: Math.sign(turn) };
     }
     return (t) => {
@@ -285,13 +290,41 @@ export class Moments {
     });
   }
 
+  /** A race well run: the van goes on rolling while the medal turns in the light. */
+  medal({ medal, title, line, record }) {
+    const { game, card } = this;
+    const view = this.around(game.van.position, game.van.yaw, 9.5, 2.4, 0);
+    const [x, z] = [game.van.position.x, game.van.position.z];
+    this.play({
+      loose: true, html: `<div class="disc m${medal}">${'\u2605'.repeat(medal)}</div>${card.saved(line, record, title)}`, look: 'saved medal', length: 3,
+      pace: (t) => (t < 1.9 ? 0.25 : lerp(0.25, 1, clamp((t - 1.9) / 0.4))),
+      start: () => {
+        game.audio.fanfare(Math.max(1, medal));
+        game.ui.hud.root.classList.add('blank');
+      },
+      update: (t) => t > 2.3 && game.ui.hud.root.classList.remove('blank'),
+      end: () => game.ui.hud.root.classList.remove('blank'),
+      shot: (t) => {
+        if (t > 2.1) return null;
+        const { eye, look, fov } = view(t);
+        const [dx, dz] = [game.van.position.x - x, game.van.position.z - z];
+        return { eye: eye.add(new THREE.Vector3(dx, 0, dz)), look: look.add(new THREE.Vector3(dx, 0.3, dz)), fov, rate: 60 };
+      },
+    });
+  }
+
+  /** Lanterns deserve the dark: a street lights up at nightfall, whatever the clock says. */
+  skyHour(hour) {
+    return this.now?.dusk && hour < 19 && hour > 5 ? 19.1 : hour;
+  }
+
   /** A whole region after dark, dressed up because its lamp burns again. */
   regionLit({ name, spot, news, title = `${name} lights up`, length = 4.6 }) {
     const { game, card } = this;
     const y = game.field.sample(spot.x, spot.z);
     const from = spot.turn + 0.5;
     this.play({
-      html: card.region(title, news), look: 'low', length,
+      html: card.region(title, news), look: 'low', length, dusk: true,
       start: () => {
         game.celebration.releaseLanterns(game.field, spot.x, spot.z, 45, 1.5);
         game.audio.cheer();

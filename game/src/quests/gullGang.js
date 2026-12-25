@@ -226,7 +226,7 @@ export class GullGang {
   }
 
   get catchable() {
-    return this.phase === 'chase' && this.time > GETAWAY && this.thief.hurt <= 0;
+    return this.phase === 'chase' && this.time > 0.9 && this.thief.hurt <= 0;
   }
 
   get closest() {
@@ -238,6 +238,7 @@ export class GullGang {
     const { game } = this;
     this.phase = 'scatter';
     this.time = 0;
+    game.ui.hud.chip(null);
     game.stunts.trick(how === 'Shooed!' ? 'Gang shooed off' : 'Gang outrun', 400, 0.6);
     game.journey.coins += 6;
     game.rewards.add(50, 'gang shaken off');
@@ -372,10 +373,14 @@ export class GullGang {
       r.speed += (Math.min(want, this.first ? 60 : 30) - r.speed) * ease(4, dt);
       r.wantLane = (i ? 1 : -1) * (gap > -3 && this.time > 2.6 ? 1.9 : 3.1);
     });
+    if (!this.first) {
+      const { closest } = this;
+      this.game.ui.hud.chip(this.trick === 'muffs' ? 'Earmuffs!' : closest < SHOO_REACH ? 'HONK NOW! [H]' : `Gulls ${Math.round(closest)} m behind`, this.trick === 'muffs' ? 'Boost away: Shift' : closest < SHOO_REACH ? 'or boost away' : `Honk under ${Math.round(SHOO_REACH)} m, or boost away`);
+    }
     const beside = Math.abs(this.thief.s - this.vanS) < 3.2;
     // A courier who boosts away in time keeps the parcel; anyone else is robbed in the end.
     if (!this.first && this.game.van.boosting && this.time > 2 && this.thief.s < this.vanS - 26) return this.shooed('Outrun!');
-    if ((beside && this.time > 3.4) || (this.time > 7 && this.thief.s > this.vanS - 9)) this.snatch();
+    if ((beside && this.time > (this.first ? 3.4 : 5.2)) || (this.time > (this.first ? 7 : 9) && this.thief.s > this.vanS - 9)) this.snatch();
   }
 
   chase(dt) {
@@ -468,7 +473,7 @@ export class GullGang {
   get step() {
     if (this.phase === 'approach' && this.trick === 'muffs') return { id: 'gang-near', text: 'Earmuffs! Hold [Shift] and get away from them' };
     const p = this.game.body.position;
-    if (this.phase === 'approach') return { id: 'gang-near', text: this.first ? 'Keep driving! The Gull Gang is after your parcel' : this.horn > 0 ? 'Too soon! Hold on to your parcel' : this.closest < SHOO_REACH ? 'NOW! Press [H]!' : 'Wait for it... then honk with [H]' };
+    if (this.phase === 'approach') return { id: 'gang-near', text: this.first ? 'Keep driving! The Gull Gang is after your parcel. Get ready to chase' : this.horn > 0 ? 'Too soon! Hold on to your parcel' : this.closest < SHOO_REACH ? 'NOW! Press [H]!' : 'Wait for it... then honk with [H]' };
     const away = Math.hypot(this.thief.x - p.x, this.thief.z - p.z);
     if (this.game.mode !== 'van') {
       const { position: v } = this.game.van;

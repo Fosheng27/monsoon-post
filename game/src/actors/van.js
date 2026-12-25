@@ -97,7 +97,8 @@ export class Van {
     // The handbrake at speed with some lock on is a drift: hardly any braking, very little grip.
     const drifting = !!input && handbrake && Math.abs(along) + Math.abs(across) > 8 && (input.turn !== 0 || this.slipAngle > 0.2);
 
-    const wantSteer = input ? -input.turn : 0;
+    // pinch: something else has hold of the wheel as well.
+    const wantSteer = input ? -input.turn + (this.pinch ?? 0) : 0;
     // Slow means nimble: nearly full lock at walking pace, a gentle hand at speed.
     const lock = lerp(0.78, 0.075, clamp(Math.abs(along) / 27) ** 0.72);
     this.steer += (wantSteer * lock - this.steer) * ease(wantSteer ? lerp(9, 5, clamp(Math.abs(along) / 14)) : 9, dt);
@@ -237,7 +238,7 @@ export class Van {
     this.travel = [twist, -twist, -twist, twist];
     const pitch = (bl + br - fl - fr) / 2 / WHEELBASE;
     const roll = (fl + bl - fr - br) / 2 / TRACK;
-    v.y -= GRAVITY * dt;
+    v.y -= GRAVITY * (this.leapt && !this.grounded ? 1 - (this.lift ?? 0) : 1) * dt;
     if (this.floating) v.y = Math.max(v.y, lerp(v.y, -2.6, ease(7, dt)));
     p.y += v.y * dt;
     const slopeSpeed = clamp((floor - (this.lastFloor ?? floor)) / dt, -14, 14);

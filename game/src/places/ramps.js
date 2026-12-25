@@ -13,7 +13,10 @@ const SPOTS = [
   ['Long Grass Cut', 0.5], ['Kite Drop', 0.45], ['Buffalo Track', 0.5],
 ];
 
-function drawRamp(b, low, high, crest) {
+/** What anyone else needs to build one the same size. */
+export const RAMP = { HALF_WIDTH, RUN, HEIGHT };
+
+export function drawRamp(b, low, high, crest) {
   const width = HALF_WIDTH * 2;
   for (const [end, y] of [[-1, low], [1, high]]) {
     const rise = crest - y;
