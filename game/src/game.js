@@ -69,9 +69,7 @@ export class Game {
     this.changeSetting('quality', this.settings.quality);
     addEventListener('resize', () => this.resize());
     addEventListener('beforeunload', () => this.playing && this.save());
-    document.addEventListener('pointerlockchange', () => {
-      if (!document.pointerLockElement && this.playing && !this.busy) this.ui.menus.togglePause(true);
-    });
+    this.input.onFreed = () => this.playing && !this.busy && this.ui.menus.togglePause(true);
     this.beginJourney(freshJourney());
   }
 
@@ -189,6 +187,8 @@ export class Game {
     }
     this.audio.start();
     this.playing = true;
+    // The key that left the title pages must not act in the game as well.
+    this.input.pressed.clear();
     this.input.grab();
     this.chase.hold(null);
     this.ui.hud.show(true);

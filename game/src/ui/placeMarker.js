@@ -41,7 +41,9 @@ export class PlaceMarker {
     const { width, height } = sheet;
     let x = (this.point.x * 0.5 + 0.5) * width;
     let y = (0.5 - this.point.y * 0.5) * height;
-    const outside = behind || x < 0 || x > width || y < 0 || y > height;
+    // A tall tower ahead may have its lamp above the picture; the label then hangs over the tower itself.
+    const towerAhead = !behind && goal.kind === 'door' && goal.distance > 60 && y < 0 && x > SIDE && x < width - SIDE;
+    const outside = !towerAhead && (behind || x < 0 || x > width || y < 0 || y > height);
     if (outside) {
       // Slide along the line from the middle of the view to the edge.
       let [dx, dy] = [this.inCamera.x, behind ? -Math.abs(this.inCamera.x) * 0.25 - 0.01 : -this.inCamera.y];

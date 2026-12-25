@@ -2,7 +2,7 @@
 import { GuideLine } from '../world/guideLine.js';
 import { LIGHTHOUSES, regionById } from '../world/regions.js';
 import { ISLANDERS, JOBS, TRAITS, jobById } from './deliveryJobs.js';
-import { openToRelight } from './journey.js';
+import { bagSize, openToRelight } from './journey.js';
 
 /** Farther than this and a courier takes the van. */
 const LONG_WALK = 85;
@@ -55,7 +55,9 @@ export class Navigation {
   }
 
   cycle() {
-    const tasks = this.tasks();
+    const { bag } = this.game.journey;
+    const full = bag.length >= bagSize(this.game.journey);
+    const tasks = this.tasks().filter((t) => !full || t.kind !== 'pickup');
     if (!tasks.length) return;
     const now = this.current();
     const next = tasks[(tasks.findIndex((t) => t.id === now?.id) + 1) % tasks.length];
@@ -73,8 +75,10 @@ export class Navigation {
     const toTask = (d) => Math.hypot(d.x - task.x, d.z - task.z);
     const there = { x: task.x, z: task.z, kind: { light: 'door', waypoint: 'point' }[task.kind] ?? 'person', name: task.who, id: task.id };
     if (game.mode === 'boat') {
-      const dock = docks.reduce((a, b) => (toTask(b) < toTask(a) ? b : a));
-      return toTask(dock) < 260 ? { x: dock.x, z: dock.z, water: true, kind: 'dock', name: dock.name } : { ...there, water: true };
+      // The pier next to the task, or else a pier on the road, near both the boat and the task.
+      let dock = docks.reduce((a, b) => (toTask(b) < toTask(a) ? b : a));
+      if (toTask(dock) > 260) dock = docks.filter((d) => d.byRoad).reduce((a, b) => (near(b) + toTask(b) < near(a) + toTask(a) ? b : a));
+      return { x: dock.x, z: dock.z, water: true, kind: 'dock', name: dock.name };
     }
     const direct = near(task);
     const walking = game.mode === 'foot';

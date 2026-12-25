@@ -15,7 +15,7 @@ button kbd { margin-left: 7px; background: rgba(255, 255, 255, .22); }
 
 .hud { position: fixed; inset: 0; pointer-events: none; transition: opacity .6s; }
 .hud.quiet > :not(.banner):not(.toasts) { opacity: 0; }
-.hud.talking :is(.prompt, .hint, .help, .look) { opacity: 0; }
+.hud.talking :is(.prompt, .hint, .help, .look) { opacity: 0; transition: none; }
 .task { position: absolute; left: 22px; top: 20px; width: 318px; padding: 8px 14px 9px; }
 .task.free .distance, .task.free .detail, .task.free .meter { display: none; }
 .task header { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; }
@@ -76,8 +76,8 @@ button kbd { margin-left: 7px; background: rgba(255, 255, 255, .22); }
 .place i::before { content: ''; position: absolute; left: 1px; top: 0; border: 10px solid transparent; border-top: 0; border-bottom: 15px solid #fff; }
 .place i::after { content: ''; position: absolute; left: 4px; top: 4px; border: 7px solid transparent; border-top: 0; border-bottom: 10px solid #1268cf; }
 .place.edge i { top: 0; left: -16px; width: 32px; height: 32px; }
-.place.edge i::before { border-width: 0 16px 24px; }
-.place.edge i::after { left: 5px; top: 6px; border-width: 0 12px 17px; border-bottom-color: #ffd45e; }
+.place.edge i::before { left: 4px; border-width: 0 12px 30px; }
+.place.edge i::after { left: 8px; top: 8px; border-width: 0 8px 19px; border-bottom-color: #ffd45e; }
 .look { position: absolute; left: 50%; top: 82px; transform: translateX(-50%); padding: 6px 15px; border-radius: 10px; background: var(--gold); font-weight: 700; display: none; }
 .look.on { display: block; }
 .help { position: absolute; left: 50%; bottom: 168px; width: 540px; box-sizing: border-box; transform: translateX(-50%); padding: 12px 18px; border-radius: 12px; color: var(--ink); background: #fff3c9; border: 3px solid var(--gold); box-shadow: 0 8px 26px rgba(10, 25, 40, .4); font-size: 17px; opacity: 0; transition: opacity .4s; }
