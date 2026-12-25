@@ -25,7 +25,7 @@ export class Interactions {
       for (const key of ['townWorkshop', 'harbourWorkshop']) add(at(world.spots[key].x, world.spots[key].z), 4.4, 'Visit the workshop', () => game.workshop.open());
       for (const t of game.lighthouses.towers) {
         const { spec } = t;
-        if (!journey.lit.includes(spec.id)) add(at(t.door.x, t.door.z), 5, `Relight ${spec.name}${spec.oil ? ` (${spec.oil} oil)` : ''}`, () => game.lights.relight(spec));
+        if (!journey.lit.includes(spec.id)) add(at(t.door.x, t.door.z), 5, `Relight ${spec.name}${spec.oil ? ` (${spec.oil} oil)` : ''}`, () => game.trials.begin(spec));
         else add(at(t.door.x, t.door.z), 3.6, 'Send yourself by lamplight', () => game.lampPost(spec));
       }
       for (const d of world.docks) {

@@ -25,6 +25,7 @@ import { Navigation } from './quests/navigation.js';
 import { nextStep } from './quests/nextStep.js';
 import { PostService } from './quests/postService.js';
 import { LooseLetters } from './quests/looseLetters.js';
+import { LampTrials } from './quests/lampTrials.js';
 import { StormRace } from './quests/stormRace.js';
 import { Rewards } from './quests/rewards.js';
 import { RoadStunts } from './quests/roadStunts.js';
@@ -127,6 +128,7 @@ export class Game {
     this.ui = { hud: new Hud(uiRoot, chart), dialog: new DialogBox(uiRoot, this), map: new FullMap(uiRoot, chart, this), menus: new Menus(uiRoot, this), album: new Album(uiRoot, this), intro: new IntroCards(uiRoot) };
     this.uiRoot = uiRoot;
     this.moments = new Moments(this, uiRoot);
+    this.trials = new LampTrials(this, uiRoot);
     this.rewards = new Rewards(this);
     this.stamps = new StampBook(this);
     this.fame = new LocalFame(this);
@@ -194,7 +196,7 @@ export class Game {
 
   /** True while a panel or a scene has the player's attention. */
   get busy() {
-    return this.moments.busy || this.ui.album.isOpen || this.ui.dialog.isOpen || this.ui.map.isOpen || this.ui.menus.isPaused || !!this.lights.scene || this.surprises.lookouts.looking;
+    return this.moments.busy || this.trials.active || this.ui.album.isOpen || this.ui.dialog.isOpen || this.ui.map.isOpen || this.ui.menus.isPaused || !!this.lights.scene || this.surprises.lookouts.looking;
   }
 
   // ---- journeys and saving ----
@@ -237,6 +239,7 @@ export class Game {
     this.stamps.reset();
     this.lampRuns.reset();
     this.storm.reset();
+    this.trials.clear();
     this.world.spirit.refresh(journey);
     this.fame.refresh();
     this.applyUpgrades();
@@ -407,7 +410,7 @@ export class Game {
 
   readShortcuts() {
     const { input, ui } = this;
-    if (this.moments.busy) return;
+    if (this.moments.busy || this.trials.active) return;
     if (ui.album.isOpen) {
       if (input.hit('Escape')) ui.album.close();
       else if (input.hit('KeyG')) ui.album.toggle('garage');
@@ -456,6 +459,7 @@ export class Game {
       if (this.mode === 'foot') player.update(step, control, this.chase.yaw, this.time);
       else player.sitIn(this.ride, this.ride.seat, step, this.time);
       if (player.showOff) player.standAt(player.showOff, this.standFacing(player.showOff), step, this.time);
+      this.trials.update(step);
       this.traffic.update(step, van, this.body.position, this.gang.active ? this.gang.crew : []);
       this.islanders.update(step, this.time, this.body.position, van);
       this.travel.update(step);

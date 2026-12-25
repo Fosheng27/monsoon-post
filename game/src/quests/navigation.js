@@ -158,7 +158,7 @@ export class Navigation {
       this.goal.label = this.goal.name;
       this.goal.distance = this.distance = Math.hypot(this.goal.x - this.game.body.position.x, this.goal.z - this.game.body.position.z);
       this.timer = 0;
-      return this.guide.update(this.game.lights.scene || this.game.moments.busy || this.game.ui.album.isOpen ? null : this.goal, this.route);
+      return this.guide.update(this.game.lights.scene || this.game.moments.busy || this.game.trials.active || this.game.ui.album.isOpen ? null : this.goal, this.route);
     }
     this.watchDoorsteps();
     if (this.timer <= 0) {
@@ -167,7 +167,7 @@ export class Navigation {
       this.plan();
     }
     if (this.goal) this.follow(this.goal);
-    this.guide.update(this.game.lights.scene || this.game.moments.busy || this.game.ui.album.isOpen ? null : this.goal, this.route);
+    this.guide.update(this.game.lights.scene || this.game.moments.busy || this.game.trials.active || this.game.ui.album.isOpen ? null : this.goal, this.route);
   }
 
   plan() {

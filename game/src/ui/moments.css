@@ -111,3 +111,30 @@
 .hud.stormy .toasts { top: 200px; }
 .hud.stormy .banner { display: none; }
 .hud.stormy .place { display: none; }
+
+/* A lamp trial: title above, what to do below, and the big word between them. */
+.trial { position: absolute; inset: 0; pointer-events: none; color: var(--paper); text-align: center; }
+.trial.hidden { display: none; }
+.trial h2 { margin: 20px 0 0; font: 700 40px Georgia, serif; color: var(--gold); text-shadow: 0 3px 0 #1d2f45, 0 0 16px rgba(8, 20, 34, .8); }
+.trial h2 small { display: block; font: 600 18px "Trebuchet MS", sans-serif; color: var(--paper); }
+.trial .call { position: absolute; left: 0; right: 0; top: 118px; font-size: 30px; text-shadow: 0 2px 0 #1d2f45, 0 0 14px rgba(8, 20, 34, .9); }
+.trial .call:not(.cue):not(:empty) { font: italic 800 48px "Trebuchet MS", sans-serif; }
+.trial .call.good { color: var(--gold); }
+.trial .call.bad, .trial.low .call.cue { color: #ff8a66; }
+.trial .board { position: absolute; left: 50%; bottom: 22px; width: 620px; transform: translateX(-50%); padding: 12px 20px 10px; border-radius: 14px; background: rgba(20, 38, 58, .86); font-size: 19px; box-sizing: border-box; }
+.trial .board p { margin: 0 0 8px; }
+.trial.playing .board p { display: none; }
+.trial .keys kbd { display: inline-block; min-width: 26px; margin: 0 5px 0 0; padding: 1px 6px; border: 0; border-radius: 6px; background: var(--paper); color: #16283c; font: 700 18px "Trebuchet MS", sans-serif; box-sizing: border-box; box-shadow: 0 2px 0 #9fb0bf; }
+.trial.playing .board { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 18px; width: 760px; bottom: 14px; padding: 9px 18px; }
+.trial.playing :is(.gauge, .foot) { margin: 0; }
+.trial.playing .foot.ask { font-size: 18px; }
+.trial .gauge { display: flex; align-items: center; gap: 12px; margin-top: 9px; font-size: 17px; }
+.trial .gauge i { flex: 1; height: 15px; border-radius: 8px; background: rgba(255, 255, 255, .2); overflow: hidden; }
+.trial .gauge u { display: block; height: 100%; border-radius: 8px; background: linear-gradient(90deg, #ff9b3a, #ffd45e); }
+.trial.low .gauge u { background: #ff5a3a; }
+.trial .foot { margin-top: 7px; font-size: 15px; opacity: .8; white-space: pre; }
+.trial:not(.playing) .foot, .trial .foot.ask { font-size: 21px; font-weight: 700; color: var(--gold); opacity: 1; }
+.trial .call.cue:not(:empty) { left: 50%; right: auto; top: 96px; transform: translateX(-50%); padding: 3px 18px 5px; border-radius: 12px; background: rgba(20, 38, 58, .8); white-space: pre; text-shadow: none; }
+.trial.low .call.cue:not(:empty) { background: #c93a22; color: #fff; }
+.trial .board:has(.ask) :is(.keys, .gauge) { display: none; }
+.trial .board:has(.ask) { display: block; }
