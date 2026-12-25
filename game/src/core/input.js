@@ -19,7 +19,7 @@ export class Input {
     addEventListener('blur', () => this.held.clear());
     canvas.addEventListener('mousedown', () => {
       this.dragging = true;
-      if (!document.pointerLockElement) canvas.requestPointerLock?.()?.catch?.(() => {});
+      this.grab();
     });
     addEventListener('mouseup', () => (this.dragging = false));
     document.addEventListener('pointerlockchange', () => (this.locked = document.pointerLockElement === canvas));
@@ -30,6 +30,11 @@ export class Input {
       if (Math.abs(e.movementX) + Math.abs(e.movementY) > 1) this.lastLook = performance.now() / 1000;
     });
     addEventListener('wheel', (e) => (this.zoom += Math.sign(e.deltaY)), { passive: true });
+  }
+
+  /** Take the mouse for looking around. Browsers may refuse; then dragging still works. */
+  grab() {
+    if (!document.pointerLockElement) this.canvas.requestPointerLock?.()?.catch?.(() => {});
   }
 
   release() {

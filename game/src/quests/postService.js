@@ -1,4 +1,5 @@
 // Parcels in motion: offers at every counter, the state of what you carry, and getting paid.
+import { FIRST_JOB } from './firstRound.js';
 import { ISLANDERS, JOBS, TRAITS, jobById } from './deliveryJobs.js';
 import { bagSize } from './journey.js';
 import { regionById } from '../world/regions.js';
@@ -23,6 +24,7 @@ export class PostService {
 
   talk(region) {
     const person = ISLANDERS[region];
+    this.game.firstRound.talked();
     const arrived = this.arrivalsFor(region)[0];
     if (arrived) return this.deliver(arrived, person);
     this.showCounter(region, person);
@@ -34,14 +36,21 @@ export class PostService {
     const offers = this.offersAt(region);
     const choices = offers.map((job) => ({
       label: `${job.item} to ${regionById(job.to).name}`,
-      note: `${job.trait ? `${TRAITS[job.trait].label}: ${TRAITS[job.trait].hint}. ` : ''}${job.pay} coins and a can of lamp oil`,
+      star: job.id === FIRST_JOB && !journey.delivered.length ? 'Good first parcel: short and easy' : null,
+      note: `${this.roadLength(region, job.to)} by road. ${job.trait ? `${TRAITS[job.trait].label}: ${TRAITS[job.trait].hint}. ` : ''}${job.pay} coins and a can of lamp oil`,
       disabled: full,
       pick: () => this.collect(job, person),
     }));
     const night = journey.hour > 17.5 || journey.hour < 6;
     choices.push({ label: night ? 'Rest here until dawn' : 'Rest here until dusk', note: 'Time passes; so does the monsoon', pick: () => game.rest(night ? 6.4 : 17.4) });
-    const text = !offers.length ? person.idle : full ? `Your bag is full. ${person.idle}` : offers.length > 1 ? 'Two parcels waiting. Take whichever suits your road.' : 'One parcel waiting for a steady pair of hands.';
+    const text = !offers.length ? person.idle : full ? `Your bag is full, ${journey.bag.length} of ${bagSize(journey)}. Deliver a parcel first, then come back.` : offers.length > 1 ? 'Two parcels waiting. Take whichever suits your road.' : 'One parcel waiting for a steady pair of hands.';
     game.ui.dialog.open({ speaker: person.name, role: person.role, text, choices });
+  }
+
+  roadLength(from, to) {
+    const { spots } = this.game.world;
+    const metres = this.game.roads.findRoute(spots[from], spots[to]).length * 4;
+    return metres > 950 ? `${(metres / 1000).toFixed(1)} km` : `${Math.round(metres / 50) * 50} m`;
   }
 
   collect(job, person) {
@@ -67,6 +76,7 @@ export class PostService {
       game.applyUpgrades();
     }
     if (journey.tracked === `deliver:${job.id}`) journey.tracked = null;
+    game.firstRound.delivered();
     game.audio.chime('deliver');
     const state = share > 0.95 ? 'Perfect condition.' : share > 0.6 ? 'A little worse for the road.' : 'It has had a hard day.';
     game.ui.dialog.open({

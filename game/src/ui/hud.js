@@ -5,7 +5,9 @@ import { jobById } from '../quests/deliveryJobs.js';
 import { LANDMARKS, LIGHTHOUSES, REGIONS } from '../world/regions.js';
 import { PARCEL_COLORS } from '../actors/vanModel.js';
 import { drawIcon } from './mapPainter.js';
+import { withKeyCaps } from './keyCaps.js';
 import { MiniMap } from './miniMap.js';
+import { PlaceMarker } from './placeMarker.js';
 
 const metres = (d) => (d > 950 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`);
 
@@ -14,16 +16,17 @@ export class Hud {
     this.root = document.createElement('div');
     this.root.className = 'hud hidden';
     this.root.innerHTML = `
-      <section class="task airmail"><header><b class="title"></b><em class="distance"></em></header><p class="detail"></p><div class="meter"><i></i></div></section>
+      <section class="task airmail"><header><b class="title"></b><em class="distance"></em></header><p class="next"></p><p class="detail"></p><div class="meter"><i></i></div><footer class="lesson"><span class="ticked"></span><small></small><i></i></footer></section>
       <canvas class="compass" width="960" height="112"></canvas>
       <section class="clock"><div><b class="time"></b><span class="weather"></span></div><div class="season"><span></span><i><b></b></i></div></section>
       <section class="purse"><div class="lamps"></div><p><b class="coins"></b> coins <b class="oil"></b> oil</p><div class="bag"></div></section>
       <section class="speed"><b></b><span>km/h</span></section>
-      <div class="prompt"><kbd>E</kbd><span></span></div><div class="hint"></div><div class="toasts"></div>
+      <div class="prompt"><kbd>E</kbd><span></span></div><div class="hint"></div><div class="help"></div><div class="look">Click the picture to look around with the mouse</div><div class="toasts"></div>
       <div class="banner"><h2></h2><p></p></div>`;
     parent.append(this.root);
     this.find = (s) => this.root.querySelector(s);
     this.miniMap = new MiniMap(this.root, chart);
+    this.marker = new PlaceMarker(this.root);
     this.compass = this.find('.compass').getContext('2d');
     this.written = new Map();
     this.timer = 0;
@@ -73,6 +76,24 @@ export class Hud {
     this.hintTimer = setTimeout(() => h.classList.remove('on'), 11000);
   }
 
+  /** A piece of help for someone who is stuck. */
+  help(text) {
+    const h = this.find('.help');
+    h.innerHTML = `<b>Hint</b> ${withKeyCaps(text)}<small><kbd>T</kbd> shows this again</small>`;
+    h.classList.add('on');
+    clearTimeout(this.helpTimer);
+    this.helpTimer = setTimeout(() => h.classList.remove('on'), 13000);
+  }
+
+  /** Flash the line of the lesson that was just finished. */
+  tickLesson() {
+    const card = this.find('.task');
+    card.classList.remove('ticked');
+    void card.offsetWidth;
+    card.classList.add('ticked');
+    this.find('.help').classList.remove('on');
+  }
+
   prompt(label) {
     this.find('.prompt').classList.toggle('on', !!label);
     if (label) this.write('.prompt span', label);
@@ -80,6 +101,7 @@ export class Hud {
 
   update(dt, game) {
     this.miniMap.update(dt, game);
+    this.marker.update(game, metres(game.navigation.distance ?? 0));
     this.compassTimer -= dt;
     if (this.compassTimer <= 0) {
       this.compassTimer = 0.05;
@@ -88,7 +110,8 @@ export class Hud {
     this.timer -= dt;
     if (this.timer > 0) return;
     this.timer = 0.12;
-    this.showTask(game.navigation);
+    this.find('.look').classList.toggle('on', !game.input.locked && !game.busy);
+    this.showTask(game.navigation, game.step, game.firstRound.progress);
     this.showSeason(game);
     this.showPurse(game);
     const riding = game.mode !== 'foot';
@@ -96,16 +119,29 @@ export class Hud {
     if (riding) this.write('.speed b', String(Math.round(Math.abs(game.body.speed) * 3.6)));
   }
 
-  showTask({ task, goal, distance }) {
-    this.find('.task').classList.toggle('off', !task);
+  showTask({ task, distance }, step, lesson) {
+    if (this.written.get('step') !== step.text) {
+      this.written.set('step', step.text);
+      this.find('.task .next').innerHTML = withKeyCaps(step.text);
+    }
+    this.showLesson(lesson);
+    this.find('.task').classList.toggle('free', !task);
+    this.write('.task .title', task ? task.title : 'Free round');
     if (!task) return;
-    this.write('.task .title', task.title);
     this.write('.task .distance', metres(distance ?? 0));
     const trait = task.trait ? `${task.trait.label}${task.left != null ? `, ${Math.ceil(task.left)}s fresh` : ''} | ` : '';
-    this.write('.task .detail', goal?.hint && !goal.water ? goal.hint : trait + task.detail);
+    this.write('.task .detail', trait + task.detail);
     const meter = this.find('.task .meter');
     meter.classList.toggle('on', task.worth != null && !!task.trait);
     if (task.worth != null) meter.firstChild.style.width = `${task.worth}%`;
+  }
+
+  showLesson(lesson) {
+    this.find('.lesson').classList.toggle('on', !!lesson);
+    if (!lesson) return;
+    this.write('.lesson .ticked', lesson.last ? `\u2713 ${lesson.last}` : 'Your first round');
+    this.write('.lesson small', `Step ${lesson.step + 1} of ${lesson.count}`);
+    this.find('.lesson i').style.setProperty('--done', `${(lesson.step / lesson.count) * 100}%`);
   }
 
   showSeason({ journey, weather }) {
@@ -133,7 +169,9 @@ export class Hud {
 
   drawCompass(game) {
     const g = this.compass;
-    const [w, h] = [960, 112];
+    const h = 112;
+    const w = Math.max(200, g.canvas.offsetWidth * 2);
+    if (g.canvas.width !== w) g.canvas.width = w;
     g.clearRect(0, 0, w, h);
     const facing = Math.PI - game.chase.yaw;
     const place = (bearing) => w / 2 + wrapAngle(bearing - facing) * 300;

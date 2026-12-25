@@ -1,0 +1,100 @@
+// Turns the current task into the one thing to do next, in plain words with its key. [E] marks a key to draw.
+import { openToRelight, bagSize, unlitLights } from './journey.js';
+
+/** What the next place is called when the card points at it. */
+const placeName = (leg) => leg.name ?? 'the blue light';
+
+function onFoot(game, task, leg, away) {
+  const name = placeName(leg);
+  if (leg.kind === 'van') return away < 4 ? ['van-door', 'Press [E] to get into the van'] : ['to-van', 'Walk to the orange van and press [E] to get in'];
+  if (leg.kind === 'boat') return away < 5.2 ? ['boat-side', 'Press [E] to board the mail boat'] : ['to-boat', 'Walk along the pier to the mail boat and press [E]'];
+  if (leg.callVan) return ['call-van', 'It is far on foot. Press [V] to call the van'];
+  if (leg.kind === 'dock') return away < 7 ? ['ring-boat', 'Press [E] to ring for the mail boat'] : ['to-dock', `Walk to the end of ${name}, then press [E] to ring for the boat`];
+  if (leg.kind === 'door') {
+    if (task.climb && away > 30) return ['climb', `Climb the Cloud Stair on foot. Follow the blue line up to ${name}`];
+    return away < 5 ? ['at-door', `Press [E] to relight ${name}`] : ['to-door', `Walk to the foot of ${name} and press [E]`];
+  }
+  if (leg.kind === 'person') {
+    const act = task.kind === 'deliver' ? `hand the parcel to ${name}` : `talk to ${name}`;
+    return away < 4.6 ? ['at-person', `Press [E] to ${act}`] : ['to-person', `Walk to the blue light and press [E] to ${act}`];
+  }
+  return ['to-point', 'Walk along the blue line to your marker'];
+}
+
+function inVan(game, task, leg, away) {
+  const moving = Math.abs(game.van.speed) > 6;
+  const name = placeName(leg);
+  if (leg.kind === 'person') {
+    const act = task.kind === 'deliver' ? `deliver to ${name}` : `talk to ${name}`;
+    if (away < 13) return ['stop-person', moving ? `Hold [S] to stop, then press [E] to ${act}` : `Press [E] to ${act}`];
+    if (away < 60) return ['slow-person', `Slow down with [S] and stop at the blue light by ${name}`];
+    return ['drive', `Hold [W] and follow the blue line to ${name}`];
+  }
+  if (away < 26) {
+    const then = { dock: 'walk out along the pier', saddle: 'climb the Cloud Stair on foot', door: `walk to ${name}`, point: 'look around' }[leg.kind];
+    return ['step-out', `${moving ? 'Stop with [S], press' : 'Press'} [E] to get out, then ${then}`];
+  }
+  if (leg.kind === 'saddle') return ['drive', 'Follow the blue line up to Kite Saddle and park there'];
+  return ['drive', `Hold [W] and follow the blue line to ${name}`];
+}
+
+function inBoat(game, task, leg, away) {
+  if (away < 14) return ['ashore', Math.abs(game.boat.speed) > 6 ? 'Slow down with [S], then press [E] to step ashore' : 'Press [E] to step ashore'];
+  if (away < 70) return ['slow-boat', `Slow down with [S] and come alongside ${placeName(leg)}`];
+  return ['sail', `Hold [W] and follow the blue line across the water to ${placeName(leg)}`];
+}
+
+/** Nothing on the list: say why, and what is still worth doing. */
+function idle(journey) {
+  if (journey.finished) return ['free', 'All seven lights burn. Wander where you like, or press [M] for the chart'];
+  const next = unlitLights(journey).find((l) => openToRelight(journey, l));
+  return ['free', next ? `Press [M] and choose where to go next. ${next.name} is still dark` : 'Press [M] and choose where to go next'];
+}
+
+/** { id, text }: id stays the same while the player is busy with the same action. */
+export function nextStep(game) {
+  const { journey, navigation, mode, ui } = game;
+  const { task, goal } = navigation;
+  if (ui.dialog.isOpen) {
+    const { choices } = ui.dialog;
+    if (choices[0]?.star) return { id: 'dialog', text: 'Press [1] to take the easy first parcel' };
+    return { id: 'dialog', text: choices.length > 1 ? 'Press a number key, or click a line, to choose' : 'Press [E] to go on' };
+  }
+  const say = ([id, text]) => ({ id, text });
+  if (!task || !goal) return say(idle(journey));
+  const full = journey.bag.length >= bagSize(journey);
+  if (full && task.kind === 'pickup') return say(['full', `Your bag is full, ${journey.bag.length} of ${bagSize(journey)}. Press [Tab] to pick a parcel to deliver first`]);
+  const p = game.body.position;
+  const away = Math.hypot(goal.x - p.x, goal.z - p.z);
+  return say((mode === 'foot' ? onFoot : mode === 'van' ? inVan : inBoat)(game, task, goal, away));
+}
+
+/** One longer piece of help for each kind of step, for a player who has got stuck on it. */
+const HELP = {
+  'dialog': 'Each line has a number in front. Press that number on the keyboard, or click the line. [Esc] closes the talk.',
+  'to-van': 'The van is orange and cream. Move the mouse until the blue arrow points up, then hold [W]. If you cannot reach it, walk to a road and press [V].',
+  'van-door': 'Stand close to the side of the van and press [E] once.',
+  'call-van': 'Press [V] and the van is brought to the nearest road. Then walk to it and press [E].',
+  'to-person': 'Turn with the mouse until the blue light is in front of you, then hold [W]. Hold [Shift] to run. [Space] jumps over low things.',
+  'at-person': 'Stand in front of the person and press [E].',
+  'to-door': 'The door is at the foot of the striped tower, under a small coloured porch. Stand in front of it and press [E].',
+  'at-door': 'Press [E] at the door. If it asks for oil, deliver a parcel first: every parcel earns one can.',
+  'climb': 'Leave the van at Kite Saddle. The footpath is narrow and pale, and it winds up the back of the peak. Hold [Shift] to run.',
+  'to-dock': 'The pier is the long wooden deck over the water. Walk onto it and keep going until the letter E shows on screen.',
+  'ring-boat': 'Stand on the pier and press [E]. The boat comes to its side.',
+  'to-boat': 'The boat has a small red roof. Walk along the pier beside it and press [E].',
+  'boat-side': 'Stand on the pier next to the boat and press [E].',
+  'drive': 'Hold [W] to go, [A] and [D] to steer. If you are stuck, hold [S] to back up. Still stuck? Press [E] to get out, walk to the road and press [V].',
+  'slow-person': 'Hold [S] to brake and stop beside the blue light. You can press [E] from the driving seat.',
+  'stop-person': 'Come to a full stop within a few metres of the person, then press [E].',
+  'step-out': 'Hold [S] until the speed is 0, then press [E].',
+  'sail': 'Hold [W] for power, [A] and [D] to steer. The blue line keeps to deep water. Hold [S] to back off a beach.',
+  'slow-boat': 'Hold [S] to slow down. Stop beside the pier or on the sand, then press [E].',
+  'ashore': 'You must be almost stopped, and next to the pier or in very shallow water. Then press [E].',
+  'to-point': 'This is a marker you put on the chart. Press [M] and click it again to remove it, or press [Tab] for another task.',
+  'full': 'You can carry only so much at once. Press [Tab] until the card says Deliver, then follow the blue line. A longer roof rack is sold at the workshop.',
+  'free': 'Press [M] for the chart. White envelopes are waiting mail, grey towers are dark lights. Click a task on the left to follow it.',
+  'chart': 'Press [M]. Click any task in the list on the left and the blue line will lead you there. Press [M] again to close.',
+};
+
+export const helpFor = (step) => HELP[step.id] ?? step.text;

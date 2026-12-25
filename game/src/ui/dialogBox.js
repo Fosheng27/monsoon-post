@@ -26,8 +26,9 @@ export class DialogBox {
     find('.reward').textContent = reward;
     find('ol').replaceChildren(...choices.map((c, i) => {
       const li = document.createElement('li');
-      li.innerHTML = `<kbd>${i + 1}</kbd><div><b></b><span></span></div>`;
+      li.innerHTML = `<kbd>${i + 1}</kbd><div><b></b><em></em><span></span></div>`;
       li.querySelector('b').textContent = c.label;
+      li.querySelector('em').textContent = c.star ? `\u2605 ${c.star}` : '';
       li.querySelector('span').textContent = c.note ?? '';
       li.classList.toggle('disabled', !!c.disabled);
       li.onclick = () => this.choose(i);
@@ -43,9 +44,12 @@ export class DialogBox {
     c.pick();
   }
 
+  /** The key that closed the talk must not also start the next one. */
   close() {
+    this.game.input.pressed.clear();
     this.isOpen = false;
     this.root.classList.add('hidden');
+    this.game.input.grab();
   }
 
   key(e) {
@@ -68,6 +72,7 @@ export class DialogBox {
     this.ending.querySelector('button').onclick = () => {
       this.isOpen = false;
       this.ending.classList.add('hidden');
+      this.game.input.grab();
       close();
     };
   }

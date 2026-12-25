@@ -6,7 +6,7 @@ const KEY = 'monsoon-post-journey-1';
 
 export const freshJourney = () => ({
   day: 1, hour: 7.6, coins: 10, oil: 0, bag: [], delivered: [], lit: [], found: [], floats: [], owned: [],
-  tracked: null, finished: null, delay: 0, metres: 0, seconds: 0, player: null, van: null, boat: null, mode: 'foot', learned: [],
+  tracked: null, finished: null, delay: 0, metres: 0, seconds: 0, player: null, van: null, boat: null, mode: 'foot', learned: [], lesson: { step: 0, talked: false, over: false },
 });
 
 export const unlitLights = (j) => LIGHTHOUSES.filter((l) => !j.lit.includes(l.id));
@@ -29,7 +29,12 @@ export function saveJourney(journey) {
 export function loadJourney() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    return saved?.day ? { ...freshJourney(), ...saved } : null;
+    if (!saved?.day) return null;
+    // Saves from before the first-round lessons: whoever has already worked a round is not sent back to school.
+    const seasoned = !saved.lesson && (saved.delivered?.length || saved.lit?.length || saved.bag?.length);
+    const journey = { ...freshJourney(), ...saved };
+    if (seasoned) journey.lesson.over = true;
+    return journey;
   } catch {
     return null;
   }

@@ -1,6 +1,7 @@
 // The full chart: every road, light and landmark, with a task list, zoom, and a marker you can place.
 import { clamp } from '../core/mathTools.js';
 import { HALF_WORLD, LIGHTHOUSES, REGIONS, WORLD_SIZE } from '../world/regions.js';
+import { sheet } from './interfaceScale.js';
 import { drawIcon, mapSymbols, strokeRoute } from './mapPainter.js';
 
 export class FullMap {
@@ -21,18 +22,19 @@ export class FullMap {
     this.isOpen = false;
     this.bindMouse();
     this.drawLegend();
+    addEventListener('resize', () => this.isOpen && this.draw());
   }
 
   bindMouse() {
     const c = this.canvas;
     let drag = null;
-    c.addEventListener('mousedown', (e) => (drag = { x: e.clientX, y: e.clientY, moved: 0 }));
+    c.addEventListener('mousedown', (e) => (drag = { x: e.clientX / sheet.scale, y: e.clientY / sheet.scale, moved: 0 }));
     addEventListener('mousemove', (e) => {
       if (!drag || !this.isOpen) return;
-      const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y];
+      const [dx, dy] = [e.clientX / sheet.scale - drag.x, e.clientY / sheet.scale - drag.y];
       drag.moved += Math.abs(dx) + Math.abs(dy);
-      drag.x = e.clientX;
-      drag.y = e.clientY;
+      drag.x = e.clientX / sheet.scale;
+      drag.y = e.clientY / sheet.scale;
       this.centre.x -= dx / this.scale;
       this.centre.z -= dy / this.scale;
       this.draw();
@@ -49,8 +51,8 @@ export class FullMap {
 
   placeMarker(e) {
     const r = this.canvas.getBoundingClientRect();
-    const x = this.centre.x + (e.clientX - r.left - r.width / 2) / this.scale;
-    const z = this.centre.z + (e.clientY - r.top - r.height / 2) / this.scale;
+    const x = this.centre.x + (e.clientX - r.left - r.width / 2) / sheet.scale / this.scale;
+    const z = this.centre.z + (e.clientY - r.top - r.height / 2) / sheet.scale / this.scale;
     const { game } = this;
     const old = game.waypoint;
     if (old && Math.hypot(old.x - x, old.z - z) < 26 / this.scale) game.setWaypoint(null);
@@ -61,7 +63,10 @@ export class FullMap {
   toggle(open = !this.isOpen) {
     this.isOpen = open;
     this.root.classList.toggle('hidden', !open);
-    if (!open) return;
+    if (!open) {
+      this.game.input.grab();
+      return;
+    }
     this.game.input.release();
     this.zoom = 1;
     this.centre = { x: 0, z: 0 };
@@ -102,8 +107,9 @@ export class FullMap {
   }
 
   draw() {
-    const box = this.canvas.parentElement.getBoundingClientRect();
-    const ratio = Math.min(devicePixelRatio, 2);
+    const frame = this.canvas.parentElement;
+    const box = { width: frame.clientWidth, height: frame.clientHeight };
+    const ratio = Math.min(devicePixelRatio, 2) * sheet.scale;
     this.canvas.width = box.width * ratio;
     this.canvas.height = box.height * ratio;
     const { g } = this;

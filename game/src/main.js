@@ -28,7 +28,7 @@ function begin() {
   const loading = uiRoot.firstElementChild;
   const game = new Game(document.getElementById('world'), uiRoot);
   openingShot(game);
-  game.ui.menus.showTitle(loadJourney(), (continuing) => game.start(continuing));
+  game.ui.menus.showTitle(loadJourney(), (continuing) => (continuing ? game.start(true) : game.ui.intro.open((teach) => game.start(false, teach))));
   warmUp(game);
   let last = performance.now();
   game.renderer.setAnimationLoop((now) => {

@@ -128,8 +128,8 @@ export function drawIcon(g, kind, x, y, size, { color = '#fff', lit = false, id 
     g.stroke();
     g.fill();
   } else if (kind === 'goal') {
-    g.fillStyle = '#22d3c0';
-    g.strokeStyle = '#0c3b40';
+    g.fillStyle = '#1583ff';
+    g.strokeStyle = '#fff';
     g.lineWidth = 2.2;
     g.beginPath();
     g.moveTo(0, 12); g.bezierCurveTo(-13, -3, -8, -13, 0, -13); g.bezierCurveTo(8, -13, 13, -3, 0, 12);
@@ -188,7 +188,7 @@ export function mapSymbols(game) {
 export function strokeRoute(g, route, project, width) {
   if (route.length < 2) return;
   g.lineJoin = g.lineCap = 'round';
-  for (const [w, color] of [[width * 1.9, 'rgba(8,48,56,.85)'], [width, '#2ff2dc']]) {
+  for (const [w, color] of [[width * 1.9, 'rgba(255,255,255,.92)'], [width, '#1583ff']]) {
     g.lineWidth = w;
     g.strokeStyle = color;
     g.beginPath();

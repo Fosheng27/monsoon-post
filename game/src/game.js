@@ -12,16 +12,21 @@ import { ChaseCamera } from './core/chaseCamera.js';
 import { Input } from './core/input.js';
 import { createMaterials, worldUniforms } from './core/materials.js';
 import { DISCOVERIES } from './quests/discoveries.js';
+import { FirstRound } from './quests/firstRound.js';
+import { GentleHints } from './quests/gentleHints.js';
 import { Interactions } from './quests/interactions.js';
 import { freshJourney, loadJourney, monsoonCloseness, saveJourney } from './quests/journey.js';
 import { Lightkeeping } from './quests/lightkeeping.js';
 import { Navigation } from './quests/navigation.js';
+import { nextStep } from './quests/nextStep.js';
 import { PostService } from './quests/postService.js';
 import { StoryEnding } from './quests/storyEnding.js';
 import { Workshop } from './quests/workshop.js';
 import { DialogBox } from './ui/dialogBox.js';
 import { FullMap } from './ui/fullMap.js';
 import { Hud } from './ui/hud.js';
+import { fitInterface } from './ui/interfaceScale.js';
+import { IntroCards } from './ui/introCards.js';
 import { paintChart } from './ui/mapPainter.js';
 import { Menus } from './ui/menus.js';
 import { DAY_SECONDS, DayNight } from './world/dayNight.js';
@@ -103,7 +108,8 @@ export class Game {
     this.audio.setVolume(this.settings.volume);
     this.audio.setMusic(this.settings.music);
     const chart = paintChart(this.field, this.world.paint, this.roads);
-    this.ui = { hud: new Hud(uiRoot, chart), dialog: new DialogBox(uiRoot, this), map: new FullMap(uiRoot, chart, this), menus: new Menus(uiRoot, this) };
+    this.ui = { hud: new Hud(uiRoot, chart), dialog: new DialogBox(uiRoot, this), map: new FullMap(uiRoot, chart, this), menus: new Menus(uiRoot, this), intro: new IntroCards(uiRoot) };
+    this.uiRoot = uiRoot;
     this.post = new PostService(this);
     this.lights = new Lightkeeping(this);
     this.workshop = new Workshop(this);
@@ -111,6 +117,9 @@ export class Game {
     this.travel = new Travel(this);
     this.navigation = new Navigation(this);
     this.interactions = new Interactions(this);
+    this.firstRound = new FirstRound(this);
+    this.hints = new GentleHints(this);
+    this.step = { id: '', text: '' };
     this.player.onStep = (p, speed) => this.audio.footstep(speed, this.field.sample(p.x, p.z) < 0.2);
     this.player.onLand = (speed) => {
       if (speed < 5) return;
@@ -170,15 +179,20 @@ export class Game {
     this.navigation.timer = 0;
   }
 
-  start(continuing) {
+  /** teach: false leaves out the first-round lessons. */
+  start(continuing, teach = true) {
     const saved = continuing ? loadJourney() : null;
     this.beginJourney(saved ?? freshJourney());
+    if (!saved) {
+      this.journey.lesson.over = !teach;
+      this.journey.tracked = 'pickup:town';
+    }
     this.audio.start();
     this.playing = true;
+    this.input.grab();
     this.chase.hold(null);
     this.ui.hud.show(true);
     this.hintFor(this.mode);
-    if (!saved) this.ui.hud.banner('Port Semaya', 'Seven lights are dark. Every delivery earns the oil to relight one. Start at the post office.');
   }
 
   save() {
@@ -273,6 +287,7 @@ export class Game {
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
+    fitInterface(this.uiRoot);
   }
 
   lighten(step) {
@@ -323,6 +338,7 @@ export class Game {
     }
     if (this.busy) return;
     if (input.hit('Tab')) this.navigation.cycle();
+    if (input.hit('KeyT')) this.hints.show();
     if (input.hit('KeyV')) this.travel.callVan();
     if (input.hit('KeyH') && this.mode !== 'foot') this.audio.chime('horn');
   }
@@ -350,11 +366,14 @@ export class Game {
       if (control) this.interactions.update(control);
       this.post.update(step);
       this.discoveries.update(this);
-      this.navigation.update(dt, this.time);
+      this.navigation.update(dt);
+      this.firstRound.update();
+      this.step = this.firstRound.instruction ?? nextStep(this);
+      if (control) this.hints.update(dt);
       this.ui.hud.update(dt, this);
       this.hintFor(this.mode);
       this.greetRegion();
-    } else this.navigation.arrows.visible = this.navigation.pillar.visible = false;
+    } else this.navigation.guide.hide();
     this.world.floats.update(this, this.time);
     const mode = this.mode === 'foot' && player.state === 'glide' ? 'glide' : this.mode;
     this.chase.update(dt, control, { mode, position: this.body.position, heading: this.body.yaw, speed: this.body.speed });
