@@ -145,7 +145,7 @@ export class LampRuns {
       arch.visible = true;
       arch.position.set(near.start.x, near.start.y, near.start.z);
       arch.rotation.y = near.yaw;
-      if (Math.hypot(near.spot.x - p.x, near.spot.z - p.z) < 60 && this.told !== near.id && game.mode === 'van') {
+      if (Math.hypot(near.spot.x - p.x, near.spot.z - p.z) < 60 && this.told !== near.id && game.mode === 'van' && !game.storm.active) {
         this.told = near.id;
         game.ui.hud.toast(`${near.name}: stop under the arch and press E to race`, 'good');
       }

@@ -157,6 +157,27 @@ export class Soundscape {
     if (level > 2) for (let i = 0; i < 10; i++) this.burst(300, 0.05 + i * 0.012, 0.05);
   }
 
+  /** The sea draws a long breath. */
+  waveRises() {
+    this.tone(38, 0, 3.2, 0.4, 'sine', 1.9);
+    this.tone(57, 0.2, 3, 0.2, 'triangle', 1.7);
+    this.burst(420, 3, 0.4);
+    this.burst(1500, 2.6, 0.12, 'bandpass');
+  }
+
+  waveBreaks() {
+    this.burst(700, 2.4, 0.8);
+    this.burst(2400, 1.8, 0.3, 'highpass');
+    this.tone(60, 0, 0.9, 0.4, 'sine', 0.5);
+  }
+
+  /** Lightning close by. */
+  crack() {
+    this.burst(4200, 0.12, 0.55, 'highpass');
+    this.burst(160, 1.4, 0.9);
+    this.tone(70, 0, 0.5, 0.35, 'sine', 0.4);
+  }
+
   /** A rubber stamp on good paper. */
   stamp() {
     this.tone(150, 0, 0.12, 0.3, 'sine', 0.5);
@@ -255,9 +276,11 @@ export class Soundscape {
     const { mode, body, weather, day } = game;
     const speed = Math.abs(body.speed);
     const shore = clamp(1 - Math.abs(game.field.sample(body.position.x, body.position.z)) / 9);
-    to(this.surf.gain.gain, (0.05 + shore * 0.13) * (0.75 + 0.25 * Math.sin(t * 0.7)), 0.4);
+    // A giant wave is heard long before it is seen.
+    const wave = game.storm.active ? clamp(1.15 - game.storm.gap / 90) : 0;
+    to(this.surf.gain.gain, wave * 0.75 + (0.05 + shore * 0.13) * (0.75 + 0.25 * Math.sin(t * 0.7)), 0.4);
     const rush = mode === 'van' && game.van.boosting ? 1 : 0;
-    this.pulse(dt, game.gang.chasing);
+    this.pulse(dt, game.gang.chasing || game.storm.phase === 'run');
     to(this.wind.gain.gain, rush * 0.22 + weather.now.wind * 0.05 + clamp(body.position.y / 200) * 0.1 + (game.player.state === 'glide' ? 0.2 : 0) + speed * 0.0022, 0.3);
     to(this.wind.filter.frequency, 280 + speed * 14 + rush * 500 + Math.sin(t * 0.4) * 80, 0.3);
     to(this.rain.gain.gain, weather.now.rain * 0.11, 0.6);

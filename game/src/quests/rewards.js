@@ -115,7 +115,7 @@ export class Rewards {
       game.ui.hud.banner(this.rank, `${this.welcomeBack} rewards for your work so far. Press G to try them on.`);
       this.welcomeBack = 0;
     }
-    if (!this.waiting.length || game.moments.active || game.gang.active || game.busy || game.firstRound.active) return;
+    if (!this.waiting.length || game.moments.active || game.storm.active || game.gang.active || game.busy || game.firstRound.active) return;
     this.still = Math.abs(game.body.speed) < 3 ? this.still + dt : 0;
     if (this.still > 1.2) return this.unveil();
     if (this.waiting[0].kind === 'rank') return;

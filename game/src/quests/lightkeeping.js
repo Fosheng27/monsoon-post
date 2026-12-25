@@ -36,15 +36,17 @@ export class Lightkeeping {
   /** Why a light cannot be lit yet, or null when it can. */
   obstacle(light) {
     const { journey } = this.game;
+    if (light.last && openToRelight(journey, light)) return 'The last flame has to come by road. It is waiting at Old Tallow Light';
     if (!openToRelight(journey, light)) return `The Stormwatch wakes last. ${LIGHTHOUSES.length - 1 - journey.lit.length} other lights are still dark`;
     if (journey.oil < light.oil) return `Needs ${light.oil} lamp oil, you carry ${journey.oil}. Deliver parcels to earn it`;
     return null;
   }
 
-  relight(light) {
+  /** carried: the flame of the last light arrives by gull, not by courier. */
+  relight(light, carried = false) {
     const { game } = this;
     const { journey } = game;
-    const reason = this.obstacle(light);
+    const reason = carried ? null : this.obstacle(light);
     if (reason) {
       game.ui.hud.toast(reason, 'warn');
       return;

@@ -155,7 +155,7 @@ export class RoadStunts {
   /** Halfway along a track the blue line keeps quiet about. */
   watchShortcuts() {
     const { game } = this;
-    if (!this.pointed && !game.journey.cuts.length && !game.firstRound.active && !game.gang.active) {
+    if (!this.pointed && !game.journey.cuts.length && !game.firstRound.active && !game.gang.active && !game.storm.active) {
       const { x, z } = game.van.position;
       const ends = game.roads.roads.filter((r) => r.cut).flatMap((r) => [r.points[0], r.points.at(-1)]);
       if (ends.some((e) => Math.hypot(e.x - x, e.z - z) < 75)) {
@@ -186,7 +186,7 @@ export class RoadStunts {
       const seen = this.passing.get(key);
       if (gap < 1.25 && !seen) this.passing.set(key, { name, points, x, z });
     };
-    for (const t of game.traffic.trucks) look(t, t.x, t.z, Math.hypot(t.x - p.x, t.z - p.z) - 2.7, 'Near miss', 150);
+    if (!game.traffic.parked) for (const t of game.traffic.trucks) look(t, t.x, t.z, Math.hypot(t.x - p.x, t.z - p.z) - 2.7, 'Near miss', 150);
     if (van.grounded) for (const s of collision.near(collision.solids, p.x, p.z)) {
       if (s.r === undefined || s.r > 2.5 || s.top < p.y + 0.4 || s.bottom > p.y + 1) continue;
       look(s, s.x, s.z, Math.hypot(s.x - p.x, s.z - p.z) - s.r - 1.05, 'Close shave', 80);

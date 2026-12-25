@@ -242,13 +242,56 @@ export class Moments {
     return room(1) >= room(-1) ? 1 : -1;
   }
 
+  /** The camera swings round to see what is coming. */
+  wave(race, kind) {
+    const { game, card } = this;
+    this.play({
+      html: card.region(kind.title, kind.text), look: 'low', length: 3,
+      shot: (t) => {
+        const p = game.van.position;
+        const a = game.van.yaw + 0.5 - t * 0.09;
+        const eye = new THREE.Vector3(p.x + Math.sin(a) * (11 - t), 0, p.z + Math.cos(a) * (11 - t));
+        eye.y = Math.max(p.y + 1.3, game.field.sample(eye.x, eye.z) + 0.8);
+        const back = race.at(race.s, 0);
+        return { eye, look: new THREE.Vector3(lerp(p.x, back.x, 0.3), p.y + 3.4, lerp(p.z, back.z, 0.3)), fov: 58, rate: 60 };
+      },
+    });
+  }
+
+  /** It breaks behind the van, in slow motion, and comes to nothing. */
+  waveBreaks(race, after, line = null) {
+    const { game, card } = this;
+    const p = game.van.position;
+    this.play({
+      loose: true, html: card.saved(line ?? 'The breakwater holds. Now, the flame!', null, 'You outran it!'), look: 'saved', length: 2.6,
+      pace: (t) => (t < 1.3 ? 0.3 : lerp(0.3, 1, clamp((t - 1.3) / 0.4))),
+      start: () => {
+        game.audio.fanfare(2);
+        game.ui.hud.root.classList.add('blank');
+        game.celebration.confetti(p.x, p.y + 2.5, p.z, 120, game.van.velocity);
+      },
+      update: (t) => t > 1.8 && game.ui.hud.root.classList.remove('blank'),
+      end: () => {
+        game.ui.hud.root.classList.remove('blank');
+        after();
+      },
+      shot: (t) => {
+        if (t > 1.7) return null;
+        const a = game.van.yaw + 0.55 + t * 0.12;
+        const eye = new THREE.Vector3(p.x + Math.sin(a) * 10, 0, p.z + Math.cos(a) * 10);
+        eye.y = Math.max(p.y + 1.5, game.collision.groundAt(eye.x, eye.z, 1e5) + 0.8);
+        return { eye, look: new THREE.Vector3(p.x - Math.sin(game.van.yaw) * 5, p.y + 3, p.z - Math.cos(game.van.yaw) * 5), fov: 58, rate: 60 };
+      },
+    });
+  }
+
   /** A whole region after dark, dressed up because its lamp burns again. */
-  regionLit({ name, spot, news }) {
+  regionLit({ name, spot, news, title = `${name} lights up`, length = 4.6 }) {
     const { game, card } = this;
     const y = game.field.sample(spot.x, spot.z);
     const from = spot.turn + 0.5;
     this.play({
-      html: card.region(name, news), look: 'low', length: 4.6,
+      html: card.region(title, news), look: 'low', length,
       start: () => {
         game.celebration.releaseLanterns(game.field, spot.x, spot.z, 45, 1.5);
         game.audio.cheer();

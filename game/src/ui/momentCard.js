@@ -63,11 +63,11 @@ export class MomentCard {
     return `<div class="sheet"><div class="badge"><i></i><b>${STAR}</b></div><em>Promoted to</em><h2>${plain(title)}</h2><p>${plain(text)}</p><p class="gift">${plain(gift)}</p></div>${this.skip()}`;
   }
 
-  saved(line, record) {
-    return `<h2>Parcel saved!</h2><p>${plain(line)}</p>${record ? `<strong>${plain(record)}</strong>` : ''}`;
+  saved(line, record, title = 'Parcel saved!') {
+    return `<h2>${plain(title)}</h2><p>${plain(line)}</p>${record ? `<strong>${plain(record)}</strong>` : ''}`;
   }
 
   region(name, news) {
-    return `<div><h2>${plain(name)} lights up</h2><p>${plain(news)}</p></div>${this.skip()}`;
+    return `<div><h2>${plain(name)}</h2><p>${plain(news)}</p></div>${this.skip()}`;
   }
 }

@@ -52,6 +52,7 @@ export function buildIslandWorld(scene) {
   world.water = new Water(field, paint);
   world.grass = new Grass(paint);
   const roadMeshes = buildRoadMeshes(roads, field);
+  world.roadMeshes = roadMeshes;
   scene.add(world.terrain.group, roadMeshes, world.vegetation.group, world.water.mesh, world.grass.mesh);
   for (const group of [world.terrain.group, roadMeshes, world.vegetation.group]) freeze(group);
   return world;

@@ -136,6 +136,10 @@ export class IslandTraffic {
   }
 
   update(dt, van, body, scooters = []) {
+    if (this.parked) {
+      for (const t of this.trucks) t.mesh.visible = false;
+      return;
+    }
     const n = this.lane.length;
     for (const t of this.trucks) {
       const i = Math.floor(t.at);

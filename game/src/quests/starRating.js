@@ -38,7 +38,7 @@ export class StarRating {
   update(dt) {
     for (const parcel of this.game.journey.bag) {
       this.prepare(parcel);
-      if (!this.game.gang.active && !this.game.lampRuns.run) parcel.time += dt;
+      if (!this.game.gang.active && !this.game.lampRuns.run && !this.game.storm.active) parcel.time += dt;
     }
   }
 

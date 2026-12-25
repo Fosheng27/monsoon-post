@@ -40,7 +40,7 @@ export class Surprises {
 
   /** True while the first round is being taught: the roads stay quiet until then. */
   get quiet() {
-    return !this.game.journey.lesson.over;
+    return !this.game.journey.lesson.over || this.game.storm.active;
   }
 
   reset() {

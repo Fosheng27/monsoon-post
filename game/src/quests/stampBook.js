@@ -108,7 +108,7 @@ export class StampBook {
   checkStamps() {
     const { game } = this;
     const { journey } = game;
-    if (game.moments.active) return;
+    if (game.moments.active || game.storm.active) return;
     const s = STAMPS.find((k) => !journey.stamps.includes(k.id) && k.have(journey) >= k.need);
     if (!s) return;
     journey.stamps.push(s.id);

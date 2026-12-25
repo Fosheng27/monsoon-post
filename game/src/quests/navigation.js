@@ -34,6 +34,10 @@ export class Navigation {
     }
     for (const l of LIGHTHOUSES) {
       if (journey.lit.includes(l.id) || !openToRelight(journey, l) || journey.oil < l.oil) continue;
+      if (l.last) {
+        list.push({ id: `light:${l.id}`, kind: 'finale', title: 'Carry the last flame', who: 'Old Tallow Light', detail: 'Race the monsoon to the breakwater', ...this.game.storm.spot });
+        continue;
+      }
       const door = this.game.lighthouses.byId(l.id).door;
       list.push({ id: `light:${l.id}`, kind: 'light', title: `Relight ${l.name}`, who: l.name, detail: `${l.oil ? `${l.oil} lamp oil` : 'The last light'}, ${l.reach === 'climb' ? 'then a 600 m climb on foot' : `by ${l.reach}`}`, x: door.x, z: door.z, byBoat: l.reach.includes('boat'), climb: l.reach === 'climb' });
     }
@@ -51,7 +55,7 @@ export class Navigation {
     const tasks = this.tasks();
     const tracked = tasks.find((t) => t.id === journey.tracked);
     if (tracked) return tracked;
-    const reach = (t) => Math.hypot(t.x - body.position.x, t.z - body.position.z) + { waypoint: -9e5, deliver: -6e5, light: -3e5, pickup: 0, run: 9e5 }[t.kind] + (t.byBoat ? 1400 : 0) + (t.climb ? 2000 : 0);
+    const reach = (t) => Math.hypot(t.x - body.position.x, t.z - body.position.z) + { waypoint: -9e5, deliver: -6e5, light: -3e5, pickup: 0, run: 9e5, finale: -5e5 }[t.kind] + (t.byBoat ? 1400 : 0) + (t.climb ? 2000 : 0);
     return tasks.sort((a, b) => reach(a) - reach(b))[0] ?? null;
   }
 
@@ -97,7 +101,7 @@ export class Navigation {
     const from = game.body.position;
     const near = (o) => Math.hypot(o.x - from.x, o.z - from.z);
     const toTask = (d) => Math.hypot(d.x - task.x, d.z - task.z);
-    const there = { x: task.x, z: task.z, kind: { light: 'door', waypoint: 'point', run: 'start' }[task.kind] ?? 'person', name: task.who, id: task.id };
+    const there = { x: task.x, z: task.z, kind: { light: 'door', waypoint: 'point', run: 'start', finale: 'start' }[task.kind] ?? 'person', name: task.who, id: task.id };
     if (game.mode === 'boat') {
       // The pier next to the task, or else a pier on the road, near both the boat and the task.
       let dock = docks.reduce((a, b) => (toTask(b) < toTask(a) ? b : a));
@@ -148,7 +152,7 @@ export class Navigation {
 
   update(dt) {
     this.timer -= dt;
-    const led = this.game.gang.chasing ? this.game.gang : this.game.lampRuns.run ? this.game.lampRuns : null;
+    const led = this.game.storm.active ? this.game.storm : this.game.gang.chasing ? this.game.gang : this.game.lampRuns.run ? this.game.lampRuns : null;
     if (led) {
       Object.assign(this, led.chaseTask());
       this.goal.label = this.goal.name;

@@ -25,6 +25,7 @@ import { Navigation } from './quests/navigation.js';
 import { nextStep } from './quests/nextStep.js';
 import { PostService } from './quests/postService.js';
 import { LooseLetters } from './quests/looseLetters.js';
+import { StormRace } from './quests/stormRace.js';
 import { Rewards } from './quests/rewards.js';
 import { RoadStunts } from './quests/roadStunts.js';
 import { StampBook } from './quests/stampBook.js';
@@ -94,6 +95,9 @@ export class Game {
     this.sky = new Sky();
     this.scene.add(this.sky.mesh);
     this.day = new DayNight(this.scene);
+    // What the mirror shows in a storm: sky, road and light, and the wave.
+    for (const o of [this.sky.mesh, this.day.sun, this.day.shade]) o.layers.enable(1);
+    this.world.roadMeshes.traverse((o) => o.layers.enable(1));
     this.weather = new Weather(this.scene);
   }
 
@@ -127,6 +131,7 @@ export class Game {
     this.stamps = new StampBook(this);
     this.fame = new LocalFame(this);
     this.lampRuns = new LampRuns(this);
+    this.storm = new StormRace(this);
     this.post = new PostService(this);
     this.lights = new Lightkeeping(this);
     this.workshop = new Workshop(this);
@@ -231,6 +236,7 @@ export class Game {
     this.rewards.reset();
     this.stamps.reset();
     this.lampRuns.reset();
+    this.storm.reset();
     this.world.spirit.refresh(journey);
     this.fame.refresh();
     this.applyUpgrades();
@@ -395,6 +401,8 @@ export class Game {
     this.oddFrame = !this.oddFrame;
     if (this.oddFrame) shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
+    const mirror = this.storm.phase === 'run' && !this.moments.active && !this.ui.menus.isPaused && this.ui.hud.mirrorFrame();
+    if (mirror) this.storm.drawMirror(this.renderer, this.scene, mirror);
   }
 
   readShortcuts() {
@@ -464,6 +472,9 @@ export class Game {
         this.gang.update(step);
         this.stars.update(step);
         this.lampRuns.update(step);
+      }
+      if (step > 0 && (!this.busy || this.moments.busy)) this.storm.update(step);
+      if (step > 0 && !this.busy) {
         this.stamps.update(step);
       }
       this.rewards.update(step);
@@ -473,7 +484,7 @@ export class Game {
       this.discoveries.update(this);
       this.navigation.update(dt);
       this.firstRound.update();
-      this.step = (this.gang.active ? this.gang.step : this.lampRuns.run ? { id: 'run', text: 'Race through the lantern gates! Hold [Shift] to boost' } : this.firstRound.instruction) ?? nextStep(this);
+      this.step = (this.storm.active ? this.storm.step : this.gang.active ? this.gang.step : this.lampRuns.run ? { id: 'run', text: 'Race through the lantern gates! Hold [Shift] to boost' } : this.firstRound.instruction) ?? nextStep(this);
       if (control) this.hints.update(dt);
       this.ui.hud.update(dt, this);
       this.hintFor(this.mode);
@@ -483,7 +494,7 @@ export class Game {
     this.van.effects.update(step, this.playing && this.mode === 'van');
     this.chase.boost += ((this.van.boosting && this.mode === 'van' ? 1 : 0) - this.chase.boost) * Math.min(1, dt * 5);
     this.world.floats.update(this, this.time);
-    const mode = this.mode === 'foot' && player.state === 'glide' ? 'glide' : this.mode;
+    const mode = this.mode === 'foot' && player.state === 'glide' ? 'glide' : this.storm.active && this.mode === 'van' ? 'storm' : this.mode;
     this.chase.update(dt, control, { mode, position: this.body.position, heading: this.body.yaw, speed: this.body.speed, van: this.mode === 'van' ? null : van.position });
     this.player.model.root.visible = this.mode !== 'foot' || !this.chase.crowded;
     this.showWorld(dt, journey);
@@ -520,7 +531,7 @@ export class Game {
     const { x, z } = this.body.position;
     const region = regionAt(x, z);
     if (!region || region.id === this.lastRegion) return;
-    if (this.lastRegion && !this.busy) this.ui.hud.banner(region.name, region.kind);
+    if (this.lastRegion && !this.busy && !this.storm.active) this.ui.hud.banner(region.name, region.kind);
     this.lastRegion = region.id;
   }
 
@@ -528,7 +539,7 @@ export class Game {
     const { world, camera, weather, day } = this;
     const closeness = monsoonCloseness(journey);
     weather.update(dt, journey.day, journey.hour, closeness, this.sky, (near) => this.audio.thunder(near));
-    day.update(this.lights.skyHour(journey.hour), weather.now.gloom, this.body.position, this.sky);
+    day.update(this.lights.skyHour(this.storm.skyHour(journey.hour)), weather.now.gloom, this.body.position, this.sky);
     world.water.update(camera.position, weather.swell, day.light);
     world.terrain.update(camera.position);
     world.vegetation.update(camera.position);

@@ -61,6 +61,7 @@ function inVan(game, task, leg, away) {
   }
   if (away < 34) {
     const then = { dock: 'walk out along the pier', saddle: 'climb the Cloud Stair on foot', door: `walk to ${name}`, point: 'look around' }[leg.kind];
+    if (leg.kind === 'start' && task.kind === 'finale') return away < 15 ? ['run-start', moving ? 'Stop here with [S], then press [E]' : 'Press [E] to carry the last flame'] : ['drive', 'Drive to Old Tallow Light. The last flame is waiting'];
     if (leg.kind === 'start') return away < 11 ? ['run-start', moving ? 'Stop under the arch with [S], then press [E]' : 'Press [E] to start the Lamp Run'] : ['drive', `Roll up to the lantern arch of ${name}`];
     return ['step-out', `${moving ? 'Stop with [S], press' : 'Press'} [E] to get out, then ${then}`];
   }

@@ -21,6 +21,7 @@ export class Hud {
       <canvas class="compass" width="960" height="112"></canvas>
       <section class="clock"><div><b class="time"></b><span class="weather"></span></div><div class="season"><span></span><i><b></b></i></div></section>
       <section class="chip"><b></b><span></span></section>
+      <section class="storm"><div class="mirror"></div><p><b></b><i><u></u><s></s></i></p></section><div class="wash"></div>
       <section class="combo"><b></b><span></span></section>
       <section class="boost"><kbd>Shift</kbd><i><b></b></i></section>
       <section class="purse"><div class="lamps"></div><p><b class="coins"></b> coins <b class="oil"></b> oil <b class="starcount"></b> \u2605</p><div class="bag"></div></section>
@@ -110,6 +111,34 @@ export class Hud {
     if (banked || lost || empty) this.comboTimer = setTimeout(() => box.classList.remove('on'), 1500);
   }
 
+  /** The race against the wave: a mirror, and a line with the van and the water on it. */
+  storm(state) {
+    const box = this.find('.storm');
+    box.classList.toggle('on', !!state);
+    this.root.classList.toggle('stormy', !!state);
+    if (!state) return void (this.frame = null);
+    const { share, wave, gap, close } = state;
+    box.classList.toggle('close', close);
+    this.write('.storm b', close ? `${Math.round(gap)} m!` : `Wave ${Math.round(gap)} m behind`);
+    box.querySelector('u').style.width = `${Math.max(0, wave) * 100}%`;
+    box.querySelector('s').style.left = `${Math.min(1, share) * 100}%`;
+  }
+
+  /** Where the mirror hangs, in window pixels from the lower left. */
+  mirrorFrame() {
+    const size = `${innerWidth}x${innerHeight}`;
+    if (this.frame && this.frameFor === size) return this.frame;
+    this.frameFor = size;
+    const r = this.find('.mirror').getBoundingClientRect();
+    if (!r.width) return null;
+    return (this.frame = { x: r.left, y: innerHeight - r.bottom, width: r.width, height: r.height });
+  }
+
+  /** White water over everything. */
+  wash(on) {
+    this.find('.wash').classList.toggle('on', on);
+  }
+
   hint(text) {
     const h = this.find('.hint');
     h.innerHTML = text;
@@ -155,7 +184,7 @@ export class Hud {
     this.root.classList.toggle('talking', game.busy);
     this.find('.look').classList.toggle('on', !game.input.locked && !game.busy);
     this.showTask(game.navigation, game.step, game.firstRound.progress);
-    this.showErrand(game.firstRound.active || game.gang.active ? null : game.stamps.line);
+    this.showErrand(game.firstRound.active || game.gang.active || game.storm.active ? null : game.stamps.line);
     this.rank.update(game.rewards);
     this.showGoals(game.gang.active ? null : game.stars.live());
     this.write('.starcount', String(game.stars.total));

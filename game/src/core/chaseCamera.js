@@ -6,6 +6,7 @@ const FRAMING = {
   foot: { distance: 5.6, height: 1.75, pitch: 0.17, fov: 58, side: 0.5 },
   glide: { distance: 8.5, height: 1.9, pitch: 0.24, fov: 66, side: 0 },
   van: { distance: 8.6, height: 2.1, pitch: 0.17, fov: 58, side: 0 },
+  storm: { distance: 10.6, height: 2.6, pitch: 0.2, fov: 64, side: 0 },
   boat: { distance: 11.5, height: 2.2, pitch: 0.19, fov: 60, side: 0 },
 };
 
