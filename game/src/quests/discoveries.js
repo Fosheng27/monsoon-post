@@ -145,7 +145,7 @@ export class Discoveries {
 
   /** A place shows on the map once found, or as a question mark when hinted. */
   isHinted(d, body, journey, lighthouses) {
-    if (Math.hypot(d.x - body.x, d.z - body.z) < 230) return true;
+    if (journey.spied.includes(d.id) || Math.hypot(d.x - body.x, d.z - body.z) < 230) return true;
     return lighthouses.towers.some((t) => journey.lit.includes(t.spec.id) && Math.hypot(d.x - t.spec.x, d.z - t.spec.z) < 480);
   }
 

@@ -6,6 +6,7 @@ import { worldUniforms } from '../core/materials.js';
 const COUNT = 180;
 const DUST = [0.80, 0.66, 0.46];
 const SPRAY = [0.93, 0.98, 0.97];
+const GOLD = [1, 0.82, 0.3];
 
 export class DustAndSpray {
   constructor(scene) {
@@ -42,10 +43,26 @@ export class DustAndSpray {
     this.burst(at, 9, DUST, { spread: 2, up: 0.7, size: 0.4 });
   }
 
+  splash(at) {
+    this.burst(at, 7, SPRAY, { spread: 1.3, up: 2.6, size: 0.3, life: 0.7 });
+  }
+
+  /** Gold glints over something worth picking up. */
+  sparkle(at) {
+    this.puff(at.x + Math.random() - 0.5, at.y + 0.2, at.z + Math.random() - 0.5, GOLD, { spread: 0.15, up: 1.1, size: 0.12, life: 1.2 });
+  }
+
+  /** A small kick of dust or a splash behind a running boot. */
+  step(at, surface) {
+    const tone = surface === 'water' ? SPRAY : DUST;
+    for (let i = 0; i < (surface === 'water' ? 4 : surface === 'sand' ? 2 : 1); i++) this.puff(at.x, at.y + 0.08, at.z, tone, { spread: 0.5, up: surface === 'water' ? 1.6 : 0.4, size: surface === 'road' ? 0.13 : 0.22, life: 0.5 });
+  }
+
   update(dt, game) {
     const { van, boat, mode } = game;
     if (mode === 'van' && van.grounded) {
-      const loose = van.onRoad ? clamp((van.slip - 2.2) / 4) : clamp(Math.abs(van.speed) / 12) * (1 - game.weather.wet * 0.7);
+      const spin = van.throttle > 0.6 && van.speed > 0.5 && van.speed < 6 ? 0.35 : 0;
+      const loose = van.onRoad ? Math.max(clamp((van.slip - 2.2) / 4), spin, van.braking && van.speed > 9 ? 0.4 : 0, van.onDirt ? clamp(van.speed / 14) * 0.6 : 0) : clamp(Math.abs(van.speed) / 12) * (1 - game.weather.wet * 0.7);
       this.owed += loose * 46 * dt;
       while (this.owed > 1) {
         this.owed--;

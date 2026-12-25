@@ -39,6 +39,22 @@ export class IslandMusic {
     }
   }
 
+  /** A slow tune in full voice over held chords, for a lamp relit. */
+  swell(notes) {
+    const c = this.context;
+    const tune = [0, 2, 4, 7, 6, 4, 5, 7, 9, 7, 5, 4, 7, 9, 10, 12, 11, 9, 7, 9, 12, 10, 9, 14];
+    const chords = [0, 3, 4, 0, 2, 3];
+    const start = c.currentTime + 1.3;
+    for (let i = 0; i < notes; i++) {
+      const at = start + i * 0.4;
+      const loud = 0.07 + 0.05 * (i / notes);
+      this.note(tune[i], SCALES.day, 1, at, 2, loud);
+      this.note(tune[i] + 2, SCALES.day, 1, at + 0.02, 1.4, loud * 0.4);
+      if (i % 4 === 0) for (const k of [0, 2, 4]) this.note(chords[(i / 4) % 6] + k, SCALES.day, 0.5, at, 3.2, loud * 0.8);
+    }
+    this.next = start + notes * 0.4 + 1.2;
+  }
+
   update(night, gloom, riding) {
     this.bus.gain.value = this.level;
     const c = this.context;

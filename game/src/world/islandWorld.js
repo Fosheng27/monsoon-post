@@ -7,6 +7,7 @@ import { buildRoadside } from '../places/roadside.js';
 import { buildWaysideStops } from '../places/waysideStops.js';
 import { Discoveries } from '../quests/discoveries.js';
 import { GlassFloats } from '../quests/glassFloats.js';
+import { buildLookouts } from '../quests/surpriseLookouts.js';
 import { CollisionWorld } from './collisionWorld.js';
 import { Grass } from './grass.js';
 import { GroundDecals } from './groundDecals.js';
@@ -34,6 +35,7 @@ export function buildIslandWorld(scene) {
   buildWaysideStops(world);
   world.discoveries = new Discoveries(world);
   world.floats = new GlassFloats(world);
+  buildLookouts(world);
   for (const d of world.docks) d.byRoad = roads.nearestAnywhere(d.headX, d.headZ).distance < 150;
   buildRoadside(world);
   world.decals = new GroundDecals(world);

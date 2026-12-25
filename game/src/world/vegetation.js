@@ -34,6 +34,15 @@ function choosePlant(x, z, h, slope, random) {
   return r < 0.035 ? 'palm' : r < 0.1 ? 'shrub' : r < 0.125 ? 'hibiscus' : r < 0.14 ? 'boulder' : null;
 }
 
+/** Some plants give way to a cousin, decided by the spot alone so the rest of the planting stays put. */
+function cousin(kind, x, z) {
+  const chance = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+  if (kind === 'canopy') return chance < 0.16 ? 'rain' : chance < 0.27 ? 'bamboo' : kind;
+  if (kind === 'banana') return chance < 0.3 ? 'bamboo' : kind;
+  if (kind === 'casuarina') return chance < 0.12 ? 'rain' : kind;
+  return kind;
+}
+
 export class Vegetation {
   constructor(field, roads, collision) {
     this.group = new THREE.Group();
@@ -89,12 +98,14 @@ export class Vegetation {
         const z = gz + random() * SPACING;
         const h = field.sample(x, z);
         if (h < -0.8) continue;
-        const kind = choosePlant(x, z, h, field.slope(x, z), random);
+        const kind = cousin(choosePlant(x, z, h, field.slope(x, z), random), x, z);
         if (!kind || !collision.isClear(x, z, 1)) continue;
         const road = roads.nearest(x, z);
         if (road && road.distance < road.road.halfWidth + (PLANTS[kind].trunk ? 3.6 : 2.2)) continue;
-        const scale = 0.72 + random() * 0.6;
-        turn.setFromEuler(euler.set((random() - 0.5) * 0.12, random() * TAU, (random() - 0.5) * 0.12));
+        const scale = kind === 'boulder' ? 0.45 + random() * 1.25 : 0.7 + random() * 0.68;
+        // Palms lean with the sea wind, everything else stands nearly straight.
+        const lean = kind === 'palm' ? 0.34 : kind === 'boulder' ? 0.7 : 0.14;
+        turn.setFromEuler(euler.set((random() - 0.5) * lean, random() * TAU, (random() - 0.5) * lean));
         const matrix = new THREE.Matrix4().compose(at.set(x, h, z), turn, size.set(scale, scale * (0.9 + random() * 0.25), scale));
         const warm = 0.88 + random() * 0.24;
         const color = new THREE.Color(clamp(warm + random() * 0.28 - 0.04, 0, 1.3), warm, warm * (0.8 + random() * 0.2));

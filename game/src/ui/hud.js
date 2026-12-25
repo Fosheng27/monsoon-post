@@ -19,6 +19,8 @@ export class Hud {
       <section class="task airmail"><header><b class="title"></b><em class="distance"></em></header><p class="next"></p><p class="detail"></p><div class="meter"><i></i></div><footer class="lesson"><span class="ticked"></span><small></small><i></i></footer></section>
       <canvas class="compass" width="960" height="112"></canvas>
       <section class="clock"><div><b class="time"></b><span class="weather"></span></div><div class="season"><span></span><i><b></b></i></div></section>
+      <section class="chip"><b></b><span></span></section>
+      <section class="stamp"><b>Delivered</b><span></span></section>
       <section class="purse"><div class="lamps"></div><p><b class="coins"></b> coins <b class="oil"></b> oil</p><div class="bag"></div></section>
       <section class="speed"><b></b><span>km/h</span></section>
       <div class="prompt"><kbd>E</kbd><span></span></div><div class="hint"></div><div class="help"></div><div class="look">Click the picture to look around with the mouse</div><div class="toasts"></div>
@@ -66,6 +68,24 @@ export class Hud {
     b.classList.add('on');
     clearTimeout(this.bannerTimer);
     this.bannerTimer = setTimeout(() => b.classList.remove('on'), 6200);
+  }
+
+  /** A small card under the clock for a timed game; null puts it away. */
+  chip(title, text = '') {
+    this.find('.chip').classList.toggle('on', !!title);
+    if (!title) return;
+    this.write('.chip b', title);
+    this.write('.chip span', text);
+  }
+
+  /** The postmark that comes down when a parcel is handed over. */
+  stamp(text) {
+    this.find('.banner').classList.remove('on');
+    const s = this.find('.stamp');
+    s.querySelector('span').textContent = text;
+    s.classList.remove('on');
+    void s.offsetWidth;
+    s.classList.add('on');
   }
 
   hint(text) {

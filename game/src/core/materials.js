@@ -6,6 +6,8 @@ import { layeredNoise } from './random.js';
 export const worldUniforms = {
   uTime: { value: 0 },
   uNight: { value: 0 },
+  /** A moment when every lamp and window flares, day or night. */
+  uJoy: { value: 0 },
   uWind: { value: 0.4 },
   uWet: { value: 0 },
   uSkyTop: { value: new THREE.Color('#3f8fd6') },
@@ -65,8 +67,8 @@ function paintedMaterial({ sway = false, doubleSide = false, shine = 0 } = {}) {
           transformed.xz += vec2(gust, gust * 0.6) * extra.y * uWind;
         #endif` : ''}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vGlow;\nuniform float uNight;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * (vGlow < 0.0 ? -vGlow : vGlow * uNight);');
+      .replace('#include <common>', '#include <common>\nvarying float vGlow;\nuniform float uNight;\nuniform float uJoy;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * (vGlow < 0.0 ? -vGlow : vGlow * (uNight + uJoy));');
   };
   material.customProgramCacheKey = () => `painted${sway}${doubleSide}${shine > 0}`;
   return material;

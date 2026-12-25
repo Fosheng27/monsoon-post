@@ -1,9 +1,10 @@
 // The courier on foot: running with momentum, jumping, swimming, and gliding under a mail kite.
 import * as THREE from '../../vendor/three.module.min.js';
-import { clamp, ease, turnToward } from '../core/mathTools.js';
+import { clamp, ease, lerp, turnToward } from '../core/mathTools.js';
 import { materials } from '../core/materials.js';
 import { MeshBuilder } from '../core/meshBuilder.js';
-import { COURIER_LOOK, createPerson, posePerson } from './personModel.js';
+import { COURIER_LOOK, createPerson } from './personModel.js';
+import { posePerson } from './personPose.js';
 
 const GRAVITY = 21;
 
@@ -48,13 +49,19 @@ export class Courier {
     this.onStep = null;
     this.onLand = null;
     this.waveTime = 0;
+    this.cheerTime = 0;
+    this.landed = 0;
+    /** Set by the game close to a counter: the parcel comes off the back and into the arms. */
+    this.inHands = false;
   }
 
   buildParcel() {
     const b = new MeshBuilder();
-    b.box(0.4, 0.34, 0.26, '#c79257', { y: 0.08, z: -0.36 });
-    b.box(0.41, 0.05, 0.27, '#d9483b', { y: 0.22, z: -0.36 });
-    b.box(0.05, 0.345, 0.27, '#d9483b', { y: 0.08, z: -0.36 });
+    b.box(0.38, 0.32, 0.25, '#c79257');
+    b.box(0.385, 0.035, 0.255, '#d9483b', { y: 0.145 });
+    b.box(0.035, 0.325, 0.255, '#d9483b');
+    b.box(0.1, 0.075, 0.26, '#fff6e4', { x: 0.1, y: 0.2 });
+    for (const s of [-1, 1]) b.ball(0.05, '#d9483b', { x: s * 0.045, y: 0.34, sy: 0.6, sz: 0.5, rz: s * 0.5, detail: 7 });
     const mesh = b.mesh(materials.solid);
     mesh.visible = false;
     return mesh;
@@ -159,6 +166,7 @@ export class Courier {
       this.airTime += dt;
       if (p.y <= floor && v.y <= 0) {
         this.onLand?.(-v.y);
+        this.landed = clamp((-v.y - 3) / 9, 0, 1);
         if (-v.y > 9) {
           v.x *= 0.45;
           v.z *= 0.45;
@@ -185,18 +193,31 @@ export class Courier {
     this.stride += dt * (swimming ? 5 : this.speed * (this.speed > 5 ? 1.45 : 2.05));
     if (this.state === 'ground' && this.speed > 1 && Math.floor(this.stride / Math.PI) !== before) this.onStep?.(this.position, this.speed);
     this.waveTime = Math.max(0, this.waveTime - dt);
-    posePerson(this.model, dt, { speed: this.speed, stride: this.stride, state: this.state, time, wave: this.waveTime });
+    this.cheerTime = Math.max(0, this.cheerTime - dt);
+    this.landed = Math.max(0, this.landed - dt * 3.4);
+    const carry = this.parcel.visible && this.inHands && this.state === 'ground' && this.speed < 6 && !this.cheerTime;
+    this.holdParcel(carry, dt);
+    posePerson(this.model, dt, { speed: this.speed, stride: this.stride, state: this.state, time, wave: this.waveTime, cheer: this.cheerTime, carry, landed: this.landed, vy: this.velocity.y });
     this.kite.visible = gliding;
     this.model.root.position.copy(this.position);
     this.model.root.rotation.set(0, this.yaw, 0);
   }
 
+  holdParcel(inArms, dt) {
+    const p = this.parcel.position;
+    this.parcelSwing = lerp(this.parcelSwing ?? 0, inArms ? 1 : 0, ease(9, dt));
+    const t = this.parcelSwing;
+    // It swings round the shoulder, not through the courier.
+    p.set(Math.sin(t * Math.PI) * 0.42, lerp(0.09, 0.02, t), lerp(-0.31, 0.37, t));
+  }
+
   sitIn(vehicle, seat, dt, time) {
     this.position.copy(vehicle.position);
     this.velocity.set(0, 0, 0);
-    this.state = 'sit';
+    this.state = vehicle.pose;
     this.kite.visible = false;
-    posePerson(this.model, dt, { state: 'sit', time });
+    this.cheerTime = Math.max(0, this.cheerTime - dt);
+    posePerson(this.model, dt, { state: vehicle.pose, time, steer: vehicle.lean01 ?? 0, cheer: this.cheerTime });
     this.model.root.position.copy(seat).applyQuaternion(vehicle.model.quaternion).add(vehicle.model.position);
     this.model.root.quaternion.copy(vehicle.model.quaternion);
     this.yaw = vehicle.yaw;

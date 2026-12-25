@@ -29,10 +29,39 @@ function hullGeometry(length, width, depth) {
   return flat;
 }
 
+/** A point on the top edge of the big hull, stern -1 to bow 1. */
+function gunwale(side, u) {
+  const beam = Math.max(0.05, (1 - Math.abs(u) ** 2.6) * (u > 0 ? 1 : 0.9 + 0.1 * (1 + u)) + (u < 0 ? 0.25 * -u : 0));
+  return [side * 0.775 * Math.min(1, beam), 0.47 + Math.abs(u) ** 3 * (u > 0 ? 0.95 : 0.45) * 0.72, u * 3.3];
+}
+
+/** Paint and gear: a watchful eye on the bow, a rubbing strake, rope, crates, fenders and an oar. */
+function dressBoat(b, trim, motor) {
+  for (const s of [-1, 1]) {
+    b.ball(0.15, '#fffaf0', { x: s * 0.44, y: 0.42, z: 2.28, sx: 0.4, sy: 0.8, ry: s * -0.35, detail: 9, dark: 0 });
+    b.ball(0.075, '#1d2f45', { x: s * 0.5, y: 0.42, z: 2.3, sx: 0.4, ry: s * -0.35, detail: 7, dark: 0 });
+    for (let i = 0; i < 10; i++) b.beam(gunwale(s, i / 5 - 1), gunwale(s, (i + 1) / 5 - 1), 0.045, trim, { sides: 5 });
+    for (const z of [0.9, -0.7]) b.ball(0.13, '#e9d6a8', { x: s * 0.9, y: 0.24, z, sy: 1.5, detail: 8 });
+  }
+  b.torus(0.2, 0.045, '#e9d6a8', { y: 0.5, z: 1.55, rx: Math.PI / 2, segments: 12 });
+  b.beam([0.52, 0.52, 1.9], [0.5, 0.55, -1.2], 0.03, '#b98a58', { sides: 5 });
+  b.box(0.2, 0.03, 0.5, '#b98a58', { x: 0.52, y: 0.53, z: 2.1 });
+  if (!motor) return;
+  b.box(0.52, 0.36, 0.42, '#c79257', { x: -0.22, y: 0.44, z: 1.0, ry: 0.1 });
+  b.box(0.53, 0.37, 0.06, '#d8432f', { x: -0.22, y: 0.44, z: 1.0, ry: 0.1 });
+  // The tiller comes back to the courier's hand; the post flag flies from the stern.
+  b.beam([0.05, 0.98, -2.8], [0.42, 1.02, -1.72], 0.03, '#39424c', { sides: 5 });
+  b.box(0.34, 0.1, 0.38, '#ee5a36', { y: 1.12, z: -2.9 });
+  b.beam([-0.3, 0.6, -2.7], [-0.36, 2.5, -2.8], 0.025, '#e9d6a8', { sides: 5 });
+  b.box(0.02, 0.42, 0.72, '#2f6fa3', { x: -0.42, y: 2.02, z: -3.1 });
+  b.box(0.026, 0.14, 0.72, '#ffd45e', { x: -0.42, y: 2.16, z: -3.1 });
+}
+
 /** Any island boat: the courier's own, and the ones moored around town. */
 export function drawBoat(b, { hull, trim, canopy, motor = true }) {
   b.add(hullGeometry(6.6, 1.55, 0.72), hull, { y: -0.25, dark: 0.35 });
   b.add(hullGeometry(6.2, 1.36, 0.5), '#b98a58', { y: 0.02, dark: 0.1 });
+  dressBoat(b, trim, motor);
   b.beam([0, 1.08, 3.2], [0, 1.75, 3.75], 0.09, trim, { flat: 0.05 });
   b.beam([0, 0.75, -3.15], [0, 1.15, -3.5], 0.08, trim, { flat: 0.05 });
   for (const z of [1.5, 0.2, -1.3]) b.box(1.3, 0.07, 0.42, '#d9b07a', { y: 0.38, z });
@@ -77,6 +106,8 @@ export class Boat {
     this.power = 1;
     this.trail = [];
     this.up = new THREE.Vector3(0, 1, 0);
+    this.pose = 'sail';
+    this.lean01 = 0;
   }
 
   createWake() {
@@ -134,6 +165,7 @@ export class Boat {
     along -= along * Math.abs(along) * (7.4 / (top * top)) * this.power * dt + along * 0.1 * dt;
     across -= across * ease(1.7, dt);
     this.turning = lerp(this.turning, input ? -input.turn : 0, ease(3, dt));
+    this.lean01 = this.turning;
     this.yaw += this.turning * clamp(Math.abs(along) / 7, 0.12, 1) * 0.95 * Math.sign(along + 0.01) * dt;
     v.x = sin * along + cos * across;
     v.z = cos * along - sin * across;

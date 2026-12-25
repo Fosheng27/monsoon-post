@@ -1,37 +1,10 @@
 // The old lights: seven towers, their keepers' huts, and the beams that come back when a courier brings oil.
 import * as THREE from '../../vendor/three.module.min.js';
-import { TAU, clamp, ease, lerp } from '../core/mathTools.js';
+import { clamp, ease, lerp } from '../core/mathTools.js';
 import { glowTexture, materials } from '../core/materials.js';
 import { MeshBuilder } from '../core/meshBuilder.js';
+import { drawKeepersHut, drawTower } from './towerShapes.js';
 import { LIGHTHOUSES } from '../world/regions.js';
-
-function drawTower(b, spec, height) {
-  const r = height * 0.115;
-  b.tube(r * 1.7, r * 1.5, 3.2, '#a59a8c', { y: -2, sides: 14 });
-  const bands = 6;
-  for (let i = 0; i < bands; i++) {
-    const t0 = i / bands;
-    const t1 = (i + 1) / bands;
-    b.tube(lerp(r * 1.25, r * 0.78, t0), lerp(r * 1.25, r * 0.78, t1), height / bands, i % 2 ? spec.stripe : '#fff4de', { y: 1 + t0 * height, sides: 16, dark: 0.06 });
-  }
-  const top = height + 1;
-  b.tube(r * 1.25, r * 1.4, 0.5, '#3a3f49', { y: top, sides: 16 });
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * TAU;
-    b.beam([Math.cos(a) * r * 1.3, top + 0.5, Math.sin(a) * r * 1.3], [Math.cos(a) * r * 1.3, top + 1.6, Math.sin(a) * r * 1.3], 0.05, '#3a3f49', { sides: 4 });
-  }
-  b.torus(r * 1.3, 0.07, '#3a3f49', { y: top + 1.6, rx: Math.PI / 2 });
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * TAU;
-    b.beam([Math.cos(a) * r * 0.72, top + 0.4, Math.sin(a) * r * 0.72], [Math.cos(a) * r * 0.72, top + 3.6, Math.sin(a) * r * 0.72], 0.07, '#3a3f49', { sides: 4 });
-  }
-  b.cone(r * 1.05, 2.1, spec.stripe, { y: top + 3.5, sides: 12 });
-  b.ball(0.35, '#ffd45e', { y: top + 5.8 });
-  b.box(1.5, 2.5, 0.4, '#6b4430', { y: 0.6, z: r * 1.3 });
-  b.box(1.9, 0.3, 0.9, spec.stripe, { y: 3.1, z: r * 1.35 });
-  for (const [y, a] of [[0.32, 0.4], [0.55, 2.4], [0.78, 0.1]]) b.box(0.6, 1.1, 0.3, '#ffd27a', { y: y * height, x: Math.sin(a) * r * lerp(1.22, 0.8, y), z: Math.cos(a) * r * lerp(1.22, 0.8, y), ry: a, glow: 1.2 });
-  return top + 1.9;
-}
 
 function beamMaterial() {
   return new THREE.ShaderMaterial({
@@ -72,12 +45,7 @@ export class Lighthouses {
       const toward = Math.atan2(-spec.x, -spec.z);
       const b = new MeshBuilder();
       const lampY = drawTower(b, spec, height);
-      b.at(-7.5, 0, 0.5, 0.35, () => {
-        b.box(4.2, 3.6, 3.6, '#fff4de', { y: -1.2 });
-        b.roof(5.2, 1.6, 4.8, spec.stripe, { y: 2.4 });
-        b.box(1, 1.9, 0.1, '#6b4430', { y: 0.1, z: 1.8 });
-        b.box(0.9, 0.9, 0.1, '#ffd27a', { x: 1.3, y: 0.9, z: 1.8, glow: 1.2 });
-      });
+      b.at(-7.5, 0, 0.5, 0.35, () => drawKeepersHut(b, spec));
       const mesh = b.mesh(materials.solid);
       mesh.position.set(spec.x, spec.y, spec.z);
       mesh.rotation.y = toward;

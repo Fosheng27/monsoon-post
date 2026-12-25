@@ -1,6 +1,6 @@
 // Port Semaya: crooked lanes of painted houses, a night market, a post office and the first pier.
 import { seededRandom } from '../core/random.js';
-import { ROOFS, Site, WALLS, besideRoad, crates, findShore, house, lampPost, lanternString, offset, pier, signBoard, stall } from './houseKit.js';
+import { ROOFS, Site, WALLS, besideRoad, crates, findShore, house, lampPost, laundry, lanternString, offset, pier, signBoard, stall } from './houseKit.js';
 
 export function buildFishingTown(world) {
   const { roads, collision, field } = world;
@@ -45,7 +45,10 @@ export function buildFishingTown(world) {
     const z = centre.z + (random() - 0.5) * 220;
     if (field.sample(x, z) < 2 || field.slope(x, z, 4) > 0.3 || !collision.isClear(x, z, 5.4) || roads.nearestAnywhere(x, z).distance < 13) continue;
     if (Math.hypot(x + 520, z - 246) < 16) continue;
-    house(site, x, z, random() * 6.28, { w: 5.5 + random() * 2, d: 5 + random(), stilts: random() < 0.4 ? 1.4 : 0.4, wall: pick(WALLS), roof: pick(ROOFS) });
+    const turn = random() * 6.28;
+    house(site, x, z, turn, { w: 5.5 + random() * 2, d: 5 + random(), stilts: random() < 0.4 ? 1.4 : 0.4, wall: pick(WALLS), roof: pick(ROOFS) });
+    const yard = offset(x, z, turn, 6.5, 0);
+    if (i % 2 && collision.isClear(yard.x, yard.z, 2) && roads.nearestAnywhere(yard.x, yard.z).distance > 7) laundry(site, yard.x, yard.z, turn + Math.PI / 2, i);
   }
 
   const shore = findShore(field, -560, 300, -0.12, 1);

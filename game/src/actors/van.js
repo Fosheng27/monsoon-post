@@ -11,8 +11,9 @@ export class Van {
   constructor(scene, collision, water) {
     this.collision = collision;
     this.water = water;
-    const { root, body, wheels, parcels } = createVanModel();
-    Object.assign(this, { model: root, body, wheels, parcels });
+    const { root, body, wheels, parcels, wheelRing, brakes } = createVanModel();
+    Object.assign(this, { model: root, body, wheels, parcels, wheelRing, brakes });
+    this.pose = 'drive';
     scene.add(root);
     this.headlight = new THREE.SpotLight('#ffe9bf', 0, 70, 0.62, 0.55, 1.1);
     this.headlight.position.set(0, 1, 1.9);
@@ -21,7 +22,7 @@ export class Van {
     this.position = new THREE.Vector3();
     this.velocity = new THREE.Vector3();
     this.up = new THREE.Vector3(0, 1, 0);
-    this.seat = new THREE.Vector3(-0.42, 0.28, 0.42);
+    this.seat = new THREE.Vector3(-0.42, 0.06, 0.4);
     this.yaw = 0;
     this.steer = 0;
     this.throttle = 0;
@@ -33,6 +34,9 @@ export class Van {
     this.grounded = true;
     this.onBump = null;
     this.radius = 0.92;
+    /** Seconds spent pushing against something, and which way the nose is being helped round. */
+    this.blocked = 0;
+    this.onStranded = null;
   }
 
   place(x, z, yaw) {
@@ -70,12 +74,14 @@ export class Van {
     let across = v.x * cos - v.z * sin;
     const near = this.collision.roads.nearest(p.x, p.z);
     this.onRoad = !!near && near.distance < near.road.halfWidth + 1.6;
+    this.onDirt = this.onRoad && !!near.road.dirt;
     const hold = this.onRoad ? (near.road.dirt ? 0.85 : 1) : 0.5 + this.offroadGrip * 0.32;
     const topSpeed = 24.5 * this.power * lerp(0.42, 1, hold);
 
     const wantSteer = input ? -input.turn : 0;
-    const lock = lerp(0.62, 0.075, clamp(Math.abs(along) / 27) ** 0.62);
-    this.steer += (wantSteer * lock - this.steer) * ease(wantSteer ? 5.5 : 8, dt);
+    // Slow means nimble: nearly full lock at walking pace, a gentle hand at speed.
+    const lock = lerp(0.78, 0.075, clamp(Math.abs(along) / 27) ** 0.72);
+    this.steer += (wantSteer * lock - this.steer) * ease(wantSteer ? lerp(9, 5, clamp(Math.abs(along) / 14)) : 9, dt);
 
     if (this.grounded) {
       const slopePull = GRAVITY * 0.62 * (this.up.x * sin + this.up.z * cos);
@@ -101,9 +107,11 @@ export class Van {
     v.z = vz;
     const newAlong = v.x * s2 + v.z * c2;
     this.throttle = lerp(this.throttle, gas, ease(6, dt));
+    this.braking = !!input && ((gas !== 0 && gas * along < -0.6) || (input.held.has('Space') && Math.abs(along) > 0.5));
     p.x += v.x * dt;
     p.z += v.z * dt;
     this.collide(s2, c2);
+    this.helpFree(dt, input, s2, c2);
     this.standOnWheels(dt, s2, c2);
     this.rockBody(dt, (newAlong - (this.lastAlong ?? newAlong)) / dt, this.grounded ? this.steer * newAlong * Math.abs(newAlong) * 0.05 : 0);
     this.lastAlong = newAlong;
@@ -120,12 +128,49 @@ export class Van {
       this.position.z += probe.z - before.z;
       const into = this.velocity.x * hit.nx + this.velocity.z * hit.nz;
       if (into < 0) {
-        this.velocity.x -= into * hit.nx * 1.25;
-        this.velocity.z -= into * hit.nz * 1.25;
-        this.yaw += (cos * hit.nx - sin * hit.nz) * Math.sign(reach) * Math.min(0.05, -into * 0.008);
+        // Lose only the speed that goes into the wall, and let the nose slide along it.
+        this.velocity.x -= into * hit.nx * 1.08;
+        this.velocity.z -= into * hit.nz * 1.08;
+        const glance = cos * hit.nx - sin * hit.nz;
+        this.yaw += glance * Math.sign(reach) * Math.min(0.06, 0.004 - into * 0.012);
         if (into < -2.5) this.onBump?.(-into);
       }
     }
+  }
+
+  /**
+   * Nose against a wall with the pedal down: ease back and swing toward the way out, as a driver would.
+   * If nothing helps for a few seconds, ask to be put back on the road.
+   */
+  helpFree(dt, input, sin, cos) {
+    const p = this.position;
+    const pushing = input && input.drive !== 0 && this.grounded;
+    const from = (this.lastFree ??= { x: p.x, z: p.z });
+    if (!pushing || Math.hypot(p.x - from.x, p.z - from.z) > 2.2) {
+      this.lastFree = { x: p.x, z: p.z };
+      this.blocked = 0;
+      return;
+    }
+    this.blocked += dt;
+    if (this.blocked < 0.7) return;
+    const way = Math.sign(input.drive);
+    const closed = (turn) => {
+      const [s, c] = [Math.sin(this.yaw + turn), Math.cos(this.yaw + turn)];
+      const probe = { x: p.x + s * 2.1 * way, y: p.y + 0.3, z: p.z + c * 2.1 * way };
+      return this.collision.resolve(probe, 0.95, 1.6)?.depth ?? 0;
+    };
+    if (this.blocked < 4.5) {
+      if (closed(0) > 0.02) {
+        this.wayOut ??= input.turn ? -Math.sign(input.turn) * way : closed(0.7) <= closed(-0.7) ? 1 : -1;
+        this.yaw += this.wayOut * 1.5 * dt;
+        p.x -= sin * way * 1.7 * dt;
+        p.z -= cos * way * 1.7 * dt;
+      } else this.wayOut = null;
+      return;
+    }
+    this.blocked = 0;
+    this.wayOut = null;
+    this.onStranded?.();
   }
 
   standOnWheels(dt, sin, cos) {
@@ -137,6 +182,9 @@ export class Van {
     const bl = ground(-WHEELBASE / 2, -TRACK / 2);
     const br = ground(-WHEELBASE / 2, TRACK / 2);
     const floor = (fl + fr + bl + br) / 4;
+    // What is left when a flat body stands on four uneven points: each wheel reaches for its own ground.
+    const twist = (fl - fr - bl + br) / 4;
+    this.travel = [twist, -twist, -twist, twist];
     const pitch = (bl + br - fl - fr) / 2 / WHEELBASE;
     const roll = (fl + bl - fr - br) / 2 / TRACK;
     v.y -= GRAVITY * dt;
@@ -163,9 +211,9 @@ export class Van {
   rockBody(dt, accel, sideways) {
     const l = this.lean;
     const spring = (value, speed, target, stiffness, damping) => speed + ((target - value) * stiffness - speed * damping) * dt;
-    l.pitchV = spring(l.pitch, l.pitchV, clamp(-accel * 0.0062, -0.09, 0.09), 90, 9);
+    l.pitchV = spring(l.pitch, l.pitchV, clamp(-accel * 0.0078, -0.1, 0.1), 84, 8);
     l.pitch += l.pitchV * dt;
-    l.rollV = spring(l.roll, l.rollV, clamp(sideways * 0.03, -0.13, 0.13), 70, 8);
+    l.rollV = spring(l.roll, l.rollV, clamp(sideways * 0.036, -0.15, 0.15), 66, 7.4);
     l.roll += l.rollV * dt;
     const rough = !this.onRoad && this.grounded ? Math.sin(this.wheelTurn * 3.1) * Math.min(Math.abs(this.speed), 12) * 0.05 : 0;
     l.yV = spring(l.y, l.yV + rough * dt * 12, 0, 130, 10);
@@ -181,10 +229,14 @@ export class Van {
     m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, this.up, forward));
     this.body.rotation.set(this.lean.pitch, 0, this.lean.roll);
     this.body.position.y = this.lean.y + 0.02;
-    for (const w of this.wheels) {
+    this.brakes.visible = this.braking;
+    this.wheelRing.rotation.z = lerp(this.wheelRing.rotation.z, this.steer * -3.4, ease(14, dt));
+    this.lean01 = clamp(this.steer / 0.5, -1, 1);
+    this.wheels.forEach((w, i) => {
+      w.steer.position.y = lerp(w.steer.position.y, 0.37 + clamp((this.travel?.[i] ?? 0) - this.lean.y * 0.25, -0.12, 0.12), ease(18, dt));
       if (w.z > 0) w.steer.rotation.y = lerp(w.steer.rotation.y, this.steer * 1.2, ease(20, dt));
       w.spin.rotation.x = this.wheelTurn ?? 0;
-    }
+    });
   }
 
   showParcels(count) {

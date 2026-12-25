@@ -20,6 +20,7 @@ import { Lightkeeping } from './quests/lightkeeping.js';
 import { Navigation } from './quests/navigation.js';
 import { nextStep } from './quests/nextStep.js';
 import { PostService } from './quests/postService.js';
+import { Surprises } from './quests/surprises.js';
 import { StoryEnding } from './quests/storyEnding.js';
 import { Workshop } from './quests/workshop.js';
 import { DialogBox } from './ui/dialogBox.js';
@@ -29,6 +30,7 @@ import { fitInterface } from './ui/interfaceScale.js';
 import { IntroCards } from './ui/introCards.js';
 import { paintChart } from './ui/mapPainter.js';
 import { Menus } from './ui/menus.js';
+import { Celebration } from './world/celebration.js';
 import { DAY_SECONDS, DayNight } from './world/dayNight.js';
 import { buildIslandWorld } from './world/islandWorld.js';
 import { regionAt } from './world/regions.js';
@@ -97,6 +99,7 @@ export class Game {
     this.fireflies = new Fireflies(scene, this.field);
     this.traffic = new IslandTraffic(world);
     this.dust = new DustAndSpray(scene);
+    this.celebration = new Celebration(scene);
     this.mode = 'foot';
   }
 
@@ -114,15 +117,25 @@ export class Game {
     this.ending = new StoryEnding(this);
     this.travel = new Travel(this);
     this.navigation = new Navigation(this);
+    this.surprises = new Surprises(this);
     this.interactions = new Interactions(this);
     this.firstRound = new FirstRound(this);
     this.hints = new GentleHints(this);
     this.step = { id: '', text: '' };
-    this.player.onStep = (p, speed) => this.audio.footstep(speed, this.field.sample(p.x, p.z) < 0.2);
+    this.player.onStep = (p, speed) => {
+      const surface = this.surfaceAt(p);
+      this.audio.footstep(speed, surface);
+      if (speed > 6 && surface !== 'wood') this.dust.step(p, surface);
+    };
     this.player.onLand = (speed) => {
       if (speed < 5) return;
       this.audio.thud(speed * 0.5);
+      this.chase.dip = Math.min(0.5, speed * 0.035);
       this.dust.land(this.player.position);
+    };
+    this.van.onStranded = () => {
+      this.travel.putVanOnRoad(this.van.position.x, this.van.position.z);
+      this.ui.hud.toast('Wedged tight. A few islanders pushed you back onto the road', 'good');
     };
     this.van.onBump = (force) => {
       this.audio.thud(force);
@@ -140,9 +153,19 @@ export class Game {
     return this.mode === 'foot' ? this.player : this.ride;
   }
 
+  /** What is underfoot: water, wood, road, sand, leaves or grass. */
+  surfaceAt({ x, y, z }) {
+    const ground = this.field.sample(x, z);
+    if (y - ground > 0.3) return 'wood';
+    if (ground < 0.2) return 'water';
+    const near = this.roads.nearest(x, z);
+    if (near && near.distance < near.road.halfWidth) return near.road.dirt ? 'sand' : 'road';
+    return ground < 3 ? 'sand' : 'grass';
+  }
+
   /** True while a panel or a scene has the player's attention. */
   get busy() {
-    return this.ui.dialog.isOpen || this.ui.map.isOpen || this.ui.menus.isPaused || !!this.lights.scene;
+    return this.ui.dialog.isOpen || this.ui.map.isOpen || this.ui.menus.isPaused || !!this.lights.scene || this.surprises.lookouts.looking;
   }
 
   // ---- journeys and saving ----
@@ -175,6 +198,7 @@ export class Game {
     this.applyUpgrades();
     this.afterBagChange();
     this.navigation.timer = 0;
+    this.surprises.reset();
   }
 
   /** teach: false leaves out the first-round lessons. */
@@ -331,16 +355,19 @@ export class Game {
 
   readShortcuts() {
     const { input, ui } = this;
-    if (input.hit('KeyM') && !ui.dialog.isOpen && !ui.menus.isPaused && !this.lights.scene) ui.map.toggle();
+    if (input.hit('KeyM') && !ui.dialog.isOpen && !ui.menus.isPaused && !this.lights.scene && !this.surprises.lookouts.looking) ui.map.toggle();
     else if (input.hit('Escape')) {
       if (ui.map.isOpen) ui.map.toggle(false);
-      else if (!ui.dialog.isOpen && !this.lights.scene) ui.menus.togglePause();
+      else if (!ui.dialog.isOpen && !this.lights.scene && !this.surprises.lookouts.looking) ui.menus.togglePause();
     }
     if (this.busy) return;
     if (input.hit('Tab')) this.navigation.cycle();
     if (input.hit('KeyT')) this.hints.show();
     if (input.hit('KeyV')) this.travel.callVan();
-    if (input.hit('KeyH') && this.mode !== 'foot') this.audio.chime('horn');
+    if (input.hit('KeyH') && this.mode !== 'foot') {
+      this.audio.chime('horn');
+      this.surprises.honk();
+    }
   }
 
   advance(dt) {
@@ -354,17 +381,21 @@ export class Game {
       van.power = this.enginePower * (1 - (this.post.load ?? 0) * 0.13);
       van.update(step, this.mode === 'van' ? control : null, this.day.night);
       boat.update(step, this.mode === 'boat' ? control : null);
+      player.inHands = this.nearCounter(9);
       if (this.mode === 'foot') player.update(step, control, this.chase.yaw, this.time);
       else player.sitIn(this.ride, this.ride.seat, step, this.time);
       this.traffic.update(step, van, this.body.position);
-      this.islanders.update(step, this.time, this.body.position);
+      this.islanders.update(step, this.time, this.body.position, van);
       this.travel.update(step);
       this.dust.update(step, this);
     }
     this.lights.update(dt);
+    this.celebration.update(step, this.weather.now.wind);
     if (this.playing) {
       if (control) this.interactions.update(control);
       this.post.update(step);
+      this.post.frameTalk();
+      if (step > 0) this.surprises.update(step);
       this.discoveries.update(this);
       this.navigation.update(dt);
       this.firstRound.update();
@@ -376,7 +407,7 @@ export class Game {
     } else this.navigation.guide.hide();
     this.world.floats.update(this, this.time);
     const mode = this.mode === 'foot' && player.state === 'glide' ? 'glide' : this.mode;
-    this.chase.update(dt, control, { mode, position: this.body.position, heading: this.body.yaw, speed: this.body.speed });
+    this.chase.update(dt, control, { mode, position: this.body.position, heading: this.body.yaw, speed: this.body.speed, van: this.mode === 'van' ? null : van.position });
     this.player.model.root.visible = this.mode !== 'foot' || !this.chase.crowded;
     this.showWorld(dt, journey);
     this.audio.update(dt, this);
@@ -398,6 +429,11 @@ export class Game {
     }
   }
 
+  nearCounter(reach) {
+    const p = this.player.position;
+    return Object.values(this.world.spots).some((s) => Math.hypot(s.x - p.x, s.z - p.z) < reach);
+  }
+
   greetRegion() {
     const { x, z } = this.body.position;
     const region = regionAt(x, z);
@@ -410,7 +446,7 @@ export class Game {
     const { world, camera, weather, day } = this;
     const closeness = monsoonCloseness(journey);
     weather.update(dt, journey.day, journey.hour, closeness, this.sky, (near) => this.audio.thunder(near));
-    day.update(journey.hour, weather.now.gloom, this.body.position, this.sky);
+    day.update(this.lights.skyHour(journey.hour), weather.now.gloom, this.body.position, this.sky);
     world.water.update(camera.position, weather.swell, day.light);
     world.terrain.update(camera.position);
     world.vegetation.update(camera.position);

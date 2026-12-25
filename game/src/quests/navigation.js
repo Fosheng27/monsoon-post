@@ -102,6 +102,8 @@ export class Navigation {
         if (walking && Math.hypot(boat.x - dock.x, boat.z - dock.z) < 30 && near(leg) < LONG_WALK) return { x: boat.x, z: boat.z, kind: 'boat', name: 'Mail boat' };
       }
     }
+    // Landed on a beach instead of the jetty: the boat right there will do.
+    if (walking && cutOff && leg.kind === 'dock' && near(game.boat.position) < Math.min(90, near(leg))) return { x: game.boat.position.x, z: game.boat.position.z, kind: 'boat', name: 'Mail boat' };
     if (!walking || cutOff || near(leg) < LONG_WALK) return leg;
     const van = game.van.position;
     if (near(van) < Math.min(VAN_IN_REACH, near(leg))) return { x: van.x, z: van.z, kind: 'van', name: 'Mail van' };

@@ -126,7 +126,7 @@ export class IslandTraffic {
       drawTruck(b, paint, load);
       const mesh = b.mesh(materials.solid);
       world.scene.add(mesh);
-      return { mesh, at: (i / 5) * this.lane.length + 40, speed: 0, way: i % 2 ? 1 : -1, x: 0, z: 0, yaw: 0 };
+      return { mesh, at: (i / 5) * this.lane.length + 40, speed: 0, held: 0, aside: 0, way: i % 2 ? 1 : -1, x: 0, z: 0, yaw: 0 };
     });
   }
 
@@ -141,14 +141,18 @@ export class IslandTraffic {
       const next = t.way > 0 ? q : p;
       const yaw = Math.atan2(next.x - base.x, next.z - base.z);
       t.yaw = turnToward(t.yaw, yaw, ease(6, dt));
-      t.x = base.x + (next.x - base.x) * f - Math.cos(yaw) * 1.8;
-      t.z = base.z + (next.z - base.z) * f + Math.sin(yaw) * 1.8;
+      t.x = base.x + (next.x - base.x) * f - Math.cos(yaw) * (1.8 + t.aside * 2.7);
+      t.z = base.z + (next.z - base.z) * f + Math.sin(yaw) * (1.8 + t.aside * 2.7);
       const blocked = [van.position, body].some((o) => {
         const ahead = (o.x - t.x) * Math.sin(yaw) + (o.z - t.z) * Math.cos(yaw);
         const side = (o.x - t.x) * Math.cos(yaw) - (o.z - t.z) * Math.sin(yaw);
-        return ahead > 0 && ahead < 12 && Math.abs(side) < 2.2;
+        return ahead > 0 && ahead < 12 && Math.abs(side) < 2.4;
       });
-      t.speed += ((blocked ? 0 : 13) - t.speed) * ease(blocked ? 4 : 0.8, dt);
+      // Nose to nose for a moment: the truck gives way, pulls onto the verge and creeps past.
+      t.held = blocked ? t.held + dt : Math.max(0, t.held - dt * 0.5);
+      t.aside += ((t.held > 0.8 ? 1 : 0) - t.aside) * ease(1.6, dt);
+      const pace = !blocked ? 13 : t.aside > 0.75 ? 3.5 : 0;
+      t.speed += (pace - t.speed) * ease(blocked ? 4 : 0.8, dt);
       t.at += (t.way * t.speed * dt) / 4;
       const y = this.world.collision.groundAt(t.x, t.z, 1e5);
       const lift = this.world.collision.groundAt(t.x + Math.sin(yaw) * 1.5, t.z + Math.cos(yaw) * 1.5, 1e5) - this.world.collision.groundAt(t.x - Math.sin(yaw) * 1.5, t.z - Math.cos(yaw) * 1.5, 1e5);

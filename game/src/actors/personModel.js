@@ -1,184 +1,255 @@
-// A jointed low-poly person: the courier, and every islander, from the same tailor.
+// The tailor: builds the courier and every islander from one body, with their own face, hair, hat, clothes and tools.
 import * as THREE from '../../vendor/three.module.min.js';
-import { ease, lerp } from '../core/mathTools.js';
-import { materials } from '../core/materials.js';
-import { MeshBuilder } from '../core/meshBuilder.js';
+import { joinParts, joint } from './personRig.js';
 
-const part = (draw) => {
-  const b = new MeshBuilder();
-  draw(b);
-  return b.mesh(materials.solid);
-};
-
-function joint(parent, x, y, z, draw) {
-  const g = new THREE.Group();
-  g.position.set(x, y, z);
-  if (draw) g.add(part(draw));
-  parent.add(g);
-  return g;
-}
-
-/** Fuse every part into one skinned mesh, each joint acting as a bone: one draw call for a whole person. */
-function joinParts(root) {
-  const parts = [];
-  root.traverse((o) => o.isMesh && parts.push(o));
-  const merged = { position: [], normal: [], color: [], extra: [] };
-  const [index, skinIndex, skinWeight, bones] = [[], [], [], []];
-  for (const mesh of parts) {
-    const first = merged.position.length / 3;
-    const { attributes } = mesh.geometry;
-    for (const name in merged) for (const v of attributes[name].array) merged[name].push(v);
-    for (const i of mesh.geometry.index.array) index.push(first + i);
-    for (let i = 0; i < attributes.position.count; i++) {
-      skinIndex.push(bones.length, 0, 0, 0);
-      skinWeight.push(1, 0, 0, 0);
-    }
-    bones.push(mesh.parent);
-    mesh.removeFromParent();
-    mesh.geometry.dispose();
-  }
-  const g = new THREE.BufferGeometry();
-  for (const name in merged) g.setAttribute(name, new THREE.Float32BufferAttribute(merged[name], name === 'extra' ? 2 : 3));
-  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndex, 4));
-  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeight, 4));
-  g.setIndex(index);
-  const skin = new THREE.SkinnedMesh(g, materials.solid);
-  skin.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.7);
-  skin.castShadow = skin.receiveShadow = true;
-  root.add(skin);
-  skin.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
-  return skin;
-}
+/** A smooth turned shape from [radius, height] pairs. */
+const turned = (profile, sides = 14) => new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), sides);
+const DARK = '#23232c';
 
 const HATS = {
   courier: (b, c) => {
-    b.ball(0.185, c, { y: 0.27, sy: 0.62, dark: 0.05 });
-    b.tube(0.188, 0.188, 0.05, '#23446b', { y: 0.245, sides: 14 });
-    b.box(0.25, 0.025, 0.17, '#23446b', { y: 0.245, z: 0.2, rx: 0.2 });
-    b.box(0.07, 0.07, 0.02, '#ffd45e', { y: 0.285, z: 0.175, rx: -0.3 });
+    b.add(turned([[0.205, 0], [0.225, 0.05], [0.235, 0.1], [0.19, 0.15], [0.02, 0.165]], 16), c, { y: 0.255, z: -0.02, rx: -0.08, dark: 0.12 });
+    b.tube(0.212, 0.212, 0.05, '#1f3f62', { y: 0.235, z: -0.02, rx: -0.08, sides: 16 });
+    b.ball(0.17, '#1f3f62', { y: 0.238, z: 0.15, sy: 0.1, sz: 0.8, rx: 0.2 });
+    b.ball(0.04, '#ffd45e', { y: 0.315, z: 0.2, sz: 0.4, detail: 8 });
   },
   straw: (b, c) => {
-    b.cone(0.4, 0.2, c, { y: 0.25, sides: 14 });
+    b.cone(0.44, 0.24, c, { y: 0.24, sides: 16, dark: 0.3 });
+    b.tube(0.2, 0.2, 0.03, '#a8432f', { y: 0.29, sides: 14 });
+  },
+  sun: (b, c) => {
+    b.tube(0.37, 0.36, 0.025, c, { y: 0.27, sides: 18 });
+    b.ball(0.2, c, { y: 0.29, sy: 0.72 });
+    b.tube(0.206, 0.2, 0.05, '#d9483b', { y: 0.295, sides: 16 });
   },
   scarf: (b, c) => {
-    b.ball(0.195, c, { y: 0.2, z: -0.02, sy: 0.95, dark: 0.1 });
+    b.ball(0.222, c, { y: 0.2, z: -0.035, sy: 0.98, dark: 0.15 });
+    b.ball(0.06, c, { y: 0.1, z: -0.23, sy: 1.4 });
   },
-  band: (b, c) => b.tube(0.178, 0.178, 0.05, c, { y: 0.21, sides: 14 }),
+  band: (b, c) => b.tube(0.212, 0.212, 0.05, c, { y: 0.235, z: -0.012, sides: 16 }),
+  cap: (b, c) => {
+    b.ball(0.218, c, { y: 0.245, z: -0.015, sy: 0.72, dark: 0.1 });
+    b.ball(0.14, c, { y: 0.255, z: 0.19, sy: 0.14, sz: 1.05, rx: 0.12 });
+  },
+  hard: (b, c) => {
+    b.ball(0.225, c, { y: 0.25, z: -0.01, sy: 0.8 });
+    b.tube(0.25, 0.25, 0.02, c, { y: 0.25, sides: 16 });
+    b.box(0.05, 0.05, 0.4, '#fff6e4', { y: 0.4, z: -0.01 });
+  },
+  wool: (b, c) => {
+    b.ball(0.222, c, { y: 0.23, z: -0.02, sy: 0.95 });
+    b.tube(0.226, 0.226, 0.06, '#fff1d2', { y: 0.21, z: -0.015, sides: 16 });
+    b.ball(0.055, '#fff1d2', { y: 0.46, z: -0.02, detail: 7 });
+  },
 };
 
-/** look: { skin, coat, legs, boots, hair, hat, hatColor, scarf, bag, size } */
+const HAIR = {
+  short: () => {},
+  bun: (b, c) => b.ball(0.095, c, { y: 0.24, z: -0.245 }),
+  tail: (b, c) => {
+    b.ball(0.06, c, { y: 0.24, z: -0.22, detail: 8 });
+    b.ball(0.075, c, { y: 0.1, z: -0.27, sy: 2, detail: 9 });
+  },
+  long: (b, c) => {
+    b.ball(0.19, c, { y: 0.07, z: -0.09, sy: 1.25, sz: 0.75 });
+  },
+  curly: (b, c) => {
+    for (let i = 0; i < 9; i++) b.ball(0.085, c, { x: Math.sin(i * 0.7 - 2.8) * 0.18, y: 0.2 + (i % 3) * 0.08, z: -0.06 - Math.abs(Math.cos(i * 0.7 - 2.8)) * 0.12, detail: 7 });
+  },
+};
+
+function drawHead(b, look) {
+  const { skin, hair } = look;
+  b.tube(0.066, 0.072, 0.14, skin, { y: -0.06, sides: 10 });
+  b.ball(0.192, skin, { y: 0.17, sy: 1.02, sz: 0.98, detail: 16, dark: 0.1 });
+  b.ball(0.13, skin, { y: 0.075, z: 0.045, sy: 0.72, detail: 12, dark: 0 });
+  if (look.style !== 'bald') {
+    b.ball(0.204, hair, { y: 0.2, z: -0.034, detail: 14, dark: 0.15 });
+    // A side parting across the forehead.
+    b.ball(0.12, hair, { x: -0.07, y: 0.308, z: 0.095, sy: 0.42, sz: 0.62, rz: 0.3, detail: 9 });
+    b.ball(0.1, hair, { x: 0.09, y: 0.305, z: 0.09, sy: 0.4, sz: 0.62, rz: -0.35, detail: 9 });
+    for (const s of [-1, 1]) b.ball(0.045, hair, { x: s * 0.184, y: 0.2, z: 0.04, sy: 1.7, sx: 0.45, detail: 7 });
+  }
+  (HAIR[look.style] ?? HAIR.short)(b, hair);
+  for (const s of [-1, 1]) {
+    b.ball(0.045, skin, { x: s * 0.194, y: 0.155, z: 0, sx: 0.5, detail: 8 });
+    b.ball(0.043, '#fffaf0', { x: s * 0.071, y: 0.182, z: 0.162, sy: 1.18, sz: 0.5, detail: 10, dark: 0 });
+    b.ball(0.027, DARK, { x: s * 0.069, y: 0.18, z: 0.18, sy: 1.25, sz: 0.45, detail: 9, dark: 0 });
+    b.ball(0.009, '#ffffff', { x: s * 0.069 + 0.011, y: 0.194, z: 0.193, detail: 5, dark: 0 });
+    b.box(0.075, 0.016, 0.02, look.style === 'bald' ? '#6b625c' : hair, { x: s * 0.074, y: 0.245, z: 0.176, rz: s * -0.12, dark: 0 });
+    b.ball(0.034, '#e5806c', { x: s * 0.112, y: 0.11, z: 0.142, sz: 0.3, sy: 0.62, detail: 8, dark: 0 });
+  }
+  b.ball(0.028, skin, { y: 0.135, z: 0.196, sy: 0.9, detail: 8, dark: 0 });
+  // A small smile: three short strokes.
+  b.beam([-0.045, 0.082, 0.172], [-0.018, 0.069, 0.183], 0.008, '#8e3a37', { sides: 4 });
+  b.beam([-0.018, 0.069, 0.183], [0.018, 0.069, 0.183], 0.008, '#8e3a37', { sides: 4 });
+  b.beam([0.018, 0.069, 0.183], [0.045, 0.082, 0.172], 0.008, '#8e3a37', { sides: 4 });
+  if (look.beard) {
+    b.ball(0.135, hair, { y: 0.045, z: 0.07, sy: 0.85, sz: 0.82, detail: 10 });
+    b.ball(0.05, hair, { x: -0.035, y: 0.1, z: 0.178, sy: 0.4, sz: 0.5, rz: 0.25, detail: 7 });
+    b.ball(0.05, hair, { x: 0.035, y: 0.1, z: 0.178, sy: 0.4, sz: 0.5, rz: -0.25, detail: 7 });
+  }
+  if (look.glasses) {
+    for (const s of [-1, 1]) {
+      b.torus(0.052, 0.008, '#3a3036', { x: s * 0.072, y: 0.18, z: 0.196, segments: 12, sides: 4 });
+      b.beam([s * 0.124, 0.185, 0.19], [s * 0.19, 0.19, 0.02], 0.007, '#3a3036', { sides: 4 });
+    }
+    b.beam([-0.022, 0.185, 0.2], [0.022, 0.185, 0.2], 0.007, '#3a3036', { sides: 4 });
+  }
+  HATS[look.hat]?.(b, look.hatColor);
+}
+
+const oval = { sz: 0.74 };
+
+function drawTorso(b, look) {
+  const { coat, trim = '#f3e4c0' } = look;
+  if (look.outfit === 'dress') b.add(turned([[0.33, -0.44], [0.27, -0.2], [0.185, 0.08], [0.215, 0.3], [0.215, 0.42], [0.13, 0.52], [0.06, 0.55]]), coat, { ...oval, sz: 0.82, dark: 0.28 });
+  else b.add(turned([[0.238, -0.09], [0.232, -0.03], [0.2, 0.08], [0.226, 0.28], [0.226, 0.4], [0.15, 0.5], [0.066, 0.55]]), coat, { ...oval, dark: 0.26 });
+  b.ball(0.215, coat, { y: 0.43, sx: 1.12, sy: 0.42, sz: 0.62, dark: 0 });
+  if (look.outfit === 'apron') {
+    b.box(0.3, 0.62, 0.02, trim, { y: -0.3, z: 0.19, rx: -0.04 });
+    b.box(0.17, 0.09, 0.02, look.coat, { y: -0.05, z: 0.21 });
+    b.tube(0.212, 0.212, 0.03, trim, { ...oval, y: 0.06 });
+  } else if (look.outfit === 'vest') {
+    for (const s of [-1, 1]) b.box(0.13, 0.5, 0.03, trim, { x: s * 0.1, y: -0.1, z: 0.158, rz: s * 0.05 });
+    b.box(0.34, 0.5, 0.03, trim, { y: -0.1, z: -0.168 });
+  } else if (look.outfit === 'jacket') {
+    b.tube(0.243, 0.243, 0.045, trim, { ...oval, y: -0.1, sides: 16 });
+    b.box(0.026, 0.51, 0.014, trim, { y: -0.07, z: 0.166, rx: 0.02, dark: 0 });
+    for (const s of [-1, 1]) {
+      b.box(0.115, 0.1, 0.03, coat, { x: s * 0.125, y: -0.03, z: 0.15, rz: s * 0.05, dark: 0.45 });
+      b.box(0.125, 0.035, 0.036, trim, { x: s * 0.125, y: 0.06, z: 0.15, rz: s * 0.05 });
+      b.box(0.1, 0.085, 0.035, trim, { x: s * 0.065, y: 0.44, z: 0.115, rz: s * -0.62, rx: -0.5 });
+    }
+    for (const y of [0.1, 0.22, 0.33]) b.ball(0.016, '#7a4526', { x: 0.035, y, z: 0.168, detail: 6 });
+    // The yoke across the back, with the post-horn badge.
+    b.box(0.31, 0.03, 0.02, trim, { y: 0.29, z: -0.166 });
+  } else {
+    b.tube(0.242, 0.242, 0.03, trim, { ...oval, y: -0.09, sides: 14 });
+    for (const y of [0.12, 0.26]) b.ball(0.014, '#f7efd8', { y, z: 0.163, detail: 5 });
+  }
+  if (look.belt) b.tube(0.215, 0.215, 0.04, look.belt, { ...oval, y: 0.02 });
+  if (look.scarf) {
+    b.torus(0.112, 0.052, look.scarf, { y: 0.535, rx: Math.PI / 2, sides: 8 });
+    b.ball(0.05, look.scarf, { x: 0.06, y: 0.5, z: 0.13, detail: 7 });
+  }
+  if (look.bag) drawSatchel(b, look.bag);
+}
+
+/** The mail satchel: strap over one shoulder, big flap, buckles, and a letter that never quite fits. */
+function drawSatchel(b, leather) {
+  const strap = '#6d3d22';
+  b.beam([-0.13, 0.52, 0.03], [0.03, 0.27, 0.175], 0.03, strap, { sides: 4, flat: 0.014 });
+  b.beam([0.03, 0.27, 0.175], [0.25, 0.0, 0.1], 0.03, strap, { sides: 4, flat: 0.014 });
+  b.beam([-0.13, 0.52, -0.03], [0.05, 0.24, -0.185], 0.03, strap, { sides: 4, flat: 0.014 });
+  b.beam([0.05, 0.24, -0.185], [0.25, 0.0, -0.1], 0.03, strap, { sides: 4, flat: 0.014 });
+  b.box(0.13, 0.25, 0.35, leather, { x: 0.305, y: -0.25, rz: 0.06, dark: 0.3 });
+  b.box(0.15, 0.15, 0.365, '#a8602f', { x: 0.31, y: -0.12, rz: 0.06 });
+  b.box(0.1, 0.12, 0.2, '#fff6e4', { x: 0.29, y: -0.02, z: 0.03, rx: 0.12 });
+  for (const z of [-0.1, 0.1]) {
+    b.box(0.016, 0.13, 0.03, strap, { x: 0.392, y: -0.18, z });
+    b.box(0.02, 0.035, 0.045, '#ffd45e', { x: 0.394, y: -0.17, z });
+  }
+}
+
+/** What an islander works with, held in the right hand. */
+const TOOLS = {
+  broom: (b) => {
+    b.beam([0, 0.55, 0.05], [0, -0.75, 0.05], 0.018, '#b98a58');
+    b.cone(0.13, 0.32, '#d9bf74', { y: -1.02, z: 0.05, sides: 8 });
+  },
+  rake: (b) => {
+    b.beam([0, 0.6, 0.05], [0, -0.8, 0.05], 0.018, '#b98a58');
+    b.box(0.36, 0.04, 0.04, '#8b6c4b', { y: -0.84, z: 0.05 });
+    for (let i = 0; i < 5; i++) b.box(0.02, 0.1, 0.02, '#8b6c4b', { x: i * 0.08 - 0.16, y: -0.93, z: 0.05 });
+  },
+  hammer: (b) => {
+    b.beam([0, -0.29, -0.04], [0, -0.29, 0.26], 0.016, '#b98a58');
+    b.box(0.06, 0.15, 0.07, '#4a525c', { y: -0.37, z: 0.26 });
+  },
+  rod: (b) => {
+    b.beam([0, -0.29, -0.15], [0, 0.35, 1.7], 0.014, '#8b6c4b', { sides: 4 });
+    b.beam([0, 0.35, 1.7], [0, -1.5, 1.8], 0.005, '#ffffff', { sides: 3 });
+    b.ball(0.05, '#e4573d', { y: -1.5, z: 1.8, detail: 6 });
+  },
+  can: (b) => {
+    b.tube(0.1, 0.1, 0.2, '#4f9aa6', { y: -0.52, z: 0.06 });
+    b.beam([0, -0.45, 0.14], [0, -0.33, 0.34], 0.02, '#4f9aa6');
+    b.beam([0, -0.32, -0.02], [0, -0.32, 0.12], 0.014, '#2f6a74');
+  },
+  basket: (b) => {
+    b.tube(0.15, 0.2, 0.17, '#c79257', { y: -0.5, z: 0.12, sides: 10 });
+    for (let i = 0; i < 4; i++) b.ball(0.065, ['#f2a33a', '#e4573d', '#7cc04a'][i % 3], { x: Math.cos(i * 1.6) * 0.09, y: -0.32, z: 0.12 + Math.sin(i * 1.6) * 0.09, detail: 6 });
+  },
+  book: (b) => {
+    b.box(0.2, 0.03, 0.26, '#fff6e4', { x: -0.06, y: -0.31, z: 0.12, rx: 0.4 });
+    b.box(0.22, 0.012, 0.28, '#2b8f8a', { x: -0.06, y: -0.325, z: 0.12, rx: 0.4 });
+  },
+};
+
+function drawHand(b, skin, side) {
+  b.ball(0.05, skin, { y: -0.275, z: 0.005, sx: 0.72, sy: 1.1, detail: 9 });
+  b.ball(0.034, skin, { y: -0.328, z: 0.018, sx: 0.85, sy: 1.25, sz: 1.3, detail: 8 });
+  b.ball(0.019, skin, { x: side * -0.02, y: -0.275, z: 0.05, sy: 1.7, detail: 6 });
+}
+
+/**
+ * look: { skin, coat, trim, legs, boots, hair, style, hat, hatColor, scarf, bag, outfit, beard, glasses, belt, tool, size }
+ * outfit: jacket, vest, apron, dress or plain shirt.
+ */
 export function createPerson(look) {
   const root = new THREE.Group();
-  const body = joint(root, 0, 0.88, 0);
-  const torso = joint(body, 0, 0, 0, (b) => {
-    b.tube(0.27, 0.19, 0.56, look.coat, { y: -0.08, sides: 12, dark: 0.25 });
-    b.ball(0.2, look.coat, { y: 0.47, sy: 0.55, sx: 1.12 });
-    b.tube(0.275, 0.275, 0.035, look.trim ?? '#f3e4c0', { y: -0.09, sides: 12 });
-    for (const y of [0.08, 0.22, 0.36]) b.ball(0.02, '#f7efd8', { y, z: 0.235 - y * 0.09, detail: 5 });
-    if (look.scarf) {
-      b.torus(0.12, 0.055, look.scarf, { y: 0.55, rx: Math.PI / 2, sz: 1 });
-    }
-    if (look.bag) {
-      b.beam([-0.2, 0.52, 0.05], [0.24, 0.02, 0.17], 0.026, '#7a4526');
-      b.beam([-0.2, 0.52, -0.05], [0.24, 0.02, -0.17], 0.026, '#7a4526');
-      b.box(0.13, 0.27, 0.36, look.bag, { x: 0.33, y: -0.2, rz: 0.05 });
-      b.box(0.145, 0.12, 0.38, '#a7562c', { x: 0.335, y: -0.04, rz: 0.05 });
-      b.box(0.02, 0.05, 0.06, '#ffd45e', { x: 0.412, y: -0.06 });
-    }
+  const body = joint(root, 0, 0.88, 0, (b) => {
+    if (look.outfit !== 'dress') b.add(turned([[0.05, -0.17], [0.16, -0.13], [0.205, -0.03], [0.2, 0.06]]), look.legs, oval);
   });
-  const head = joint(torso, 0, 0.6, 0, (b) => {
-    b.tube(0.065, 0.065, 0.12, look.skin, { y: -0.03 });
-    b.ball(0.17, look.skin, { y: 0.17, sy: 1.08, dark: 0.08 });
-    b.ball(0.178, look.hair, { y: 0.2, z: -0.025, sy: 1, dark: 0.1 });
-    b.ball(0.16, look.skin, { y: 0.155, z: 0.03, sy: 1, dark: 0.05 });
-    for (const x of [-0.062, 0.062]) {
-      b.ball(0.022, '#20222c', { x, y: 0.175, z: 0.18, sy: 1.35, detail: 7 });
-      b.ball(0.024, '#e88f78', { x: x * 1.6, y: 0.12, z: 0.163, detail: 6, sz: 0.4 });
-    }
-    b.ball(0.024, look.skin, { y: 0.14, z: 0.194, detail: 6 });
-    b.box(0.05, 0.012, 0.012, '#a24a43', { y: 0.085, z: 0.18 });
-    if (look.bun) b.ball(0.085, look.hair, { y: 0.24, z: -0.2 });
-    HATS[look.hat]?.(b, look.hatColor);
-  });
-  const scarfTail = look.scarf ? joint(torso, 0.06, 0.52, -0.13, (b) => b.box(0.11, 0.5, 0.025, look.scarf, { y: -0.5, dark: 0 })) : null;
+  const torso = joint(body, 0, 0, 0, (b) => drawTorso(b, look));
+  const head = joint(torso, 0, 0.61, 0, (b) => drawHead(b, look));
+  const scarfTail = look.scarf ? joint(torso, 0.05, 0.52, -0.12, (b) => {
+    b.box(0.12, 0.3, 0.022, look.scarf, { y: -0.3, dark: 0 });
+    b.box(0.1, 0.2, 0.02, look.scarf, { x: 0.03, y: -0.5, z: -0.01, rz: 0.12, dark: 0 });
+    b.box(0.12, 0.035, 0.026, '#fff1d2', { y: -0.27, dark: 0 });
+  }) : null;
+  const bare = look.outfit === 'dress' || look.outfit === 'apron' || look.sleeves === 'short';
   const arm = (side) => {
-    const upper = joint(torso, side * 0.235, 0.45, 0, (b) => b.beam([0, 0.02, 0], [side * 0.03, -0.27, 0], 0.068, look.coat, { sides: 8 }));
-    const lower = joint(upper, side * 0.03, -0.27, 0, (b) => {
-      b.beam([0, 0.02, 0], [0, -0.17, 0], 0.062, look.coat, { sides: 8 });
-      b.beam([0, -0.15, 0], [0, -0.25, 0], 0.045, look.skin, { sides: 6 });
-      b.ball(0.058, look.skin, { y: -0.27, detail: 7 });
+    const upper = joint(torso, side * 0.232, 0.44, 0, (b) => {
+      b.ball(0.079, look.coat, { detail: 10, dark: 0 });
+      b.tube(0.062, 0.076, 0.27, look.coat, { y: -0.27, sides: 10, dark: 0.1 });
+    });
+    const lower = joint(upper, side * 0.012, -0.265, 0, (b) => {
+      b.ball(0.06, bare ? look.skin : look.coat, { detail: 9, dark: 0 });
+      b.tube(bare ? 0.042 : 0.054, bare ? 0.054 : 0.061, 0.2, bare ? look.skin : look.coat, { y: -0.2, sides: 10, dark: 0.1 });
+      b.tube(bare ? 0.044 : 0.061, bare ? 0.044 : 0.058, 0.045, bare ? look.skin : (look.trim ?? look.coat), { y: -0.235, sides: 10 });
+      drawHand(b, look.skin, side);
+      if (side > 0 && look.tool) TOOLS[look.tool](b);
     });
     return { upper, lower };
   };
+  const shorts = look.shorts;
   const leg = (side) => {
-    const upper = joint(body, side * 0.11, -0.04, 0, (b) => b.beam([0, 0.02, 0], [0, -0.4, 0], 0.09, look.legs, { sides: 8 }));
-    const lower = joint(upper, 0, -0.4, 0, (b) => {
-      b.beam([0, 0.03, 0], [0, -0.22, 0], 0.062, look.skin, { sides: 8 });
-      b.tube(0.085, 0.08, 0.26, look.boots, { y: -0.42 });
-      b.box(0.15, 0.09, 0.28, look.boots, { y: -0.44, z: 0.05 });
+    const upper = joint(body, side * 0.098, -0.05, 0, (b) => {
+      b.tube(shorts ? 0.098 : 0.076, 0.103, 0.39, look.legs, { y: -0.36, sides: 11, dark: 0.1 });
+      if (shorts) b.tube(0.1, 0.1, 0.035, look.trim ?? look.legs, { y: -0.36, sides: 11 });
     });
-    return { upper, lower };
+    const lower = joint(upper, 0, -0.39, 0, (b) => {
+      b.ball(0.07, shorts ? look.skin : look.legs, { detail: 9, dark: 0 });
+      b.tube(shorts ? 0.05 : 0.066, shorts ? 0.066 : 0.074, 0.22, shorts ? look.skin : look.legs, { y: -0.22, sides: 10, dark: 0 });
+      if (shorts) b.tube(0.07, 0.07, 0.06, '#fff1d2', { y: -0.22, sides: 11 });
+      b.tube(0.066, 0.079, 0.17, look.boots, { y: -0.37, sides: 11 });
+    });
+    const foot = joint(lower, 0, -0.37, 0, (b) => {
+      b.ball(0.083, look.boots, { y: -0.015, z: 0.012, sy: 0.72, detail: 10 });
+      b.ball(0.082, look.boots, { y: -0.026, z: 0.115, sy: 0.6, sz: 1.2, detail: 10 });
+      b.box(0.135, 0.026, 0.29, '#2c2320', { y: -0.075, z: 0.062, dark: 0 });
+    });
+    return { upper, lower, foot };
   };
-  const person = { root, body, torso, head, scarfTail, armL: arm(-1), armR: arm(1), legL: leg(-1), legR: leg(1), blend: {} };
+  const person = { root, body, torso, head, scarfTail, armL: arm(-1), armR: arm(1), legL: leg(-1), legR: leg(1), blend: {}, tool: look.tool };
   root.scale.setScalar(look.size ?? 1);
   person.skin = joinParts(root);
   return person;
 }
 
-const REST = { bodyY: 0.88, lean: 0, twist: 0, headX: 0, armLx: 0.05, armLz: -0.12, elbowL: -0.2, armRx: 0.05, armRz: 0.12, elbowR: -0.2, legLx: 0, kneeL: 0, legRx: 0, kneeR: 0, scarf: 0.15 };
-
-/** Choose a pose for how the person is moving, and ease into it. */
-export function posePerson(person, dt, { speed = 0, stride = 0, state = 'ground', time = 0, wave = 0 }) {
-  const p = { ...REST };
-  const s = Math.sin(stride);
-  const c = Math.cos(stride);
-  if (state === 'ground') {
-    const run = Math.min(speed / 6.5, 1.25);
-    const swing = Math.min(1, speed / 2) * lerp(0.45, 0.95, Math.min(1, run));
-    p.legLx = -s * swing;
-    p.legRx = s * swing;
-    p.kneeL = Math.max(0, c) * swing * 1.35 + run * 0.12;
-    p.kneeR = Math.max(0, -c) * swing * 1.35 + run * 0.12;
-    p.armLx = s * swing * 0.9;
-    p.armRx = -s * swing * 0.9;
-    p.elbowL = p.elbowR = -0.2 - run * 1.05;
-    p.lean = run * 0.17;
-    p.twist = s * swing * 0.14;
-    p.bodyY = 0.88 - Math.abs(s) * 0.05 * swing + Math.sin(time * 1.8) * 0.006;
-    p.scarf = 0.15 + run * 0.95 + Math.sin(time * 9) * 0.1 * run;
-  } else if (state === 'air') {
-    Object.assign(p, { legLx: -0.7, kneeL: 0.9, legRx: 0.25, kneeR: 0.5, armLz: -0.9, armRz: 0.9, elbowL: -0.5, elbowR: -0.5, scarf: 1.9 });
-  } else if (state === 'glide') {
-    Object.assign(p, { armLx: -2.9, armRx: -2.9, armLz: -0.35, armRz: 0.35, elbowL: 0, elbowR: 0, lean: 0.55, legLx: 0.35 + s * 0.08, legRx: 0.5, kneeL: 0.3, kneeR: 0.4, scarf: 1.7 });
-  } else if (state === 'swim') {
-    Object.assign(p, { lean: 1.2, headX: -0.9, armLx: -2.2 + s * 0.9, armRx: -2.2 - s * 0.9, legLx: c * 0.4, legRx: -c * 0.4, kneeL: 0.3, kneeR: 0.3, bodyY: 0.75 });
-  } else if (state === 'sit') {
-    Object.assign(p, { legLx: -1.45, legRx: -1.45, kneeL: 1.2, kneeR: 1.2, armLx: -0.95, armRx: -0.95, elbowL: -0.55, elbowR: -0.55, bodyY: 0.88 });
-  }
-  if (wave > 0) {
-    p.armRx = -2.7;
-    p.armRz = 0.35 + Math.sin(time * 9) * 0.35;
-    p.elbowR = -0.4;
-  }
-  const k = ease(state === 'ground' ? 18 : 9, dt);
-  const b = person.blend;
-  for (const key in p) b[key] = b[key] === undefined ? p[key] : lerp(b[key], p[key], k);
-  person.body.position.y = b.bodyY;
-  person.body.rotation.x = state === 'swim' ? b.lean : 0;
-  person.torso.rotation.set(state === 'swim' ? 0 : b.lean, b.twist, 0);
-  person.head.rotation.set(b.headX - (state === 'swim' ? 0 : b.lean * 0.7), -b.twist, 0);
-  person.armL.upper.rotation.set(b.armLx, 0, b.armLz);
-  person.armR.upper.rotation.set(b.armRx, 0, b.armRz);
-  person.armL.lower.rotation.x = b.elbowL;
-  person.armR.lower.rotation.x = b.elbowR;
-  person.legL.upper.rotation.x = b.legLx;
-  person.legR.upper.rotation.x = b.legRx;
-  person.legL.lower.rotation.x = b.kneeL;
-  person.legR.lower.rotation.x = b.kneeR;
-  if (person.scarfTail) person.scarfTail.rotation.x = b.scarf;
-}
-
 export const COURIER_LOOK = {
-  skin: '#c98a5e', coat: '#f4b52e', trim: '#fff0c9', legs: '#2b5a7c', boots: '#6a3b26', hair: '#2a1d1a', bun: true,
+  skin: '#c98a5e', coat: '#f4b52e', trim: '#fff0c9', legs: '#2b5a7c', shorts: true, boots: '#7a4428', hair: '#33201b', style: 'tail', outfit: 'jacket',
   hat: 'courier', hatColor: '#2f6fa3', scarf: '#e8503a', bag: '#8f4f2b',
 };

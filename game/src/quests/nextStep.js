@@ -21,19 +21,32 @@ function onFoot(game, task, leg, away) {
   return ['to-point', 'Walk along the blue line to your marker'];
 }
 
+const BACK_UP = ['back-up', 'Hold [S] to back up, then follow the blue line'];
+
+/** Standing still with a wall in front: forward is no use, whatever the line says. */
+function noseBlocked({ van, collision }) {
+  if (van.speed > 1.5 || van.speed < -7) return false;
+  const reach = van.speed < -0.5 ? 5 : 3;
+  const { x, y, z } = van.position;
+  return !!collision.resolve({ x: x + Math.sin(van.yaw) * reach, y: y + 0.3, z: z + Math.cos(van.yaw) * reach }, 0.9);
+}
+
 function inVan(game, task, leg, away) {
   const moving = Math.abs(game.van.speed) > 6;
   const name = placeName(leg);
   if (leg.kind === 'person') {
     const act = task.kind === 'deliver' ? `deliver to ${name}` : `talk to ${name}`;
     if (away < 13) return ['stop-person', moving ? `Hold [S] to stop, then press [E] to ${act}` : `Press [E] to ${act}`];
-    if (away < 60) return ['slow-person', `Slow down with [S] and stop at the blue light by ${name}`];
+    if (noseBlocked(game)) return BACK_UP;
+    if (away < 32) return ['roll-up', `Roll up slowly to the blue light by ${name}`];
+    if (away < 60 && Math.abs(game.van.speed) > 11) return ['slow-person', `Slow down with [S] and stop at the blue light by ${name}`];
     return ['drive', `Hold [W] and follow the blue line to ${name}`];
   }
   if (away < 34) {
     const then = { dock: 'walk out along the pier', saddle: 'climb the Cloud Stair on foot', door: `walk to ${name}`, point: 'look around' }[leg.kind];
     return ['step-out', `${moving ? 'Stop with [S], press' : 'Press'} [E] to get out, then ${then}`];
   }
+  if (noseBlocked(game)) return BACK_UP;
   if (leg.kind === 'saddle') return ['drive', 'Follow the blue line up to Kite Saddle and park there'];
   return ['drive', `Hold [W] and follow the blue line to ${name}`];
 }
@@ -85,6 +98,8 @@ const HELP = {
   'to-boat': 'The boat has a small red roof. Walk along the pier beside it and press [E].',
   'boat-side': 'Stand on the pier next to the boat and press [E].',
   'drive': 'Hold [W] to go, [A] and [D] to steer. If you are stuck, hold [S] to back up. Still stuck? Press [E] to get out, walk to the road and press [V].',
+  'back-up': 'Something is in front of the van. Hold [S], steer with [A] or [D] until the road is clear, then hold [W].',
+  'roll-up': 'Tap [W] to creep forward until you are beside the blue light. Hold [S] to stop, then press [E].',
   'slow-person': 'Hold [S] to brake and stop beside the blue light. You can press [E] from the driving seat.',
   'stop-person': 'Come to a full stop within a few metres of the person, then press [E].',
   'step-out': 'Hold [S] until the speed is 0, then press [E].',

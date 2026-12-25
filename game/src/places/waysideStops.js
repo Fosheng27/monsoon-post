@@ -37,7 +37,7 @@ function jungleCamp(world) {
   const site = new Site(world, 'jungle');
   const { roads } = world;
   const hut = besideRoad(roads, -385, -440, 13);
-  house(site, hut.x, hut.z, hut.turn, { w: 7.5, d: 6, stilts: 1.7, wall: '#8a6a48', roof: '#4c8f42' });
+  house(site, hut.x, hut.z, hut.turn, { w: 7.5, d: 6, stilts: 1.7, wall: '#8a6a48', roof: '#4c8f42', doorway: 2.6 });
   world.spots.jungle = front(hut, 6.4);
   const second = offset(hut.x, hut.z, hut.turn, 13, -3);
   house(site, second.x, second.z, hut.turn + 0.4, { w: 5.5, d: 5, stilts: 2.1, wall: '#9a7850', roof: '#5a7a3a' });

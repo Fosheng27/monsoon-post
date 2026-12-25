@@ -126,8 +126,42 @@ export class Soundscape {
     }
   }
 
-  footstep(speed, wet) {
-    this.burst(wet ? 1500 : 620, 0.09, 0.09 + speed * 0.012, wet ? 'bandpass' : 'lowpass');
+  /** Boots sound different on planks, tarmac, sand, grass and in the shallows. */
+  footstep(speed, surface) {
+    const loud = 0.8 + speed * 0.09;
+    if (surface === 'wood') {
+      this.tone(150 + Math.random() * 30, 0, 0.09, 0.07 * loud, 'triangle', 0.6);
+      this.burst(900, 0.05, 0.05 * loud);
+    } else if (surface === 'water') this.burst(1500 + Math.random() * 500, 0.16, 0.12 * loud, 'bandpass');
+    else if (surface === 'sand') this.burst(2600, 0.12, 0.035 * loud, 'bandpass');
+    else if (surface === 'road') this.burst(760 + Math.random() * 160, 0.06, 0.1 * loud);
+    else this.burst(3600, 0.1, 0.03 * loud, 'highpass');
+  }
+
+  bleat() {
+    for (let i = 0; i < 3; i++) this.tone(430 + i * 60, i * 0.32, 0.26, 0.05, 'sawtooth', 0.86);
+  }
+
+  dolphin() {
+    for (let i = 0; i < 5; i++) this.tone(1500 + Math.random() * 900, i * 0.17, 0.14, 0.03, 'sine', i % 2 ? 1.7 : 0.6);
+  }
+
+  /** The lamp catches: a rising breath, a deep bell, and the horns of every boat in earshot. */
+  lampCatches(last) {
+    if (!this.context) return;
+    this.tone(65, 0, 1.3, 0.2, 'sine', 2.4);
+    this.burst(500, 1.2, 0.16, 'bandpass');
+    for (const [f, delay, level] of [[98, 1.2, 0.26], [196, 1.2, 0.18], [392, 1.22, 0.1]]) this.tone(f, delay, 3.4, level);
+    for (const [f, delay] of [[147, 3.3], [185, 4.4], [123, 5.2]]) {
+      this.tone(f, delay, 1.1, 0.06, 'sawtooth');
+      this.tone(f * 1.5, delay, 1.1, 0.03, 'triangle');
+    }
+    this.music.swell(last ? 24 : 16);
+  }
+
+  /** Cheering, built from many short bright breaths. */
+  cheer() {
+    for (let i = 0; i < 9; i++) this.tone(420 + Math.random() * 420, Math.random() * 0.7, 0.3, 0.014, 'triangle', 1.3);
   }
 
   thud(force) {

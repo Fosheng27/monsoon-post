@@ -21,6 +21,9 @@ export class ChaseCamera {
     this.focus = new THREE.Vector3();
     this.reach = 6;
     this.shake = 0;
+    /** How far a landing has pressed the view down; it eases back up. */
+    this.dip = 0;
+    this.surge = 0;
     this.sensitivity = 1;
     this.scene = null;
   }
@@ -36,7 +39,18 @@ export class ChaseCamera {
     this.scene = shot;
   }
 
-  update(dt, input, { mode, position, heading, speed }) {
+  /** How far the view can reach before it would sink into the parked van. */
+  shortOfVan(van, dx, dz, max) {
+    const [x, z] = [this.focus.x - van.x, this.focus.z - van.z];
+    if (Math.abs(this.focus.y - van.y) > 4) return max;
+    const along = -(x * dx + z * dz);
+    const miss = Math.hypot(x + dx * along, z + dz * along);
+    const r = 2.5;
+    if (along <= 0 || miss > r) return max;
+    return Math.min(max, Math.max(1.2, along - Math.sqrt(r * r - miss * miss)));
+  }
+
+  update(dt, input, { mode, position, heading, speed, van }) {
     const cam = this.camera;
     if (this.scene) {
       const { eye, look, fov = 50 } = this.scene;
@@ -68,12 +82,18 @@ export class ChaseCamera {
     const target = new THREE.Vector3(position.x, position.y + this.view.height, position.z);
     this.focus.x = lerp(this.focus.x, target.x, ease(mode === 'foot' ? 16 : 24, dt));
     this.focus.z = lerp(this.focus.z, target.z, ease(mode === 'foot' ? 16 : 24, dt));
-    this.focus.y = lerp(this.focus.y, target.y, ease(9, dt));
+    this.dip = lerp(this.dip, 0, ease(6, dt));
+    this.focus.y = lerp(this.focus.y, target.y - this.dip, ease(this.dip > 0.05 ? 22 : 9, dt));
 
-    const want = this.view.distance * this.zoom * (mode === 'foot' ? 1 : 1 + rush * 0.16);
+    // Pulling away stretches the gap, braking closes it: the weight of the ride, felt through the camera.
+    const pull = clamp((speed - (this.lastSpeed ?? speed)) / Math.max(dt, 0.001) / 9, -1, 1);
+    this.lastSpeed = speed;
+    this.surge = lerp(this.surge, mode === 'foot' ? 0 : pull, ease(3, dt));
+    const want = this.view.distance * this.zoom * (mode === 'foot' ? 1 : 1 + rush * 0.16 + this.surge * 0.1);
     const flat = Math.cos(this.pitch);
     const [dx, dz] = [-Math.sin(this.yaw), -Math.cos(this.yaw)];
-    const clear = this.collision.clearDistance(this.focus.x, this.focus.y, this.focus.z, dx, dz, want * flat + 0.6) / flat;
+    let clear = this.collision.clearDistance(this.focus.x, this.focus.y, this.focus.z, dx, dz, want * flat + 0.6) / flat;
+    if (van) clear = Math.min(clear, this.shortOfVan(van, dx, dz, want * flat + 0.6) / flat);
     const reach = Math.min(want, Math.max(0.35, clear));
     this.reach = lerp(this.reach, reach, ease(reach < this.reach ? 60 : 3.5, dt));
     const side = this.view.side * clamp((this.reach - 1.5) / 3.5);
