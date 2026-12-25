@@ -10,7 +10,10 @@ export class FloodingBridge {
   constructor(game) {
     this.game = game;
     this.on = false;
-    this.points = game.roads.roads.find((r) => r.id === 'Heron Bridge').points;
+    // Only the part that stands in the water.
+    const all = game.roads.roads.find((r) => r.id === 'Heron Bridge').points;
+    this.points = all.slice(all.findIndex((p) => p.bridge), all.findLastIndex((p) => p.bridge) + 1);
+    this.seconds = Math.max(9, Math.round((SECONDS * this.points.length) / all.length));
     this.seen = new Set();
     const { points } = this;
     const across = 9;
@@ -34,7 +37,7 @@ export class FloodingBridge {
       side: THREE.DoubleSide, transparent: true, uniforms: { uTime: worldUniforms.uTime, uHorizon: worldUniforms.uHorizon, uLevel: { value: 0 } },
       vertexShader: `attribute vec2 at; uniform float uTime; uniform float uLevel; varying vec2 vAt; varying float vUp;
         void main() { vAt = at; vec3 p = position; float w = sin(p.x * 0.21 + uTime * 2.1) * sin(p.z * 0.17 - uTime * 1.6); vUp = w;
-          p.y = uLevel + w * 0.55 - pow(abs(at.y - 0.5) * 2.0, 3.0) * 5.0; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
+          float shore = smoothstep(0.0, 0.07, at.x) * smoothstep(1.0, 0.93, at.x); p.y = mix(-1.5, uLevel, shore) + w * 0.55 - pow(abs(at.y - 0.5) * 2.0, 3.0) * 5.0; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
       fragmentShader: `uniform float uTime; uniform vec3 uHorizon; varying vec2 vAt; varying float vUp;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float soft(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -64,7 +67,8 @@ export class FloodingBridge {
   along({ x, z }) {
     const near = this.game.roads.nearest(x, z);
     if (near?.road.id !== 'Heron Bridge' || near.distance > 6) return null;
-    return near.road.points.indexOf(near.p) / (this.points.length - 1);
+    const i = this.points.indexOf(near.p);
+    return i < 0 ? null : i / (this.points.length - 1);
   }
 
   begin(way) {
@@ -82,9 +86,9 @@ export class FloodingBridge {
     const top = Math.max(...this.points.map((p) => p.y));
     if (!this.on) {
       if (this.ebb > 0) {
-        this.ebb -= dt * 0.35;
+        this.ebb -= dt * 0.8;
         this.water.material.uniforms.uLevel.value = this.high * clamp(this.ebb) - 0.5;
-        this.water.visible = this.ebb > 0;
+        this.water.visible = this.ebb > 0 && game.camera.position.y > this.water.material.uniforms.uLevel.value + 0.8;
       }
       if (!road.clear || game.navigation.task?.kind !== 'deliver' || van.speed < 10) return;
       const id = game.navigation.task.id;
@@ -98,19 +102,19 @@ export class FloodingBridge {
       return;
     }
     this.time += dt;
-    const t = this.time / SECONDS;
+    const t = this.time / this.seconds;
     const level = this.high = (top + 1.1) * clamp(t) ** 0.8;
     this.water.material.uniforms.uLevel.value = level - 0.5;
     const at = this.along(van.position);
     const share = at === null ? null : this.way > 0 ? at : 1 - at;
-    const left = Math.max(0, SECONDS - this.time);
+    const left = Math.max(0, this.seconds - this.time);
     game.ui.hud.chip(`Bridge floods in ${Math.ceil(left)}`, share === null ? '' : `${Math.round((1 - share) * (this.points.length - 1) * 4)} m to go`);
     if (level > van.position.y + 0.2 && share !== null) {
       // Not a drowning, just a very wet and slow walk of shame.
       van.velocity.multiplyScalar(1 - Math.min(0.5, dt * 0.55));
       this.wet = true;
     }
-    if (share !== null && share < 0.965 && this.time < SECONDS + 14 && game.mode === 'van') return;
+    if (share !== null && share < 0.965 && this.time < this.seconds + 14 && game.mode === 'van') return;
     this.on = false;
     this.ebb = 1;
     game.ui.hud.chip(null);

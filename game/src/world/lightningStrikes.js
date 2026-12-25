@@ -29,7 +29,7 @@ export class LightningStrikes {
         vertexShader: 'varying vec2 vAt; void main() { vAt = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: `uniform float uTime; uniform float uAge; varying vec2 vAt;
           void main() { float d = length(vAt); float edge = smoothstep(0.1, 0.0, abs(d - 0.66)); float closing = smoothstep(0.07, 0.0, abs(d - 0.66 * (1.0 - uAge)));
-            float beat = 0.65 + 0.35 * sin(uTime * (12.0 + uAge * 26.0)); gl_FragColor = vec4(vec3(1.0, 0.86, 0.3) * (edge * beat * 1.5 + closing * 1.5 + step(d, 0.66) * (0.16 + uAge * 0.42) * beat), 1.0); }`,
+            float beat = 0.65 + 0.35 * sin(uTime * (12.0 + uAge * 26.0)); gl_FragColor = vec4(vec3(1.0, 0.16, 0.42) * (edge * beat * 1.5 + closing * 1.5 + step(d, 0.66) * (0.16 + uAge * 0.42) * beat), 1.0); }`,
       }));
       const flash = bolt(i * 1.7);
       ring.renderOrder = 5;

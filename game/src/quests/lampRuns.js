@@ -138,7 +138,7 @@ export class LampRuns {
   update(dt) {
     const { game, run, mark } = this;
     const p = game.body.position;
-    const near = run ? null : this.open.find((c) => Math.hypot(c.spot.x - p.x, c.spot.z - p.z) < 220);
+    const near = run || game.storm.active ? null : this.open.find((c) => Math.hypot(c.spot.x - p.x, c.spot.z - p.z) < 220);
     mark.visible = !!near;
     if (near) {
       mark.position.set(near.start.x, near.start.y + 4.4 + Math.sin(game.time * 3) * 0.2, near.start.z);

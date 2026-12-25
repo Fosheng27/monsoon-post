@@ -61,9 +61,11 @@ export class StormRace {
   // ---- how they begin ----
 
   options() {
-    if (this.active || !this.due) return [];
+    if (this.active || !(this.due || this.game.journey.finished)) return [];
     const p = this.game.body.position;
-    return [[Math.hypot(this.spot.x - p.x, this.spot.z - p.z), this.game.mode === 'van' ? 16 : 9, 'Carry the last flame', () => this.ask()]];
+    const { finished, records } = this.game.journey;
+    const words = finished ? `Race the monsoon again${records.monsoon ? ` (best ${records.monsoon.toFixed(1)} s)` : ''}` : 'Carry the last flame';
+    return [[Math.hypot(this.spot.x - p.x, this.spot.z - p.z), this.game.mode === 'van' ? 16 : 9, words, () => (finished ? this.begin(this.finalWay, KINDS.finale) : this.ask())]];
   }
 
   ask() {
@@ -182,6 +184,8 @@ export class StormRace {
   go() {
     this.phase = 'run';
     this.time = 0;
+    this.waited = 0;
+    this.game.chase.snapTo(this.game.van.position, this.game.van.yaw);
     this.game.audio.horn('classic');
   }
 
@@ -189,11 +193,18 @@ export class StormRace {
     const { game, kind } = this;
     const { van, stunts, ui } = game;
     if (game.mode !== 'van') return this.swallow();
+    // It has the manners to wait until the driver has found the pedal.
+    if (this.time < 5 && van.speed < 4 && !this.tries && (this.waited += dt) < 4) {
+      this.time = 0;
+      return;
+    }
     this.clock += dt;
     // It comes on in surges: now breathing down your neck, now drawing back to roar.
-    const want = 35 + Math.sin(this.clock * 0.42) * 11;
+    // On the last stretch it throws everything it has left.
+    const last = kind.bolts ? clamp((this.vanS - this.length + 430) / 170) : 0;
+    const want = 35 - last * 13 + Math.sin(this.clock * 0.42) * (11 - last * 7);
     // It hangs back from a good driver and closes on a slow one, and every wetting tires it a little.
-    const pace = clamp(kind.pace + (this.gap - want) * (this.gap > want ? 0.42 : 0.24), kind.pace * kind.mercy, 42) - Math.min(this.tries, 4) * 2.2;
+    const pace = clamp(kind.pace + (this.gap - want) * (this.gap > want ? (kind.bolts ? 0.55 : 0.42) + last * 0.5 : 0.24), kind.pace * kind.mercy, 46) - Math.min(this.tries, 4) * 2.2;
     // Whoever has hit something gets a moment to back out of it.
     this.grip = (this.grip ?? 1) + (clamp(van.speed / 13, 0.3, 1) - (this.grip ?? 1)) * ease(2, dt);
     this.s += pace * this.grip * clamp(this.time / 2.5, 0.35, 1) * dt;
@@ -317,7 +328,18 @@ export class StormRace {
     game.audio.waveBreaks();
     game.stunts.fill(1);
     game.stamps.count('wave');
-    if (this.kind === KINDS.finale) return game.moments.waveBreaks(this, () => this.crossOver());
+    if (this.kind === KINDS.finale) {
+      const best = journey.records.monsoon;
+      const record = this.clock < (best ?? 999);
+      if (record) journey.records.monsoon = this.clock;
+      if (!journey.finished) return game.moments.waveBreaks(this, () => this.holdOut());
+      return game.moments.waveBreaks(this, () => {
+        this.reset();
+        game.rewards.add(record ? 200 : 100, 'outran the monsoon');
+        journey.coins += 40;
+        game.save();
+      }, `${this.clock.toFixed(1)} s${record ? ', a new record!' : `, best ${best.toFixed(1)} s`}   +40 coins`);
+    }
     journey.coins += 30;
     const best = journey.records.wave;
     journey.records.wave = Math.min(best ?? 999, this.clock);
@@ -331,11 +353,34 @@ export class StormRace {
     if (this.time > 3.4 && this.kind !== KINDS.finale) this.reset();
   }
 
+  /** The end of the breakwater, the flame in hand, and one dark tower across the water. The courier says when. */
+  holdOut() {
+    const { game } = this;
+    this.phase = 'flame';
+    this.time = 0;
+    game.van.velocity.set(0, 0, 0);
+    game.ui.hud.banner('One last lamp', 'The gulls will fly the flame over to The Stormwatch. Say when.');
+  }
+
+  flame() {
+    const { van, chase, lighthouses } = this.game;
+    van.velocity.set(0, 0, 0);
+    const { x, z } = lighthouses.byId('stormwatch').door;
+    const yaw = Math.atan2(x - van.position.x, z - van.position.z);
+    chase.yaw = turnToward(chase.yaw, yaw, 0.04);
+    chase.pitch = 0.1;
+    if (this.time > 25) this.crossOver();
+  }
+
+  /** What E does while all this goes on: nothing, until the very end. */
+  get offer() {
+    return this.phase === 'flame' ? { label: 'Send the last flame across', run: () => this.crossOver() } : null;
+  }
+
   /** The gulls take the flame over the water, and the last lamp catches. */
   crossOver() {
     const { game } = this;
     this.reset();
-    game.journey.records.monsoon = Math.min(game.journey.records.monsoon ?? 999, this.clock);
     game.van.velocity.set(0, 0, 0);
     game.lights.relight(game.lighthouses.byId('stormwatch').spec, true);
   }
@@ -343,6 +388,7 @@ export class StormRace {
   get height() {
     if (this.phase === 'rise') return this.kind.height * clamp(this.time / 1.5);
     if (this.phase === 'won') return this.from * clamp(1 - this.time / 2.6);
+    if (this.phase === 'flame') return 0;
     return this.kind.height;
   }
 
@@ -390,11 +436,16 @@ export class StormRace {
     if (this.phase === 'rise') return { id: 'storm', text: 'Here it comes!' };
     if (this.phase === 'won') return { id: 'storm', text: 'You outran it!' };
     if (this.phase === 'caught') return { id: 'storm', text: 'Blub.' };
+    if (this.phase === 'flame') return { id: 'storm', text: 'Press [E] to send the last flame across the water' };
     if (this.gap < 26) return { id: 'storm', text: 'It is right behind you! Hold [Shift]!' };
     return { id: 'storm', text: this.kind.bolts ? 'Outrun the wave! Steer round the glowing rings' : 'Outrun the wave! Hold [Shift] to boost' };
   }
 
   chaseTask() {
+    if (this.phase === 'flame') {
+      const { door } = this.game.lighthouses.byId('stormwatch');
+      return { task: { id: 'storm', kind: 'chase', title: 'The last flame', detail: 'Six lamps are watching', x: door.x, z: door.z }, goal: { kind: 'gate', name: 'The Stormwatch', x: door.x, z: door.z, top: door.y + 9 }, route: [] };
+    }
     const end = this.at(this.length, 0);
     const from = Math.floor(this.vanS / STEP) + 1;
     return {

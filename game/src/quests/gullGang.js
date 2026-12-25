@@ -167,7 +167,9 @@ export class GullGang {
     this.pounced = 0;
     this.nextToss = 5;
     game.audio.cackle();
-    game.ui.hud.banner('The Gull Gang!', first ? 'Scooters behind you. They want your parcel!' : `${TRICKS[this.trick].title}. ${this.trick === 'muffs' ? 'Swerve and boost away!' : 'Honk with H just as they reach you!'}`);
+    const truce = journey.finished && !journey.tally.truce;
+    if (truce) journey.tally.truce = 1;
+    game.ui.hud.banner(truce ? 'The truce is over!' : 'The Gull Gang!', truce ? 'They helped you once. Business is business. Honk with H!' : first ? 'Scooters behind you. They want your parcel!' : `${TRICKS[this.trick].title}. ${this.trick === 'muffs' ? 'Swerve and boost away!' : 'Honk with H just as they reach you!'}`);
   }
 
   /** Distance along the escape path of whatever is nearest to a point. */

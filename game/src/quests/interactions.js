@@ -51,12 +51,13 @@ export class Interactions {
         }
       }
     }
-    for (const option of [...game.surprises.options(), ...game.lampRuns.options(), ...game.storm.options()]) if (mode === 'foot' || Math.abs(game.body.speed) < 6) add(...option);
+    for (const option of [...game.surprises.options(), ...(wanted('stop-person', 'roll-up', 'at-person', 'to-person') ? [] : game.lampRuns.options()), ...game.storm.options()]) if (mode === 'foot' || Math.abs(game.body.speed) < 6) add(...option);
     return list.sort((a, b) => a.rank - b.rank);
   }
 
   update(input) {
-    this.near = this.game.storm.active ? null : this.options()[0] ?? null;
+    const { storm, lampRuns } = this.game;
+    this.near = storm.active ? storm.offer : lampRuns.run?.count > 0 ? null : this.options()[0] ?? null;
     this.game.ui.hud.prompt(this.near?.label ?? null);
     if (this.near && input.hit('KeyE')) this.near.run();
   }

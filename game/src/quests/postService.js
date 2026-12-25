@@ -44,14 +44,14 @@ export class PostService {
     const choices = offers.map((job) => ({
       label: `${job.item} to ${regionById(job.to).name}`,
       star: job.id === FIRST_JOB && !journey.delivered.length ? 'Good first parcel' : null,
-      note: `${this.roadLength(region, job.to)} by road. ${job.trait ? `${TRAITS[job.trait].label}: ${TRAITS[job.trait].hint}. ` : ''}${job.pay + this.farPay(job.from, job.to)} coins and a can of lamp oil`,
+      note: `${this.roadLength(region, job.to)} by road. ${job.trait ? `${TRAITS[job.trait].label}: ${TRAITS[job.trait].hint}. ` : ''}${job.pay + this.farPay(job.from, job.to) + (journey.finished ? 15 : 0)} coins${journey.finished ? '' : ' and a can of lamp oil'}`,
       disabled: full,
       pick: () => this.collect(job, person),
     }));
     choices.push({ label: 'Back to the road', pick: () => {} });
     const night = journey.hour > 17.2 || journey.hour < 6;
-    choices.push({ label: night ? 'Rest here until dawn' : 'Rest here until dusk', note: 'Time passes; so does the monsoon', pick: () => game.rest(night ? 6.4 : 17.4) });
-    const text = !offers.length ? person.idle : full ? `Your bag is full, ${journey.bag.length} of ${bagSize(journey)}. Deliver a parcel first, then come back.` : offers.length > 1 ? 'Two parcels waiting. Take whichever suits your road.' : 'One parcel waiting for a steady pair of hands.';
+    choices.push({ label: night ? 'Rest here until dawn' : 'Rest here until dusk', note: journey.finished ? 'No hurry. The lamps will keep' : 'Time passes; so does the monsoon', pick: () => game.rest(night ? 6.4 : 17.4) });
+    const text = !offers.length ? (journey.finished ? person.after : person.idle) : full ? `Your bag is full, ${journey.bag.length} of ${bagSize(journey)}. Deliver a parcel first, then come back.` : offers.length > 1 ? 'Two parcels waiting. Take whichever suits your road.' : 'One parcel waiting for a steady pair of hands.';
     game.ui.dialog.open({ speaker: person.name, role: person.role, text, choices });
   }
 
@@ -85,7 +85,7 @@ export class PostService {
     game.stunts.bank();
     const stars = game.stars.award(parcel);
     const extra = game.roadside.arrived(job.id);
-    const pay = Math.max(8, Math.round((job.pay + this.farPay(job.from, job.to)) * (0.4 + 0.6 * share) * (parcel.ransom ? 0.5 : 1) * game.surprises.shower.bonus)) + stars.coins + (extra?.coins ?? 0);
+    const pay = Math.max(8, Math.round((job.pay + this.farPay(job.from, job.to)) * (0.4 + 0.6 * share) * (parcel.ransom ? 0.5 : 1) * game.surprises.shower.bonus)) + stars.coins + (extra?.coins ?? 0) + (journey.finished ? 15 : 0);
     if (!parcel.raided) journey.gang.calm++;
     if (journey.coins + pay >= 60 && !journey.owned.some((id) => id !== 'kite') && !journey.toldShop) {
       journey.toldShop = true;
@@ -94,7 +94,7 @@ export class PostService {
     journey.bag = journey.bag.filter((b) => b !== parcel);
     journey.delivered.push(job.id);
     journey.coins += pay;
-    journey.oil += 1;
+    if (!journey.finished) journey.oil += 1;
     if (job.gift && !journey.owned.includes(job.gift)) {
       journey.owned.push(job.gift);
       game.applyUpgrades();
@@ -110,7 +110,7 @@ export class PostService {
     const { from, to } = { from: game.stunts.boost, to: game.stunts.tank };
     game.stunts.fill(1);
     const note = [extra?.text, lucky && 'Rainbow bonus', parcel.ransom && 'The Gulls kept half the postage', '+1 lamp oil'].filter(Boolean).join('. ');
-    game.moments.delivery({ ...stars, item: job.item, who: person.name, thanks: job.thanks, note, coins: pay, fuel: { from: from / to, to: 1 } });
+    game.moments.delivery({ ...stars, item: job.item, who: person.name, thanks: (journey.finished && job.later) || job.thanks, note, coins: pay, fuel: { from: from / to, to: 1 } });
     game.rewards.add(100 + stars.stars * 40);
     game.rewards.unveil();
     game.moments.then(() => this.offersAt(job.to).length && this.talk(job.to));
@@ -166,9 +166,9 @@ export class PostService {
   }
 
   /** Face, both shoulders and belt must all be in plain sight. */
-  sees(eye, keeper, y, solids) {
+  sees(eye, keeper, y, solids, points = [[0, 1.62], [0.42, 1.35], [-0.42, 1.35], [0, 0.85]]) {
     const [dx, dz] = [(eye.z - keeper.z) / REACH, (keeper.x - eye.x) / REACH];
-    return [[0, 1.62], [0.42, 1.35], [-0.42, 1.35], [0, 0.85]].every(([side, up]) => {
+    return points.every(([side, up]) => {
       const to = new THREE.Vector3(keeper.x + dx * side, y + up, keeper.z + dz * side).sub(eye);
       const reach = to.length();
       return !new THREE.Raycaster(eye, to.normalize(), 0.1, reach - 0.3).intersectObjects(solids, false).length;
@@ -197,7 +197,7 @@ export class PostService {
     }
     shots.sort((a, b) => b.score - a.score);
     const inTheWay = this.solidsNear(keeper, y);
-    const { eye } = shots.find((s) => this.sees(s.eye, keeper, y, inTheWay)) ?? shots[0];
+    const { eye } = shots.find((s) => this.sees(s.eye, keeper, y, inTheWay)) ?? shots.find((s) => this.sees(s.eye, keeper, y, inTheWay, [[0, 1.62], [0, 1.85]])) ?? shots[0];
     return { eye, look: new THREE.Vector3(keeper.x, y + 0.68, keeper.z), fov: 44, rate: 7 };
   }
 

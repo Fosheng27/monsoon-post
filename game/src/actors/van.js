@@ -109,6 +109,8 @@ export class Van {
       if (gas > 0) push += along < -0.5 ? 17 : 8.6 * this.power * hold * clamp(1 - (along / topSpeed) ** 2, -0.55, 1) + Math.max(0, -slopePull) * 0.55;
       if (boosting) push += 15 * clamp(1.15 - along / topSpeed);
       else if (gas < 0) push -= along > 0.5 ? 17 * lerp(0.6, 1, hold) : 6 * clamp(1 + along / 7);
+      // Left alone, it stays where it was left.
+      if (gas === 0 && Math.abs(along) < 1.2) push = -along * 6;
       along += push * dt;
       along -= along * (0.12 + (1 - hold) * 0.24) * dt;
       if (gas === 0) along -= Math.sign(along) * Math.min(Math.abs(along), 1.6 * dt);

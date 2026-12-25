@@ -122,7 +122,7 @@ export class Hud {
     box.classList.toggle('lost', !!(lost || empty));
     if (!state) return;
     this.write('.combo b', empty ? 'Tank empty' : lost ? 'Combo lost' : banked ? `+${banked}` : live ? `${name} ${live}` : `${name}!`);
-    this.write('.combo span', empty ? 'drift, jump or pass close to fill it' : lost ? 'mind the walls' : banked ? 'style points' : count ? `${points} x ${count}` : 'keep sliding');
+    this.write('.combo span', empty ? 'drift, jump or pass close to fill it' : lost ? 'that one hurt' : banked ? 'style points' : count ? `${points} x ${count}` : 'keep sliding');
     if (!live) {
       box.classList.remove('pop');
       void box.offsetWidth;
@@ -267,7 +267,7 @@ export class Hud {
     this.write('.time', `Day ${journey.day}  ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
     this.write('.weather', weather.name);
     const left = daysLeft(journey);
-    this.write('.season span', journey.finished ? 'All seven lights burn' : left > 0 ? `Monsoon in ${left.toFixed(1)} days` : 'The monsoon is here');
+    this.write('.season span', journey.finished ? 'All seven lights burn' : left > 0 && !this.root.classList.contains('stormy') ? `Monsoon in ${left.toFixed(1)} days` : 'The monsoon is here');
     this.find('.season i b').style.width = `${journey.finished ? 0 : Math.max(0, Math.min(1, 1 - left / 7)) * 100}%`;
   }
 

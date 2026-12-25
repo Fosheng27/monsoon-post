@@ -30,7 +30,7 @@ export class StoryEnding {
     game.save();
     game.audio.chime('ending');
     // The four places that know the courier best come first to mind.
-    const known = Object.keys(ISLANDERS).map((id) => [id, journey.delivered.filter((d) => jobById(d).to === id || jobById(d).from === id).length]).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const known = Object.keys(ISLANDERS).map((id) => [id, journey.delivered.filter((d) => jobById(d).to === id).length]).sort((a, b) => b[1] - a[1]).slice(0, 4);
     for (const [id, n] of known) {
       game.moments.regionLit({
         name: regionById(id).name, spot: game.world.spots[id], length: 3.8,
@@ -51,13 +51,13 @@ export class StoryEnding {
       ['Season', `Day ${journey.day}, ${minutes} min on the road`],
       ['Parcels', `${journey.delivered.length} of ${JOBS.length}, ${count(stars, 'star', 'stars')}`],
       ['Gull Gang', `beaten ${count(journey.gang.won, 'time', 'times')}`],
-      ['Best delivery', `${(journey.records.score ?? 0).toLocaleString('en')} points`],
+      journey.records.score && ['Best delivery', `${journey.records.score.toLocaleString('en')} points`],
       ['Best combo', journey.bestCombo.toLocaleString('en')],
       ['Outran the monsoon', journey.records.monsoon ? `in ${journey.records.monsoon.toFixed(1)} s` : 'just about'],
       ['Stamps', `${journey.stamps.length} of ${STAMPS.length}`],
       ['Discoveries', `${journey.found.length} of ${DISCOVERIES.length}, ${journey.floats.length} of ${FLOAT_COUNT} floats`],
       ['Distance', `${(journey.metres / 1000).toFixed(1)} km`],
-    ];
+    ].filter(Boolean);
     game.celebration.releaseLanterns(game.field, game.body.position.x, game.body.position.z, 70, 3);
     game.audio.fanfare(3);
     game.ui.dialog.openEnding({
@@ -68,7 +68,7 @@ export class StoryEnding {
       stats: lines,
       close: () => {
         game.rewards.add(600, 'the monsoon beaten');
-        game.ui.hud.toast('The isles are yours to wander. There is still mail.', 'good');
+        game.ui.hud.toast('The isles are yours. There is still mail, and the monsoon will race you again from Old Tallow Light.', 'good');
       },
     });
   }
