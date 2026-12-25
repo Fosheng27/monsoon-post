@@ -49,7 +49,7 @@ export class PostService {
       disabled: full,
       pick: () => this.collect(job, person),
     }));
-    const night = journey.hour > 17.5 || journey.hour < 6;
+    const night = journey.hour > 17.2 || journey.hour < 6;
     choices.push({ label: night ? 'Rest here until dawn' : 'Rest here until dusk', note: 'Time passes; so does the monsoon', pick: () => game.rest(night ? 6.4 : 17.4) });
     const text = !offers.length ? person.idle : full ? `Your bag is full, ${journey.bag.length} of ${bagSize(journey)}. Deliver a parcel first, then come back.` : offers.length > 1 ? 'Two parcels waiting. Take whichever suits your road.' : 'One parcel waiting for a steady pair of hands.';
     game.ui.dialog.open({ speaker: person.name, role: person.role, text, choices });

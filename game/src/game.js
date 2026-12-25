@@ -352,6 +352,11 @@ export class Game {
     if (this.playing) this.readShortcuts();
     if (!this.ui.menus.isPaused) this.advance(dt);
     this.input.endFrame();
+    // On a struggling machine the shadows are redrawn every other frame.
+    const { shadowMap } = this.renderer;
+    shadowMap.autoUpdate = this.pace.step < 2;
+    this.oddFrame = !this.oddFrame;
+    if (this.oddFrame) shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
   }
 

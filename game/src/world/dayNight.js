@@ -22,7 +22,7 @@ const HOURS = [
 ].map((row) => row.map((v) => (typeof v === 'string' ? new THREE.Color(v) : v)));
 
 const gloomTop = new THREE.Color('#4a5a6c');
-const gloomHorizon = new THREE.Color('#8b9aa4');
+const gloomHorizon = new THREE.Color('#6d7d89');
 
 /** Half the width of the ground that gets sharp shadows, in metres. */
 const REACH = 70;
@@ -91,6 +91,6 @@ export class DayNight {
     this.scene.fog.density = lerp(0.00068, 0.0018, gloom * gloom);
     this.light.copy(this.sun.color).multiplyScalar(this.sun.intensity * 0.2).add(this.shade.color.clone().multiplyScalar(this.shade.intensity * 0.32));
     sky.uniforms.uCloudLight.value.copy(this.sun.color).multiplyScalar(0.35 + this.sun.intensity * 0.22).lerp(gloomHorizon, gloom * 0.6);
-    sky.uniforms.uCloudShade.value.copy(u.uHorizon.value).lerp(u.uSkyTop.value, 0.45).multiplyScalar(1 - gloom * 0.25);
+    sky.uniforms.uCloudShade.value.copy(u.uHorizon.value).lerp(u.uSkyTop.value, 0.45).multiplyScalar(1 - gloom * 0.42);
   }
 }

@@ -46,7 +46,7 @@ function ribbonGeometry(road, field) {
     for (const a of across) {
       const x = p.x - p.dz * a * road.halfWidth;
       const z = p.z + p.dx * a * road.halfWidth;
-      const y = p.bridge ? p.y + 0.03 : Math.max(field.sample(x, z), p.y - 0.4) + 0.09;
+      const y = p.bridge ? Math.max(p.y + 0.03, field.sample(x, z) + 0.09) : Math.max(field.sample(x, z), p.y - 0.4) + 0.09;
       position.push(x, y, z);
       if (p.bridge) up.set(0, 1, 0);
       else field.normalInto(up, x, z, 3);

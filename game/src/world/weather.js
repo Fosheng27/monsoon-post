@@ -5,6 +5,7 @@ import { worldUniforms } from '../core/materials.js';
 import { noise } from '../core/random.js';
 
 export const MONSOON_DAY = 8;
+const FRONT = 0.94;
 
 const KINDS = {
   clear: { name: 'Clear', cloud: 0.16, gloom: 0, rain: 0, wind: 0.35 },
@@ -67,7 +68,8 @@ export class Weather {
 
   /** Weather follows a fixed forecast per hour, and turns worse as the monsoon nears. */
   forecast(day, hour, closeness) {
-    if (closeness >= 1) return 'storm';
+    // The front of the monsoon runs some hours ahead of its landfall.
+    if (closeness >= FRONT) return 'storm';
     const roll = noise((day * 24 + hour) / 5.3, 4.2, 777) * 0.6 + 0.42 + closeness * 0.24;
     if (day === 1 && hour < 20) return hour < 13 ? 'clear' : 'breezy';
     if (roll > 0.83) return 'shower';

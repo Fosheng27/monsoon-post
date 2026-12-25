@@ -45,7 +45,9 @@ export class Travel {
         return p;
       }
     }
-    return null;
+    // The card says E works beside a pier, so it does, even with a stretch of water still to jump.
+    const dock = mode === 'boat' && this.game.world.docks.find((d) => Math.hypot(d.x - ride.position.x, d.z - ride.position.z) < 17);
+    return dock ? { x: dock.standX, z: dock.standZ } : null;
   }
 
   /** The post office tows the van to the nearest stretch of road. */
