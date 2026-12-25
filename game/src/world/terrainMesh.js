@@ -6,7 +6,8 @@ import { HALF_WORLD } from './regions.js';
 
 const TILE = 50;
 const DETAIL = [{ step: 1, until: 210 }, { step: 2, until: 520 }, { step: 5, until: Infinity }];
-const DEEP = -24;
+/** The sea is opaque below about four metres, so tiles deeper than this are never seen. */
+const DEEP = -7;
 
 function terrainMaterial(paint) {
   const material = new THREE.MeshLambertMaterial({ map: paint.colorTexture });

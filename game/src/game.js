@@ -30,7 +30,14 @@ import { regionAt } from './world/regions.js';
 import { Sky } from './world/sky.js';
 import { Weather } from './world/weather.js';
 
-const QUALITY = { low: { pixels: 0.75, shadow: 1024, grass: 9000 }, medium: { pixels: 1, shadow: 2048, grass: 15000 }, high: { pixels: 1.5, shadow: 2048, grass: 26000 } };
+const QUALITY = { low: { pixels: 0.75, shadow: 1024, grass: 9000 }, medium: { pixels: 1, shadow: 2048, grass: 11500 }, high: { pixels: 1.5, shadow: 2048, grass: 26000 } };
+/** What the game gives up, a step at a time, when a machine cannot hold 60 frames. */
+const LIGHTER = [
+  { pixels: 1, grass: 1, trees: 1 },
+  { pixels: 0.9, grass: 0.65, trees: 0.8 },
+  { pixels: 0.8, grass: 0.4, trees: 0.6 },
+  { pixels: 0.7, grass: 0.25, trees: 0.45 },
+];
 const HINTS = {
   foot: '<kbd>W A S D</kbd> walk &nbsp; <kbd>Shift</kbd> run &nbsp; <kbd>Space</kbd> jump &nbsp; <kbd>E</kbd> act &nbsp; <kbd>M</kbd> chart',
   van: '<kbd>W</kbd> <kbd>S</kbd> go and brake &nbsp; <kbd>A</kbd> <kbd>D</kbd> steer &nbsp; <kbd>Space</kbd> handbrake &nbsp; <kbd>Tab</kbd> next task',
@@ -52,8 +59,7 @@ export class Game {
     this.buildQuests(uiRoot);
     this.time = 0;
     this.playing = false;
-    this.slowFrames = 0;
-    this.pixelScale = 1;
+    this.pace = { average: 1 / 60, fastest: 1, wait: 4, before: 0, step: 0, settled: false };
     this.saveTimer = 20;
     this.changeSetting('quality', this.settings.quality);
     addEventListener('resize', () => this.resize());
@@ -251,12 +257,11 @@ export class Game {
     if (name === 'mouse') this.chase.sensitivity = value;
     if (name === 'quality') {
       const q = QUALITY[value];
-      this.pixelScale = 1;
       this.day.sun.shadow.mapSize.set(q.shadow, q.shadow);
       this.day.sun.shadow.map?.dispose();
       this.day.sun.shadow.map = null;
-      this.world.grass.mesh.geometry.instanceCount = q.grass;
-      this.resize();
+      this.pace.settled = false;
+      this.lighten(0);
     }
     try {
       localStorage.setItem('monsoon-post-settings', JSON.stringify(this.settings));
@@ -264,21 +269,36 @@ export class Game {
   }
 
   resize() {
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY[this.settings.quality].pixels) * this.pixelScale);
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY[this.settings.quality].pixels) * LIGHTER[this.pace.step].pixels);
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
   }
 
+  lighten(step) {
+    this.pace.step = step;
+    this.world.grass.mesh.geometry.instanceCount = Math.round(QUALITY[this.settings.quality].grass * LIGHTER[step].grass);
+    this.world.vegetation.detail = LIGHTER[step].trees;
+    this.resize();
+  }
+
   /** Trade a little sharpness for a steady 60 frames when the machine struggles. */
   watchFrameRate(rawDt) {
-    if (rawDt > 0.25) return;
-    this.slowFrames = rawDt > 0.0195 ? this.slowFrames + 1 : Math.max(0, this.slowFrames - 0.6);
-    if (this.slowFrames > 70 && this.pixelScale > 0.6) {
-      this.pixelScale = Math.max(0.6, this.pixelScale - 0.1);
-      this.slowFrames = 0;
-      this.resize();
+    const { pace } = this;
+    if (rawDt > 0.25 || document.hidden) return;
+    pace.average += (rawDt - pace.average) * 0.02;
+    pace.fastest = Math.min(pace.fastest, rawDt);
+    pace.wait -= rawDt;
+    if (pace.wait > 0) return;
+    pace.wait = 1.6;
+    // A screen that only refreshes 50 times a second gains nothing from a softer picture: put it back.
+    if (pace.step === 2 && !pace.settled && pace.fastest > 0.0185 && pace.average > pace.before * 0.95) {
+      pace.settled = true;
+      this.lighten(0);
     }
+    if (pace.average < 0.0177 || pace.settled || pace.step === LIGHTER.length - 1) return;
+    if (pace.step === 0) pace.before = pace.average;
+    this.lighten(pace.step + 1);
   }
 
   // ---- one frame ----

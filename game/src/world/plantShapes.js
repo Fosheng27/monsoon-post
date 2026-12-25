@@ -41,13 +41,13 @@ function palm(detail) {
   const b = new MeshBuilder();
   const height = 8.6;
   const top = trunkCurve(b, height, 1.5, 0.24, '#a08a6a', detail ? 5 : 2, detail ? 6 : 3);
-  const leaf = frond(4.4, 1.15, 3.1, 1.3, detail ? 4 : 2);
-  const count = detail ? 11 : 7;
+  const leaf = frond(4.4, 1.15, 3.1, 1.3, detail ? 3 : 2);
+  const count = detail ? 10 : 6;
   const greens = ['#5fae45', '#4c9a40', '#74bb4a'];
   for (let i = 0; i < count; i++) {
     b.add(leaf, greens[i % 3], { x: top[0], y: top[1], ry: (i / count) * TAU + (i % 2) * 0.2, rx: i % 2 ? 0.28 : -0.12, sway: (p) => 0.1 + p.z * 0.05, dark: 0.3 });
   }
-  if (detail) for (let i = 0; i < 4; i++) b.ball(0.2, '#8a5a2c', { x: top[0] + Math.cos(i * 1.6) * 0.3, y: top[1] - 0.25, z: Math.sin(i * 1.6) * 0.3, detail: 6 });
+  if (detail) for (let i = 0; i < 4; i++) b.rock(0.22, '#8a5a2c', { x: top[0] + Math.cos(i * 1.6) * 0.3, y: top[1] - 0.25, z: Math.sin(i * 1.6) * 0.3, detail: 0 });
   return b.geometry();
 }
 
@@ -131,14 +131,23 @@ function boulder(detail) {
   return b.geometry();
 }
 
-/** trunk: collider radius (0 for none). near: distance the detailed model is used to. */
+/** A tree seen from across a bay: one crown on a stick. */
+function distantTree(crown, color, height, squash) {
+  const b = new MeshBuilder();
+  b.tube(0.5, 0.35, height, '#6d5840', { y: -0.6, sides: 3 });
+  b.rock(crown, color, { y: height + 0.9, sy: squash, detail: 0, seed: 21, sway: () => 0.08, dark: 0.4 });
+  return b.geometry();
+}
+
+/** fronds: thin leaves that need both faces drawn. distant: a still cheaper shape for whole stands.
+    trunk: collider radius (0 for none). near: distance the detailed model is used to. */
 export const PLANTS = {
-  palm: { make: palm, trunk: 0.35, near: 110, far: 1000 },
-  canopy: { make: canopyTree, trunk: 0.6, near: 82, far: 1300 },
-  flame: { make: flameTree, trunk: 0.45, near: 90, far: 1200 },
+  palm: { make: palm, fronds: true, trunk: 0.35, near: 88, far: 1000 },
+  canopy: { make: canopyTree, distant: () => distantTree(4, '#5fa04a', 7.6, 0.66), trunk: 0.6, near: 82, far: 1300 },
+  flame: { make: flameTree, distant: () => distantTree(4, '#f2622a', 5.2, 0.36), trunk: 0.45, near: 90, far: 1200 },
   casuarina: { make: casuarina, trunk: 0.35, near: 85, far: 1000 },
-  mangrove: { make: mangroveTree, trunk: 0.8, near: 85, far: 800 },
-  banana: { make: banana, trunk: 0, near: 65, far: 240 },
+  mangrove: { make: mangroveTree, distant: () => distantTree(2.9, '#479464', 4, 0.55), trunk: 0.8, near: 85, far: 800 },
+  banana: { make: banana, fronds: true, trunk: 0, near: 65, far: 240 },
   shrub: { make: (d) => shrub(d, '#4d9a45', null), trunk: 0, near: 70, far: 280 },
   hibiscus: { make: (d) => shrub(d, '#4a9148', '#ff5d6e'), trunk: 0, near: 70, far: 260 },
   boulder: { make: boulder, trunk: 1.1, near: 90, far: 600 },

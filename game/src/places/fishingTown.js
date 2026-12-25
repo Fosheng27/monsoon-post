@@ -34,7 +34,7 @@ export function buildFishingTown(world) {
           house(site, x, z, s > 0 ? turn : turn + Math.PI, { w: 6 + random() * 2.6, d: 5.4 + random(), floors: random() < 0.38 ? 2 : 1, wall: pick(WALLS), roof: pick(ROOFS), shop });
         }
       }
-      if (i % 7 === 4) {
+      if (i % 7 === 4 && Math.hypot(p.x - world.spots.town.x, p.z - world.spots.town.z) > 9) {
         const s = i % 2 ? 1 : -1;
         lampPost(site, p.x - p.dz * s * 5.2, p.z + p.dx * s * 5.2, s > 0 ? turn : turn + Math.PI);
       }

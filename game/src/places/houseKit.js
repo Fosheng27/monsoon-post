@@ -10,6 +10,25 @@ const PALE = '#e9d6a8';
 const LAMP = '#ffd27a';
 
 /** Collects one place's geometry and colliders while it is being built. */
+const BLOCK = 80;
+
+/** Copy some triangles of a geometry into a new one that holds only the points they use. */
+function pickTriangles(from, triangles) {
+  const renumbered = new Map();
+  const index = triangles.map((v) => {
+    if (!renumbered.has(v)) renumbered.set(v, renumbered.size);
+    return renumbered.get(v);
+  });
+  const g = new THREE.BufferGeometry();
+  for (const [name, { array, itemSize }] of Object.entries(from.attributes)) {
+    const kept = new Float32Array(renumbered.size * itemSize);
+    for (const [old, now] of renumbered) for (let k = 0; k < itemSize; k++) kept[now * itemSize + k] = array[old * itemSize + k];
+    g.setAttribute(name, new THREE.BufferAttribute(kept, itemSize));
+  }
+  g.setIndex(index);
+  return g;
+}
+
 export class Site {
   constructor(world, name) {
     this.world = world;
@@ -21,12 +40,24 @@ export class Site {
     return this.world.collision.groundAt(x, z, 1e5);
   }
 
+  /** Cut the site into blocks, so the camera and the shadow pass only draw the streets they can see. */
   finish(drawDistance = 1400) {
-    const mesh = this.b.mesh(materials.solid);
-    mesh.geometry.computeBoundingSphere();
-    this.world.scene.add(mesh);
-    this.world.farHidden.push({ mesh, centre: mesh.geometry.boundingSphere.center, distance: drawDistance });
-    return mesh;
+    const whole = this.b.geometry();
+    const { array: position } = whole.attributes.position;
+    const blocks = new Map();
+    const index = whole.index.array;
+    for (let t = 0; t < index.length; t += 3) {
+      const key = `${Math.floor(position[index[t] * 3] / BLOCK)}/${Math.floor(position[index[t] * 3 + 2] / BLOCK)}`;
+      if (!blocks.has(key)) blocks.set(key, []);
+      blocks.get(key).push(index[t], index[t + 1], index[t + 2]);
+    }
+    for (const triangles of blocks.values()) {
+      const mesh = new THREE.Mesh(pickTriangles(whole, triangles), materials.solid);
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.geometry.computeBoundingSphere();
+      this.world.scene.add(mesh);
+      this.world.farHidden.push({ mesh, centre: mesh.geometry.boundingSphere.center, distance: drawDistance });
+    }
   }
 }
 

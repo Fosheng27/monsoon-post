@@ -1,7 +1,7 @@
 // The mail boat: a painted outrigger that planes at speed, rolls into turns and rides the swell.
 import * as THREE from '../../vendor/three.module.min.js';
 import { clamp, ease, lerp } from '../core/mathTools.js';
-import { materials } from '../core/materials.js';
+import { materials, worldUniforms } from '../core/materials.js';
 import { MeshBuilder } from '../core/meshBuilder.js';
 
 function hullGeometry(length, width, depth) {
@@ -90,8 +90,18 @@ export class Boat {
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      vertexShader: 'attribute float fade; varying float vFade; void main() { vFade = fade; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'varying float vFade; void main() { gl_FragColor = vec4(0.92, 0.97, 0.96, vFade * 0.55); }',
+      uniforms: { uNight: worldUniforms.uNight, uNoise: worldUniforms.uNoise, uTime: worldUniforms.uTime },
+      vertexShader: `attribute float fade; varying float vFade; varying float vSide; varying vec2 vAt;
+        void main() { vFade = fade; vSide = mod(float(gl_VertexID), 2.0) * 2.0 - 1.0; vAt = position.xz; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
+      // Two bright arms of foam with broken lace between them, never a solid sheet.
+      fragmentShader: `uniform float uNight; uniform sampler2D uNoise; uniform float uTime; varying float vFade; varying float vSide; varying vec2 vAt;
+        void main() {
+          float edge = abs(vSide);
+          float lace = smoothstep(0.46, 0.66, texture2D(uNoise, vAt * 0.16 + uTime * 0.01).g);
+          float arms = smoothstep(0.55, 0.85, edge) * smoothstep(1.0, 0.9, edge);
+          float foam = arms * (0.45 + 0.55 * lace) + (1.0 - edge) * lace * 0.5 + smoothstep(0.75, 1.0, vFade) * smoothstep(1.0, 0.4, edge) * 0.5;
+          gl_FragColor = vec4(vec3(0.92, 0.97, 0.96) * (1.0 - uNight * 0.6), clamp(foam, 0.0, 1.0) * vFade * 0.8);
+        }`,
     });
     const mesh = new THREE.Mesh(g, material);
     mesh.frustumCulled = false;

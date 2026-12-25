@@ -38,6 +38,14 @@ export function buildIslandWorld(scene) {
   world.terrain = new TerrainMesh(field, paint);
   world.water = new Water(field, paint);
   world.grass = new Grass(paint);
-  scene.add(world.terrain.group, buildRoadMeshes(roads, field), world.vegetation.group, world.water.mesh, world.grass.mesh);
+  const roadMeshes = buildRoadMeshes(roads, field);
+  scene.add(world.terrain.group, roadMeshes, world.vegetation.group, world.water.mesh, world.grass.mesh);
+  for (const group of [world.terrain.group, roadMeshes, world.vegetation.group]) freeze(group);
   return world;
+}
+
+/** Thousands of tiles and trees never move: work out their placement once instead of every frame. */
+function freeze(group) {
+  group.updateMatrixWorld(true);
+  group.updateMatrixWorld = () => {};
 }

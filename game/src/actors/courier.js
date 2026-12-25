@@ -20,7 +20,7 @@ function buildKite() {
   b.beam([-0.5, -0.75, 0.05], [0.5, -0.75, 0.05], 0.03, '#7a4526');
   for (const x of [-0.5, 0.5]) b.beam([x, -0.75, 0.05], [x * 2.4, 0.1, -0.2], 0.015, '#f7e7bd');
   for (let i = 0; i < 4; i++) b.box(0.2, 0.02, 0.3, i % 2 ? '#ffd45e' : '#fff3d6', { y: 0.05 - i * 0.08, z: -1.35 - i * 0.42 });
-  const kite = b.mesh(materials.foliage);
+  const kite = b.mesh(materials.fronds);
   kite.position.y = 2.35;
   kite.visible = false;
   return kite;

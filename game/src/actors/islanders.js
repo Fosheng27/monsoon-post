@@ -52,6 +52,7 @@ export class Islanders {
       const d = Math.hypot(dx, dz);
       p.model.root.visible = d < SEEN;
       if (d > SEEN) continue;
+      p.model.skin.castShadow = d < 35;
       p.greeted = Math.max(0, p.greeted - dt);
       p.wave = Math.max(0, p.wave - dt);
       if (d < 9 && p.greeted === 0) {

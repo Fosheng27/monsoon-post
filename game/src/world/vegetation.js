@@ -8,6 +8,9 @@ import { PLANTS } from './plantShapes.js';
 import { HALF_WORLD } from './regions.js';
 
 const GROVE = 90;
+/** Far away, a block of groves is drawn as one stand, which saves hundreds of draw calls. */
+const STAND = GROVE * 3;
+const STAND_FROM = 340;
 const SPACING = 7;
 
 function choosePlant(x, z, h, slope, random) {
@@ -35,25 +38,42 @@ export class Vegetation {
   constructor(field, roads, collision) {
     this.group = new THREE.Group();
     this.groves = [];
+    /** Below 1, detailed trees (the ones that cast shadows) start closer to the camera. */
+    this.detail = 1;
     const planted = this.plant(field, roads, collision);
     const shapes = {};
-    for (const [kind, spec] of Object.entries(PLANTS)) shapes[kind] = [spec.make(true), spec.make(false)];
-    for (const { kind, x, z, items } of planted.values()) {
-      const meshes = shapes[kind].map((geometry, far) => {
-        const mesh = new THREE.InstancedMesh(geometry, materials.foliage, items.length);
-        items.forEach((item, i) => {
-          mesh.setMatrixAt(i, item.matrix);
-          mesh.setColorAt(i, item.color);
-        });
-        mesh.computeBoundingSphere();
-        mesh.castShadow = !far;
-        mesh.receiveShadow = !far;
-        mesh.visible = false;
-        this.group.add(mesh);
-        return mesh;
-      });
-      this.groves.push({ x, z, spec: PLANTS[kind], meshes });
+    for (const [kind, spec] of Object.entries(PLANTS)) {
+      const far = spec.make(false);
+      shapes[kind] = [spec.make(true), far, spec.distant?.() ?? far];
     }
+    this.stands = new Map();
+    for (const { kind, x, z, items } of planted.values()) {
+      const [i, j] = [Math.floor(x / STAND), Math.floor(z / STAND)];
+      const key = `${kind}/${i}/${j}`;
+      if (!this.stands.has(key)) this.stands.set(key, { x: (i + 0.5) * STAND, z: (j + 0.5) * STAND, spec: PLANTS[kind], geometry: shapes[kind][2], items: [], isShown: false });
+      const stand = this.stands.get(key);
+      stand.items.push(...items);
+      this.groves.push({ x, z, spec: PLANTS[kind], stand, meshes: [this.instances(shapes[kind][0], items, true, PLANTS[kind].fronds), this.instances(shapes[kind][1], items, false, PLANTS[kind].fronds)] });
+    }
+    for (const stand of this.stands.values()) {
+      // Shuffled, so that drawing only part of a stand thins it evenly.
+      const step = stand.items.length % 7 ? 7 : 11;
+      const mixed = stand.items.map((_, i) => stand.items[(i * step) % stand.items.length]);
+      stand.mesh = this.instances(stand.geometry, stand.items.length % step ? mixed : stand.items, false, stand.spec.fronds);
+    }
+  }
+
+  instances(geometry, items, near, fronds) {
+    const mesh = new THREE.InstancedMesh(geometry, fronds ? materials.fronds : materials.foliage, items.length);
+    items.forEach((item, i) => {
+      mesh.setMatrixAt(i, item.matrix);
+      mesh.setColorAt(i, item.color);
+    });
+    mesh.computeBoundingSphere();
+    mesh.castShadow = mesh.receiveShadow = near;
+    mesh.visible = false;
+    this.group.add(mesh);
+    return mesh;
   }
 
   plant(field, roads, collision) {
@@ -90,11 +110,17 @@ export class Vegetation {
   }
 
   update(eye) {
+    for (const s of this.stands.values()) {
+      const d = Math.hypot(s.x - eye.x, s.z - eye.z);
+      s.isShown = d > STAND_FROM;
+      s.mesh.visible = s.isShown && d < s.spec.far;
+      s.mesh.count = Math.ceil(s.items.length * (1 - 0.5 * clamp((d - 450) / 450)));
+    }
     for (const g of this.groves) {
       const d = Math.hypot(g.x - eye.x, g.z - eye.z);
-      const near = d < g.spec.near;
+      const near = d < g.spec.near * this.detail;
       g.meshes[0].visible = near;
-      g.meshes[1].visible = !near && d < g.spec.far;
+      g.meshes[1].visible = !near && !g.stand.isShown && d < g.spec.far;
     }
   }
 }

@@ -6,18 +6,19 @@ import { seededRandom } from '../core/random.js';
 import { REGIONS } from '../world/regions.js';
 
 export const FLOAT_COUNT = 36;
+const NET = { sides: 3, segments: 14 };
+const SEEN_FROM = 150;
 
 export class GlassFloats {
   constructor(world) {
     this.spots = this.scatter(world);
     const b = new MeshBuilder();
-    b.ball(0.42, '#5fe3d0', { glow: -0.75, dark: 0 });
-    b.torus(0.43, 0.035, '#ffe6ae', {});
-    b.torus(0.43, 0.035, '#ffe6ae', { ry: Math.PI / 2 });
-    b.torus(0.43, 0.035, '#ffe6ae', { rx: Math.PI / 2 });
+    b.ball(0.42, '#5fe3d0', { glow: -0.75, dark: 0, detail: 9 });
+    b.torus(0.43, 0.035, '#ffe6ae', NET);
+    b.torus(0.43, 0.035, '#ffe6ae', { ...NET, ry: Math.PI / 2 });
+    b.torus(0.43, 0.035, '#ffe6ae', { ...NET, rx: Math.PI / 2 });
     this.mesh = new THREE.InstancedMesh(b.geometry(), materials.solid, FLOAT_COUNT);
     this.mesh.frustumCulled = false;
-    this.mesh.castShadow = true;
     world.scene.add(this.mesh);
     this.matrix = new THREE.Matrix4();
   }
@@ -42,18 +43,19 @@ export class GlassFloats {
   update(game, time) {
     const { journey } = game;
     const p = game.body.position;
+    let shown = 0;
     this.spots.forEach((s, i) => {
-      const taken = journey.floats.includes(i);
-      if (!taken && Math.hypot(s.x - p.x, s.z - p.z) < 2.6 && Math.abs(s.y - p.y - 1) < 3) {
+      if (journey.floats.includes(i) || Math.hypot(s.x - p.x, s.z - p.z) > SEEN_FROM) return;
+      if (Math.hypot(s.x - p.x, s.z - p.z) < 2.6 && Math.abs(s.y - p.y - 1) < 3) {
         journey.floats.push(i);
         journey.coins += 4;
         game.audio.chime('float');
         game.ui.hud.toast(`Glass float ${journey.floats.length} of ${FLOAT_COUNT}   +4 coins`, 'good');
       }
       this.matrix.makeRotationY(time + i).setPosition(s.x, s.y + Math.sin(time * 2 + i) * 0.15, s.z);
-      if (taken) this.matrix.scale(new THREE.Vector3(0, 0, 0));
-      this.mesh.setMatrixAt(i, this.matrix);
+      this.mesh.setMatrixAt(shown++, this.matrix);
     });
+    this.mesh.count = shown;
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }

@@ -68,7 +68,7 @@ function paintedMaterial({ sway = false, doubleSide = false, shine = 0 } = {}) {
       .replace('#include <common>', '#include <common>\nvarying float vGlow;\nuniform float uNight;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * (vGlow < 0.0 ? -vGlow : vGlow * uNight);');
   };
-  material.customProgramCacheKey = () => `painted${sway}${shine > 0}`;
+  material.customProgramCacheKey = () => `painted${sway}${doubleSide}${shine > 0}`;
   return material;
 }
 
@@ -78,7 +78,8 @@ export function createMaterials() {
   worldUniforms.uNoise.value = tilingNoiseTexture();
   materials.solid = paintedMaterial();
   materials.glossy = paintedMaterial({ shine: 60 });
-  materials.foliage = paintedMaterial({ sway: true, doubleSide: true });
+  materials.foliage = paintedMaterial({ sway: true });
+  materials.fronds = paintedMaterial({ sway: true, doubleSide: true });
   return materials;
 }
 

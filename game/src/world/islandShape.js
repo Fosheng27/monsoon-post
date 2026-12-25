@@ -55,11 +55,26 @@ function terraceHeight(x, z) {
   return (base + smoothstep(0.84, 1, frac)) * step;
 }
 
+/** Winds from the Stiltroot landing out through the mangroves, so a mail boat can always reach the sea. */
+const BOAT_CHANNEL = [[530, -172], [566, -160], [610, -158], [655, -180], [700, -200], [790, -212]];
+
+function dredgeBoatChannel(x, z, h) {
+  if (x < 500 || x > 820 || z < -250 || z > -120 || h < -2.8) return h;
+  let away = Infinity;
+  for (let i = 1; i < BOAT_CHANNEL.length; i++) {
+    const [[ax, az], [bx, bz]] = [BOAT_CHANNEL[i - 1], BOAT_CHANNEL[i]];
+    const [dx, dz] = [bx - ax, bz - az];
+    const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz));
+    away = Math.min(away, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return lerp(-2.8, h, smoothstep(19, 34, away));
+}
+
 export function rawHeight(x, z) {
   const inland = inlandDistance(x, z);
   if (inland < 0) {
     const sea = -inland;
-    return -(Math.min(sea, 60) * 0.045 + smoothstep(20, 260, sea) * 34);
+    return dredgeBoatChannel(x, z, -(Math.min(sea, 60) * 0.045 + smoothstep(20, 260, sea) * 34));
   }
   let h = Math.min(inland, 46) * 0.062;
   h += smoothstep(34, 210, inland) * (13 + layeredNoise(x / 210, z / 210, 4, 21) * 20);
@@ -77,6 +92,7 @@ export function rawHeight(x, z) {
   if (town > 0) h = lerp(h, Math.min(h, 3.4 + inland * 0.016), town);
   const mangroves = regionMask('mangroves', x + noise(x / 60, z / 60, 83) * 45, z + noise(x / 60, z / 60, 84) * 45, 0.7, 1.12);
   if (mangroves > 0) h = lerp(h, -0.1 + layeredNoise(x / 38, z / 38, 3, 81) * 2.9, mangroves);
+  h = dredgeBoatChannel(x, z, h);
   const beach = regionMask('beach', x, z, 0.5, 1.15);
   if (beach > 0) h = lerp(h, Math.min(h, inland * 0.055 + Math.max(0, noise(x / 24, z / 24, 91)) * 1.1), beach);
   const harbour = regionMask('harbour', x, z, 0.8, 1.35);
