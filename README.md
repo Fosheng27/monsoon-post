@@ -1,5 +1,9 @@
 # Monsoon Post
 
+[![make.fun · best-open-world-game-20261224-0000](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![rank](https://make.fun/badge/best-open-world-game-20261224-0000/Fosheng27/monsoon-post/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+[![reward](https://make.fun/badge/best-open-world-game-20261224-0000/Fosheng27/monsoon-post/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000?utm_source=github&utm_medium=readme&utm_campaign=best-open-world-game-20261224-0000)
+
 An open world delivery game for the browser. You are the last courier of the Pelita Isles. Drive a small van, walk, glide and sail to deliver fourteen parcels, earn lamp oil, and relight seven old lighthouses before the monsoon lands.
 
 The whole island chain is one continuous world: a fishing town, rice terraces, a jungle, a mountain pass, mangroves, a long beach and a harbour, each with a landmark you can steer by.
