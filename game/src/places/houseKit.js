@@ -41,7 +41,7 @@ export class Site {
   }
 
   /** Cut the site into blocks, so the camera and the shadow pass only draw the streets they can see. */
-  finish(drawDistance = 1400) {
+  finish(drawDistance = 1400, casts = true) {
     const whole = this.b.geometry();
     const { array: position } = whole.attributes.position;
     const blocks = new Map();
@@ -53,7 +53,8 @@ export class Site {
     }
     for (const triangles of blocks.values()) {
       const mesh = new THREE.Mesh(pickTriangles(whole, triangles), materials.solid);
-      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.castShadow = casts;
+      mesh.receiveShadow = true;
       mesh.geometry.computeBoundingSphere();
       this.world.scene.add(mesh);
       this.world.farHidden.push({ mesh, centre: mesh.geometry.boundingSphere.center, distance: drawDistance });
@@ -108,6 +109,9 @@ export function house(site, x, z, turn, o = {}) {
   });
   site.world.collision.addWall(x, z, w / 2 + 0.1, d / 2 + 0.1, turn, low - 1, base + tall + 1);
   site.world.collision.keepClear(x, z, Math.hypot(w, d) / 2 + 2);
+  site.world.footprints.push({ x, z, turn, halfW: w / 2 + 1.9, halfD: d / 2 + 2.1, core: 0.62 });
+  const front = offset(x, z, turn, 0, d / 2 + 1.4);
+  site.world.lamps.push({ ...front, turn, halfW: shop ? 6 : 3.6, halfD: shop ? 5 : 3.2, power: shop ? 0.75 : 0.4 });
   return { x, z, y: base, turn };
 }
 
@@ -119,6 +123,7 @@ export function stall(site, x, z, turn, color) {
     for (let i = 0; i < 9; i++) b.ball(0.15, ['#f2a33a', '#7cc04a', '#e4573d'][i % 3], { x: (i % 5) * 0.5 - 1, y: 1, z: i > 4 ? 0.25 : -0.2, detail: 6 });
   });
   site.world.collision.addWall(x, z, 1.4, 0.6, turn);
+  site.world.footprints.push({ x, z, turn, halfW: 2, halfD: 1.5, core: 0.4 });
   site.world.collision.keepClear(x, z, 3);
 }
 
@@ -130,6 +135,8 @@ export function lampPost(site, x, z, turn = 0) {
     b.cone(0.3, 0.2, '#3a4a55', { y: 4.12, z: 0.9 });
   });
   site.world.collision.addPost(x, z, 0.12);
+  const pool = offset(x, z, turn, 0, 2.6);
+  site.world.lamps.push({ ...pool, turn, halfW: 11, halfD: 10, power: 1.45 });
   site.world.collision.keepClear(x, z, 1.5);
 }
 
@@ -156,6 +163,7 @@ export function crates(site, x, z, seed = 0) {
     site.b.box(s, s, s, tones[(i + seed) % 4], { x: cx, y: i === 3 ? y + 0.86 : y - 0.05, z: cz, ry: seed + i });
   }
   site.world.collision.addPost(x, z, 1.25, y - 1, y + 1.6);
+  site.world.footprints.push({ x, z, turn: 0, halfW: 2, halfD: 2, core: 0.45 });
   site.world.collision.keepClear(x, z, 2);
 }
 

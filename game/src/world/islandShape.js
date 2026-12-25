@@ -8,6 +8,7 @@ const ISLANDS = [
   [-330, 60, 480, 430], [-330, -400, 340, 300], [90, -250, 520, 420], [250, 130, 420, 330], [540, -230, 270, 270],
   [720, 600, 230, 170], [-255, 850, 95, 80], [620, -845, 120, 95], [-860, -620, 130, 105], [1010, 80, 88, 78],
   [-930, 640, 70, 60], [130, 900, 60, 46], [980, -560, 74, 90], [-90, -1010, 80, 56],
+  [-802, 246, 114, 66],
 ];
 const BAYS = [
   [330, 575, 250, 135], [-640, 470, 190, 118], [905, 725, 120, 90], [800, -170, 150, 95], [-70, -640, 95, 130],
@@ -16,7 +17,7 @@ const BAYS = [
 const PEAKS = [
   // x, z, radius, height
   [-75, -140, 270, 205], [228, -425, 235, 232], [70, -275, 310, 32], [-255, 850, 60, 26], [620, -845, 75, 34],
-  [-860, -620, 100, 62], [1010, 80, 58, 40], [-930, 640, 50, 24], [980, -560, 60, 38], [-90, -1010, 54, 30], [-742, 214, 90, 20],
+  [-860, -620, 100, 62], [1010, 80, 58, 40], [-930, 640, 50, 24], [980, -560, 60, 38], [-90, -1010, 54, 30], [-742, 214, 100, 7],
 ];
 
 const smoothMax = (a, b, k) => {
@@ -46,13 +47,27 @@ export function regionMask(id, x, z, inner = 0.55, outer = 1.1) {
   return 1 - smoothstep(inner, outer, Math.hypot(x - r.x, z - r.z) / r.radius);
 }
 
+/** Rise of one step, metres of hillside for a full step, and the width of one paddy along it. */
+export const PADDY = { step: 4.6, run: 36, width: 27 };
+
+/** Smooth coordinates of the Thousand Steps: how many steps up, and how many paddies along the hill. */
+export function stepsAt(x, z) {
+  const climb = clamp((x + 640) / 400) * 40 + clamp((60 - z) / 330) * 26 + noise(x / 105, z / 105, 41) * 11 + 10;
+  return [climb / PADDY.step, (x * 0.62 + z * 0.785 + noise(x / 60, z / 60, 44) * 9) / PADDY.width];
+}
+
+/** What grows in the paddy at a point: 0 to 1, the same number the ground shader works out. */
+export function cropAt(x, z) {
+  const [climb, side] = stepsAt(x, z);
+  const base = Math.floor(climb);
+  const plot = Math.floor(side + base * 0.37 + 0.5) * 7 + base * 13 + (climb - base > 0.43 ? 5 : 0);
+  return (((plot * 0.754877) % 1) + 1) % 1;
+}
+
 function terraceHeight(x, z) {
-  const climb = clamp((x + 640) / 400) * 40 + clamp((60 - z) / 330) * 26 + layeredNoise(x / 95, z / 95, 2, 41) * 13 + 10;
-  const step = 4.6;
-  const level = climb / step;
-  const base = Math.floor(level);
-  const frac = level - base;
-  return (base + smoothstep(0.84, 1, frac)) * step;
+  const [climb] = stepsAt(x, z);
+  const base = Math.floor(climb);
+  return (base + smoothstep(0.7, 1, climb - base)) * PADDY.step;
 }
 
 /** Winds from the Stiltroot landing out through the mangroves, so a mail boat can always reach the sea. */

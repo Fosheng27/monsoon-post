@@ -6,13 +6,13 @@ export const FIRST_LIGHT = 'tallow';
 
 /** Facts are read from the journey, so a player who does things in another order simply gets ahead. */
 const LESSONS = [
-  { label: 'Walk to Wenna at the post office', done: (g, j) => nearCounter(g) || j.lesson.talked },
+  { label: 'Walk to the post office', done: (g, j) => nearCounter(g) || j.lesson.talked },
   { label: 'Press E to talk', done: (g, j) => j.lesson.talked },
   { label: 'Choose a parcel', done: (g, j) => j.bag.length > 0 },
   { label: 'Get into the van with E', done: (g, j) => j.bag.length > 0 && g.mode === 'van' },
   { label: 'Follow the blue line', done: (g, j) => j.bag.length > 0 && g.navigation.task?.kind === 'deliver' && g.navigation.goal?.kind === 'person' && toGoal(g) < 24 },
-  { label: 'Stop at the marker and deliver with E', done: (g, j) => j.delivered.length > 0 },
-  { label: 'Use the oil to relight a lighthouse', done: (g, j) => j.lit.length > 0 },
+  { label: 'Stop and deliver with E', done: (g, j) => j.delivered.length > 0 },
+  { label: 'Relight a lighthouse', done: (g, j) => j.lit.length > 0 },
   { label: 'Open the chart with M', done: (g, j) => j.lit.length > 0 && g.ui.map.isOpen },
 ];
 

@@ -8,17 +8,17 @@ export const DAY_SECONDS = 660;
 
 const HOURS = [
   // hour, sky top, horizon, sun colour, sun power, shade from sky, bounce from ground, shade power
-  [0, '#0b1a3d', '#22406a', '#8fb0ee', 0.62, '#4a6aa8', '#1d2b40', 1.0],
-  [4.6, '#0f2048', '#34507e', '#8fb0ee', 0.55, '#4f6ba4', '#22304a', 1.0],
+  [0, '#10244f', '#31527f', '#a9c4f5', 1.5, '#6685c4', '#2c3b54', 1.25],
+  [4.6, '#142a58', '#42608e', '#a9c4f5', 1.2, '#6a86c0', '#2f3d58', 1.2],
   [6, '#3c68a8', '#ffb98a', '#ffb070', 1.3, '#93a0cc', '#6c5a58', 1.15],
-  [7.6, '#3b86cf', '#f7dcb4', '#ffdca6', 2.5, '#a9c4ea', '#8a7a5e', 1.25],
-  [11, '#2478cf', '#b4def0', '#fff1d6', 3.1, '#b2d4f4', '#938a62', 1.35],
-  [14.5, '#2a7fd0', '#bfe2ea', '#fff0ce', 3.0, '#b2d4f4', '#938a62', 1.3],
-  [16.6, '#3a7fc4', '#ffe0a8', '#ffd08a', 2.8, '#a8bfe4', '#94785a', 1.2],
+  [7.6, '#3b86cf', '#f7dcb4', '#ffd595', 2.9, '#93b4ea', '#7d6d58', 1.1],
+  [11, '#2478cf', '#b4def0', '#ffebc4', 3.5, '#98c0f2', '#7f7a5c', 1.14],
+  [14.5, '#2a7fd0', '#bfe2ea', '#ffe6b8', 3.45, '#98bef2', '#7f785a', 1.1],
+  [16.6, '#3a7fc4', '#ffe0a8', '#ffc67a', 3.3, '#93aee4', '#806a56', 1.05],
   [17.9, '#4470b0', '#ffb070', '#ff9c58', 2.0, '#a3a3cc', '#7c6258', 1.15],
   [18.9, '#294a86', '#e08e78', '#ff9470', 0.8, '#7886bc', '#4a4358', 1.15],
-  [20, '#101f49', '#33507f', '#8fb0ee', 0.5, '#4f6bab', '#22304a', 1.0],
-  [24, '#0b1a3d', '#22406a', '#8fb0ee', 0.62, '#4a6aa8', '#1d2b40', 1.0],
+  [20, '#15295a', '#416092', '#a9c4f5', 1.2, '#6a86c4', '#2f3d58', 1.25],
+  [24, '#10244f', '#31527f', '#a9c4f5', 1.5, '#6685c4', '#2c3b54', 1.25],
 ].map((row) => row.map((v) => (typeof v === 'string' ? new THREE.Color(v) : v)));
 
 const gloomTop = new THREE.Color('#4a5a6c');
@@ -82,8 +82,9 @@ export class DayNight {
     this.sun.target.position.set(fx, focus.y, fz);
     this.sun.position.copy(this.sun.target.position).addScaledVector(this.direction, 260);
 
-    this.scene.fog.color.copy(u.uHorizon.value);
-    this.scene.fog.density = lerp(0.00042, 0.0017, gloom * gloom) + this.night * 0.00012;
+    // Haze takes a little blue from the sky above, so far hills step back from near ones.
+    this.scene.fog.color.copy(u.uHorizon.value).lerp(u.uSkyTop.value, 0.2);
+    this.scene.fog.density = lerp(0.00068, 0.0018, gloom * gloom);
     this.light.copy(this.sun.color).multiplyScalar(this.sun.intensity * 0.2).add(this.shade.color.clone().multiplyScalar(this.shade.intensity * 0.32));
     sky.uniforms.uCloudLight.value.copy(this.sun.color).multiplyScalar(0.35 + this.sun.intensity * 0.22).lerp(gloomHorizon, gloom * 0.6);
     sky.uniforms.uCloudShade.value.copy(u.uHorizon.value).lerp(u.uSkyTop.value, 0.45).multiplyScalar(1 - gloom * 0.25);

@@ -30,7 +30,7 @@ function inVan(game, task, leg, away) {
     if (away < 60) return ['slow-person', `Slow down with [S] and stop at the blue light by ${name}`];
     return ['drive', `Hold [W] and follow the blue line to ${name}`];
   }
-  if (away < 26) {
+  if (away < 34) {
     const then = { dock: 'walk out along the pier', saddle: 'climb the Cloud Stair on foot', door: `walk to ${name}`, point: 'look around' }[leg.kind];
     return ['step-out', `${moving ? 'Stop with [S], press' : 'Press'} [E] to get out, then ${then}`];
   }

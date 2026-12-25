@@ -3,14 +3,14 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { clamp, lerp, smoothstep } from '../core/mathTools.js';
 import { layeredNoise, noise } from '../core/random.js';
 import { CELL, GRID } from './heightField.js';
-import { regionMask } from './islandShape.js';
+import { PADDY, cropAt, regionMask, stepsAt } from './islandShape.js';
 import { HALF_WORLD } from './regions.js';
 
 const rgb = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
 const PAINT = Object.fromEntries(Object.entries({
-  seabed: '#c9bd8a', deepbed: '#3f7f86', sand: '#f2d89c', wetSand: '#d3b37a', meadow: '#86b84a', dryMeadow: '#b8bf58', forest: '#5a9a48',
-  jungle: '#3f8848', rock: '#8f8a86', highRock: '#b3a9ab', heath: '#a3a860', paddy: '#9bd24f', paddyGold: '#d9cf5a', paddyWater: '#6fa9a4',
-  mud: '#7a6a4c', mangroveGrass: '#6f9a55', townEarth: '#d8b98a', dock: '#b9b2a4', road: '#62625c', dirtRoad: '#b58a5a', verge: '#c4a06b',
+  seabed: '#c9bd8a', deepbed: '#3f7f86', sand: '#efd7a2', wetSand: '#cdb07c', meadow: '#8ea659', dryMeadow: '#b9b072', clover: '#6f9560', forest: '#5d8650', earth: '#94845c',
+  jungle: '#467a4a', rock: '#8f8a86', highRock: '#b3a9ab', heath: '#a09c66', paddy: '#86b04a', paddyGold: '#d3b94f', paddyWater: '#46685f', bank: '#a07a48', riser: '#7c9c4c',
+  mud: '#7a6a4c', mangroveGrass: '#748c58', townEarth: '#d8b98a', dock: '#b9b2a4', road: '#62625c', dirtRoad: '#b58a5a', verge: '#c4a06b',
 }).map(([k, v]) => [k, rgb(v)]));
 
 const mixInto = (out, paint, t) => {
@@ -19,12 +19,13 @@ const mixInto = (out, paint, t) => {
   for (let i = 0; i < 3; i++) out[i] = lerp(out[i], paint[i], t);
 };
 
-/** Fills out[0..2] with colour and returns { wet, grass } in out[3], out[4]. */
+/** Fills out[0..2] with colour, then how wet, how grassy, and how terraced. */
 function paintPoint(out, x, z, h, slope) {
   const n = layeredNoise(x / 70, z / 70, 3, 101);
   const fine = noise(x / 13, z / 13, 103);
   out[3] = 0;
   out[4] = 0;
+  out[5] = 0;
   if (h < 0.35) {
     out[0] = PAINT.seabed[0]; out[1] = PAINT.seabed[1]; out[2] = PAINT.seabed[2];
     mixInto(out, PAINT.deepbed, smoothstep(-0.6, -7, h) );
@@ -35,6 +36,10 @@ function paintPoint(out, x, z, h, slope) {
   out[0] = PAINT.meadow[0]; out[1] = PAINT.meadow[1]; out[2] = PAINT.meadow[2];
   mixInto(out, PAINT.dryMeadow, smoothstep(0, 0.6, n) * 0.8);
   mixInto(out, PAINT.forest, smoothstep(0.1, -0.5, n) * 0.75);
+  // Smaller patches: clover in the hollows, bare earth where it is steep or trodden.
+  mixInto(out, PAINT.clover, smoothstep(0.05, 0.5, noise(x / 24, z / 24, 111)) * 0.6);
+  mixInto(out, PAINT.dryMeadow, smoothstep(14, 46, h) * 0.45);
+  mixInto(out, PAINT.earth, Math.max(smoothstep(0.42, 0.75, noise(x / 17, z / 17, 113)) * 0.55, smoothstep(0.3, 0.6, slope) * 0.6));
   let grass = 0.75 + fine * 0.3;
   const jungle = regionMask('jungle', x, z, 0.5, 1.35);
   mixInto(out, PAINT.jungle, jungle * 0.9);
@@ -46,14 +51,14 @@ function paintPoint(out, x, z, h, slope) {
 
   const terraces = regionMask('terraces', x, z, 0.62, 1.1);
   if (terraces > 0.05) {
-    const level = Math.floor(h / 4.6 + 0.12);
-    const plot = noise(x / 42, z / 42, 107) * 0.8 + ((level * 7) % 3) * 0.24 - 0.2;
-    const flat = smoothstep(0.42, 0.16, slope);
-    mixInto(out, plot > 0.32 ? PAINT.paddyGold : PAINT.paddy, terraces * flat * 0.95);
-    const flooded = smoothstep(0.0, -0.03, plot) * flat * smoothstep(0.5, 0.8, terraces);
-    mixInto(out, PAINT.paddyWater, flooded * 0.9);
-    out[3] = flooded;
-    grass = lerp(grass, 1 - flooded * 1.2, terraces);
+    const kind = cropAt(x, z);
+    const flat = smoothstep(0.55, 0.26, slope);
+    mixInto(out, kind > 0.8 ? PAINT.paddyGold : PAINT.paddy, terraces * flat * 0.95);
+    mixInto(out, PAINT.riser, terraces * (1 - flat) * 0.95);
+    const flooded = kind < 0.46 ? flat * smoothstep(0.45, 0.7, terraces) : 0;
+    mixInto(out, PAINT.paddyWater, flooded * 0.95);
+    out[5] = terraces;
+    grass = lerp(grass, kind < 0.46 ? 0.42 : 1, terraces * flat);
   }
   const mangroves = regionMask('mangroves', x, z, 0.8, 1.15);
   mixInto(out, PAINT.mangroveGrass, mangroves * 0.8);
@@ -80,8 +85,9 @@ export class GroundPaint {
     this.color = new Uint8Array(GRID * GRID * 4);
     this.traits = new Uint8Array(GRID * GRID * 4);
     const heights = new Uint16Array(GRID * GRID);
+    const steps = new Uint16Array(GRID * GRID * 2);
     const roadness = this.markRoads(field, roads);
-    const out = [0, 0, 0, 0, 0];
+    const out = [0, 0, 0, 0, 0, 0];
     for (let j = 0; j < GRID; j++) {
       for (let i = 0; i < GRID; i++) {
         const k = j * GRID + i;
@@ -95,13 +101,18 @@ export class GroundPaint {
         this.color[k * 4 + 3] = 255;
         this.traits[k * 4] = out[3] * (1 - verge) * 255;
         this.traits[k * 4 + 1] = out[4] * (1 - verge) * 255;
+        this.traits[k * 4 + 2] = out[5] * (1 - verge) * 255;
         this.traits[k * 4 + 3] = 255;
+        const [climb, side] = out[5] > 0 ? stepsAt(i * CELL - HALF_WORLD, j * CELL - HALF_WORLD) : [0, 0];
+        steps[k * 2] = THREE.DataUtils.toHalfFloat(climb - 9);
+        steps[k * 2 + 1] = THREE.DataUtils.toHalfFloat(side + 10);
         heights[k] = THREE.DataUtils.toHalfFloat(h);
       }
     }
     this.colorTexture = this.texture(this.color, THREE.UnsignedByteType, THREE.RGBAFormat, true);
     this.colorTexture.colorSpace = THREE.SRGBColorSpace;
     this.traitTexture = this.texture(this.traits, THREE.UnsignedByteType, THREE.RGBAFormat, true);
+    this.stepTexture = this.texture(steps, THREE.HalfFloatType, THREE.RGFormat, false);
     this.heightTexture = this.texture(heights, THREE.HalfFloatType, THREE.RedFormat, false);
   }
 
@@ -152,3 +163,19 @@ export class GroundPaint {
 
 /** Shader helper: world position to a texel centre in any of the ground textures. */
 export const GROUND_UV = `vec2 groundUv(vec2 p) { return (p + ${HALF_WORLD.toFixed(1)}) / ${CELL.toFixed(1)} / ${GRID.toFixed(1)} + ${(0.5 / GRID).toFixed(8)}; }`;
+
+/** Shader helper: x metres to the nearest earth bank, y what grows there, z how far up the step (0 to 1). */
+export const PADDY_AT = `uniform sampler2D uSteps;
+vec3 paddyAt(vec2 uv) {
+  vec2 q = texture2D(uSteps, uv).rg + vec2(9.0, -10.0);
+  float base = floor(q.x);
+  float part = q.x - base;
+  float along = q.y + base * 0.37;
+  float plot = floor(along + 0.5);
+  float across = abs(along - plot);
+  across = min(across, 0.5) * ${PADDY.width.toFixed(1)};
+  float edge = (0.5 * ${PADDY.width.toFixed(1)}) - across;
+  float toBank = min(min(abs(part - 0.05), min(abs(part - 0.43), abs(part - 0.70))) * ${PADDY.run.toFixed(1)}, edge);
+  float crop = fract((plot * 7.0 + base * 13.0 + step(0.43, part) * 5.0) * 0.754877);
+  return vec3(toBank, crop, part);
+}`;

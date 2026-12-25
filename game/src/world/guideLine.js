@@ -95,7 +95,7 @@ export class GuideLine {
     const p = game.body.position;
     const { collision, field, roads, world } = game;
     const away = Math.hypot(goal.x - p.x, goal.z - p.z);
-    this.light.visible = away > 7;
+    this.light.visible = away > (goal.kind === 'van' || goal.kind === 'boat' ? 30 : 7);
     this.light.position.set(goal.x, Math.max(collision.groundAt(goal.x, goal.z), 0), goal.z);
     this.light.scale.setScalar(clamp(away / 160, 0.32, 3));
     const points = route.length > 1 ? this.walkRoute(route, p) : [];

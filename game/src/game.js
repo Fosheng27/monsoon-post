@@ -414,6 +414,7 @@ export class Game {
     world.water.update(camera.position, weather.swell, day.light);
     world.terrain.update(camera.position);
     world.vegetation.update(camera.position);
+    world.decals.update(this);
     world.grass.update(this.lights.scene ? camera.position : this.body.position);
     this.landmarks.update(this.time, dt, weather.now.wind);
     this.lighthouses.update(dt, day.night, weather.now.gloom, camera.position);

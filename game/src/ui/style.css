@@ -15,6 +15,7 @@ button kbd { margin-left: 7px; background: rgba(255, 255, 255, .22); }
 
 .hud { position: fixed; inset: 0; pointer-events: none; transition: opacity .6s; }
 .hud.quiet > :not(.banner):not(.toasts) { opacity: 0; }
+.hud.talking :is(.prompt, .hint, .help, .look) { opacity: 0; }
 .task { position: absolute; left: 22px; top: 20px; width: 318px; padding: 8px 14px 9px; }
 .task.free .distance, .task.free .detail, .task.free .meter { display: none; }
 .task header { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; }
@@ -33,7 +34,12 @@ button kbd { margin-left: 7px; background: rgba(255, 255, 255, .22); }
 .meter { display: none; height: 7px; margin-top: 8px; border-radius: 4px; background: #d9cdb2; }
 .meter.on { display: block; }
 .meter i { display: block; height: 100%; border-radius: 4px; background: var(--teal); }
+.task, .minimap, .purse, .speed { transition: opacity .2s; }
 .compass { position: absolute; left: calc(50% - 240px); top: 14px; width: 480px; height: 56px; background: linear-gradient(90deg, transparent, rgba(16, 34, 54, .5) 22% 78%, transparent); }
+.narrow .minimap { width: 196px; height: 196px; }
+.narrow .hint { left: 226px; right: 366px; bottom: 16px; max-width: none; transform: none; padding: 7px 8px; font-size: 14px; line-height: 1.75; text-align: center; white-space: normal; }
+.narrow .hint kbd { font-size: 13px; }
+.narrow .hud.talking :is(.minimap, .purse, .speed) { opacity: 0; }
 /* Too little room between the two cards for a centred compass: fill the gap instead. */
 .narrow .compass { left: 392px; width: calc(100% - 392px - 280px); }
 .clock, .purse, .speed { position: absolute; color: var(--paper); background: rgba(22, 40, 60, .78); border-radius: 12px; }

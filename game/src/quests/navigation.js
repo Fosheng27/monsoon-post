@@ -124,7 +124,7 @@ export class Navigation {
       this.plan();
     }
     if (this.goal) this.follow(this.goal);
-    this.guide.update(this.goal, this.route);
+    this.guide.update(this.game.lights.scene ? null : this.goal, this.route);
   }
 
   plan() {

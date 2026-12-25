@@ -39,7 +39,7 @@ function beamMaterial() {
     uniforms: { uPower: { value: 0 } },
     vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform float uPower; varying vec2 vAt;
-      void main() { float side = pow(1.0 - abs(vAt.x * 2.0 - 1.0), 1.6); gl_FragColor = vec4(vec3(1.0, 0.87, 0.56) * uPower * side * pow(1.0 - vAt.y, 1.5), 1.0); }`,
+      void main() { float side = pow(1.0 - abs(vAt.x * 2.0 - 1.0), 2.2); gl_FragColor = vec4(vec3(1.0, 0.87, 0.56) * uPower * side * pow(1.0 - vAt.y, 1.25), 1.0); }`,
   });
 }
 
@@ -81,7 +81,7 @@ export class Lighthouses {
       const mesh = b.mesh(materials.solid);
       mesh.position.set(spec.x, spec.y, spec.z);
       mesh.rotation.y = toward;
-      const beam = new THREE.Mesh(beamGeometry(spec.last ? 620 : 420, spec.last ? 34 : 24), beamMaterial());
+      const beam = new THREE.Mesh(beamGeometry(spec.last ? 700 : 540, spec.last ? 40 : 31), beamMaterial());
       beam.position.set(spec.x, spec.y + lampY, spec.z);
       beam.renderOrder = 4;
       beam.frustumCulled = false;
@@ -92,7 +92,9 @@ export class Lighthouses {
       world.collision.addPost(spec.x, spec.z, height * 0.115 * 1.5);
       const hut = { x: spec.x + Math.cos(toward) * -7.5 + Math.sin(toward) * 0.5, z: spec.z - Math.sin(toward) * -7.5 + Math.cos(toward) * 0.5 };
       world.collision.addWall(hut.x, hut.z, 2.2, 1.9, toward + 0.35);
-      world.collision.keepClear(spec.x, spec.z, 13);
+      world.collision.keepClear(spec.x, spec.z, 24);
+      // The lookout at the end of Tallow Lane keeps its view of the bay and the town.
+      if (spec.id === 'tallow') for (const [x, z, r] of [[-770, 280, 24], [-732, 284, 27], [-690, 284, 20], [-655, 282, 12], [-800, 226, 18], [-820, 280, 22]]) world.collision.keepClear(x, z, r);
       const door = height * 0.115 * 1.3 + 2.2;
       return { spec, beam, lamp, glow: 0, lit: false, turn: i * 1.1, lampY: spec.y + lampY, height, door: { x: spec.x + Math.sin(toward) * door, z: spec.z + Math.cos(toward) * door }, facing: toward };
     });
@@ -110,13 +112,13 @@ export class Lighthouses {
 
   /** Beams are bright at night and in the rain, and a faint promise by day. */
   update(dt, night, gloom, eye) {
-    const strength = clamp(0.2 + night * 0.75 + gloom * 0.4);
+    const strength = clamp(0.24 + night * 0.76 + gloom * 0.4);
     for (const t of this.towers) {
       t.glow = lerp(t.glow, t.lit ? 1 : 0, ease(0.9, dt));
       t.turn += dt * 0.34;
       t.beam.visible = t.lamp.visible = t.glow > 0.01;
       t.beam.rotation.y = t.turn;
-      t.beam.material.uniforms.uPower.value = t.glow * strength * 0.62;
+      t.beam.material.uniforms.uPower.value = t.glow * strength * (0.62 + night * 0.3);
       const toEye = Math.atan2(eye.x - t.spec.x, eye.z - t.spec.z);
       const facing = Math.abs(Math.cos(toEye - t.turn)) ** 40;
       const distance = Math.hypot(eye.x - t.spec.x, eye.z - t.spec.z);

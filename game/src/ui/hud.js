@@ -110,6 +110,7 @@ export class Hud {
     this.timer -= dt;
     if (this.timer > 0) return;
     this.timer = 0.12;
+    this.root.classList.toggle('talking', game.busy);
     this.find('.look').classList.toggle('on', !game.input.locked && !game.busy);
     this.showTask(game.navigation, game.step, game.firstRound.progress);
     this.showSeason(game);

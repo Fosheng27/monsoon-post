@@ -9,6 +9,7 @@ export class Travel {
     const { game } = this;
     game.mode = mode;
     game.audio.chime('door');
+    game.chase.yaw = game.ride.yaw;
     game.chase.pitch = 0.17;
     game.input.lastLook = -10;
     game.afterBagChange();

@@ -4,7 +4,7 @@ import { GRID } from './heightField.js';
 
 const NODES = {
   town: [-575, 262], terrace: [-470, -30], jungle: [-385, -440], pass: [70, -275], mangrove: [455, -190],
-  valleyEast: [425, 150], beach: [345, 305], harbour: [700, 590], brasshand: [842, 580], tallow: [-716, 226],
+  valleyEast: [425, 150], beach: [345, 305], harbour: [700, 590], brasshand: [842, 580], tallow: [-848, 256],
   cloudhook: [174, -380],
 };
 const ROADS = [
@@ -17,7 +17,7 @@ const ROADS = [
   { id: 'Coast Road', from: 'beach', to: 'town', via: [[255, 300], [150, 310], [40, 355], [-80, 335], [-190, 365], [-320, 330], [-410, 345], [-500, 300]] },
   { id: 'Heron Bridge', from: 'beach', to: 'harbour', via: [[430, 350], [500, 410], [570, 480], [635, 545]] },
   { id: 'Breakwater Road', from: 'harbour', to: 'brasshand', via: [[770, 582]] },
-  { id: 'Tallow Lane', from: 'town', to: 'tallow', via: [[-640, 268], [-690, 256]] },
+  { id: 'Tallow Lane', from: 'town', to: 'tallow', via: [[-640, 268], [-690, 252], [-735, 241], [-778, 246], [-815, 254]] },
   { id: 'Valley Trail', from: 'terrace', to: 'valleyEast', via: [[-380, 25], [-270, 70], [-140, 90], [0, 105], [130, 60], [250, 75], [340, 125]], dirt: true },
   { id: 'Cloud Stair', from: 'pass', to: 'cloudhook', via: [[112, -302], [168, -322], [232, -338], [288, -374], [303, -430], [272, -482], [214, -492], [168, -456], [160, -415]], dirt: true, foot: true },
 ];

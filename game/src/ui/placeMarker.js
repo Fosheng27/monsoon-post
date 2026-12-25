@@ -2,7 +2,7 @@
 import { Vector3 } from '../../vendor/three.module.min.js';
 import { sheet } from './interfaceScale.js';
 
-const SIDE = 70;
+const SIDE = 88;
 const TOP = 104;
 const BOTTOM = 78;
 
@@ -54,7 +54,7 @@ export class PlaceMarker {
     y = Math.min(height - BOTTOM, Math.max(TOP, y));
     for (const b of this.panels()) {
       if (x + SIDE < b.left || x - SIDE > b.right || y + 12 < b.top || y - 56 > b.bottom) continue;
-      if (b.top < height / 2) y = b.bottom + 58;
+      if (b.top < height / 2) y = b.bottom + 64;
       else y = b.top - 14;
     }
     this.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;

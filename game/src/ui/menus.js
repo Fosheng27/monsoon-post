@@ -32,6 +32,7 @@ export class Menus {
   togglePause(on = !this.isPaused) {
     this.isPaused = on;
     this.pause.classList.toggle('hidden', !on);
+    this.game.ui.hud.hide(on);
     if (!on) {
       this.game.input.grab();
       return;
