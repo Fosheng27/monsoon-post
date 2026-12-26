@@ -152,7 +152,7 @@ export class DeadLetterSpout {
     this.showLetters();
     // The ring is always kept in view, unless the player is looking round.
     if (this.phase === 'glide' && performance.now() / 1000 - input.lastLook > 1.2) game.chase.yaw = turnToward(game.chase.yaw, this.yaw, ease(3.4, dt));
-    game.ui.hud.chip(`${this.caught} letters`, `Gold ${this.marks[2]}, ring +5 or +10`);
+    game.ui.hud.chip(`${this.caught} letter${this.caught === 1 ? '' : 's'}`, `Gold ${this.marks[2]}, ring +5 or +10`);
   }
 
   climb(dt, input) {
@@ -206,7 +206,7 @@ export class DeadLetterSpout {
     for (const s of this.sparks) s.visible = false;
     game.chase.hold(null);
     game.chase.snapTo(this.p, this.yaw);
-    game.chase.pitch = 0.3;
+    game.chase.pitch = 0.42; // high enough to see the ring over the top of the kite
     game.input.lastLook = -10;
     game.audio.leap();
     game.ui.hud.banner('Leap!', 'Glide to the ring on the beach. W dives, S floats.');
@@ -249,7 +249,7 @@ export class DeadLetterSpout {
     game.boat.place(dock.x, dock.z, dock.yaw);
     if (bonus) player.cheerTime = 3;
     const words = bonus === 10 ? 'right in the middle +10' : bonus ? 'in the ring +5' : wet ? 'in the sea and were fished out' : 'wide of the ring';
-    game.sides.finish(this, this.caught + bonus, `${this.caught} letters, landed ${words}.`);
+    game.sides.finish(this, this.caught + bonus, `${this.caught} letter${this.caught === 1 ? '' : 's'}, landed ${words}.`);
   }
 
   // ---- both ways ----
