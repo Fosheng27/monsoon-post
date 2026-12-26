@@ -31,7 +31,7 @@ export class PlaceMarker {
   update(game, text) {
     this.age = (this.age ?? 0) + 1;
     const { goal } = game.navigation;
-    const show = !!goal && !game.busy && goal.distance > 3.2;
+    const show = !!goal && !game.busy && goal.distance > 3.2 && !goal.unmarked;
     this.root.classList.toggle('on', show);
     if (!show) return;
     const spot = goal.mark ?? goal;
@@ -60,6 +60,9 @@ export class PlaceMarker {
       if (b.top < height / 2) y = b.bottom + 64;
       else y = b.top - 14;
     }
+    // What a banner says matters more than where the goal is.
+    const said = this.hud.querySelector('.banner.on');
+    if (said && Math.abs(x - width / 2) < said.offsetWidth / 2 + SIDE && y < height * 0.5) return void this.root.classList.remove('on');
     this.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     const turn = outside ? Math.atan2(this.inCamera.x, behind ? -0.01 : this.inCamera.y) : Math.PI;
     this.root.classList.toggle('edge', outside);

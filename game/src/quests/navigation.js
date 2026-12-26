@@ -174,9 +174,10 @@ export class Navigation {
     this.timer -= dt;
     const led = this.game.sides.flying ? this.game.sides.spout : this.game.storm.active ? this.game.storm : this.game.gang.chasing ? this.game.gang : this.game.lampRuns.run ? this.game.lampRuns : null;
     if (led) {
-      Object.assign(this, led.chaseTask());
+      const { distance, ...lead } = led.chaseTask();
+      Object.assign(this, lead);
       this.goal.label = this.goal.name;
-      this.goal.distance = this.distance = Math.hypot(this.goal.x - this.game.body.position.x, this.goal.z - this.game.body.position.z);
+      this.goal.distance = this.distance = distance ?? Math.hypot(this.goal.x - this.game.body.position.x, this.goal.z - this.game.body.position.z);
       this.timer = 0;
       return this.guide.update(this.game.lights.scene || this.game.moments.busy || this.game.trials.active || this.game.ui.album.isOpen ? null : this.goal, this.route, this.game.routes.color);
     }

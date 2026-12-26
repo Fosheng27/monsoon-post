@@ -1,7 +1,7 @@
 // The title page and the pause menu: start, continue, volume, picture quality and the list of keys.
 import { changeSetting } from '../core/settings.js';
 
-const KEYS = [['W A S D', 'walk, drive, steer'], ['Mouse', 'look around'], ['Shift', 'boost in the van, run on foot'], ['Space', 'drift in the van, jump on foot'], ['E', 'talk, enter, relight'], ['Tab', 'next task'], ['M', 'chart'], ['V', 'call the van'], ['H', 'horn: gulls hate it'], ['G', 'garage: paint, horn, hat'], ['B', 'stamp book'], ['T', 'show the hint again'], ['C', 'camera behind'], ['Esc', 'pause']];
+const KEYS = [['W A S D', 'walk, drive, steer'], ['Mouse', 'look around'], ['Shift', 'boost in the van, run on foot'], ['Space', 'drift in the van, jump on foot'], ['E', 'talk, enter, relight'], ['Tab', 'next task'], ['M', 'chart'], ['V', 'call the van'], ['H', 'horn: gulls hate it'], ['G', 'garage: paint, horn, hat'], ['B', 'stamp book'], ['T', 'show the hint again'], ['C', 'camera behind'], ['U', 'fewer panels'], ['Esc', 'pause']];
 
 export class Menus {
   constructor(parent, game) {
@@ -47,6 +47,7 @@ export class Menus {
       <label>Music <input type="range" min="0" max="1" step="0.05" value="${game.settings.music}" data-set="music"></label>
       <label>Mouse speed <input type="range" min="0.3" max="2.5" step="0.1" value="${game.settings.mouse}" data-set="mouse"></label>
       <label>Picture <select data-set="quality">${['low', 'medium', 'high'].map((q) => `<option ${q === game.settings.quality ? 'selected' : ''}>${q}</option>`).join('')}</select></label>
+      <label>Panels <select data-set="panels">${['all', 'few'].map((q) => `<option ${q === game.settings.panels ? 'selected' : ''}>${q}</option>`).join('')}</select></label>
       <nav><button data-act="back">Back to the road</button></nav><nav><button class="plain" data-act="lesson">${game.firstRound.active ? 'Skip the first lesson' : 'Show the first lesson again'}</button></nav><p>Your round is saved.</p></div>${this.keyTable()}`;
     this.pause.querySelectorAll('[data-set]').forEach((field) => (field.oninput = () => changeSetting(game, field.dataset.set, field.type === 'range' ? Number(field.value) : field.value)));
     this.pause.querySelector('[data-act=back]').onclick = () => this.togglePause(false);

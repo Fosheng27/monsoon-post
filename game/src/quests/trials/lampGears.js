@@ -70,7 +70,8 @@ export class LampGears {
     this.speed = 0;
     this.rest = 0;
     this.wheels.forEach((w, i) => {
-      w.goal = (i % 2 ? 1 : -1) * (0.75 + Math.random() * 0.8);
+      // Never the way it rolls by itself.
+      w.goal = (w.slip > 0 || (!w.slip && i % 2 === 0) ? -1 : 1) * (0.75 + Math.random() * 0.8);
       w.angle = 0;
       w.locked = false;
       w.mark.rotation.z = -w.goal;

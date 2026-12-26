@@ -126,13 +126,14 @@ export class Hud {
     box.classList.toggle('lost', !!(lost || empty));
     if (!state) return;
     this.write('.combo b', empty ? 'Tank empty' : lost ? 'Combo lost' : banked ? `+${banked}` : live ? `${name} ${live}` : `${name}!`);
-    this.write('.combo span', empty ? 'drift, jump or pass close to fill it' : lost ? 'that one hurt' : banked ? 'style points' : count ? `${points} x ${count}` : 'keep sliding');
+    this.write('.combo span', empty ? 'drift, jump or pass close to fill it' : lost ? 'that one hurt' : banked ? 'style points' : count ? `${points} x ${count}` : live ? 'keep sliding' : '');
     if (!live) {
       box.classList.remove('pop');
       void box.offsetWidth;
       box.classList.add('pop');
     }
-    if (banked || lost || empty) this.comboTimer = setTimeout(() => box.classList.remove('on'), 1500);
+    // Whatever is said last goes away by itself.
+    this.comboTimer = setTimeout(() => box.classList.remove('on'), banked || lost || empty ? 1500 : live ? 700 : 3200);
   }
 
   /** The race against the wave: a mirror, and a line with the van and the water on it. */
@@ -141,9 +142,10 @@ export class Hud {
     box.classList.toggle('on', !!state);
     this.root.classList.toggle('stormy', !!state);
     if (!state) return void (this.frame = null);
-    const { share, wave, gap, close, name } = state;
+    const { share, wave, gap, close, name, clock } = state;
     box.classList.toggle('close', close);
-    this.write('.storm b', close ? `${Math.round(gap)} m!` : `${name} ${Math.round(gap)} m behind`);
+    const time = clock == null ? '' : `   ${clock.toFixed(1)} s`;
+    this.write('.storm b', `${close ? `${Math.round(gap)} m!` : `${name} ${Math.round(gap)} m behind`}${time}`);
     box.querySelector('u').style.width = `${Math.max(0, wave) * 100}%`;
     box.querySelector('s').style.left = `${Math.min(1, share) * 100}%`;
   }

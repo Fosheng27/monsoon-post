@@ -37,12 +37,13 @@ function rainMesh() {
         p.y -= uTime * 30.0;
         p.x += uTime * 30.0 * uLean;
         p = mod(p - cameraPosition, box) - box * 0.5;
-        p.y += drop.w * 0.95;
-        p.x -= drop.w * 0.95 * uLean;
-        vFade = (drop.w > 0.5 ? 0.0 : 0.5) * step(fract(drop.x * 7.31), uAmount);
+        float streak = drop.w * (0.8 + uAmount * 1.7);
+        p.y += streak;
+        p.x -= streak * uLean;
+        vFade = (drop.w > 0.5 ? 0.08 : 0.45 + uAmount * 0.4) * step(fract(drop.x * 7.31), uAmount);
         gl_Position = projectionMatrix * viewMatrix * vec4(p + cameraPosition, 1.0);
       }`,
-    fragmentShader: 'uniform vec3 uHorizon; varying float vFade; void main() { gl_FragColor = vec4(uHorizon + 0.25, vFade); }',
+    fragmentShader: 'uniform vec3 uHorizon; varying float vFade; void main() { gl_FragColor = vec4(uHorizon + 0.34, vFade); }',
   });
   const mesh = new THREE.LineSegments(g, material);
   mesh.frustumCulled = false;
@@ -80,7 +81,7 @@ export class Weather {
     this.soak = soak;
     // Out of the rain and into the light within a second or so; ordinary weather takes its time.
     const crossing = this.forced !== 'storm' && Math.abs(this.now.rain - lerp(goal.rain, FRONT.rain, soak)) > 0.05;
-    const k = ease(crossing ? 2.2 : 0.22, dt);
+    const k = ease(crossing ? 3.4 : 0.22, dt);
     for (const key of ['cloud', 'gloom', 'rain', 'wind']) this.now[key] = lerp(this.now[key], lerp(goal[key], FRONT[key], soak), k);
     this.wet = lerp(this.wet, this.now.rain > 0.2 ? 1 : 0, ease(this.now.rain > 0.2 ? 0.12 : 0.025, dt));
     worldUniforms.uWind.value = this.now.wind;

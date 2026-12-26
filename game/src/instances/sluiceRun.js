@@ -13,7 +13,7 @@ export class SluiceRun {
   title = 'The Sluice Run';
   color = '#7ff0e4';
   /** Seconds for bronze, silver and gold. */
-  marks = [105, 82, 70];
+  marks = [130, 90, 70];
   unit = 's';
   rule = 'The terraces are brim full and Port Semaya\'s wells are dry. Turn the wheel, and the water goes there by road. So do you, slightly ahead of it.';
   prize = { id: 'bubbles', text: 'the Bubble Trail for your exhaust' };

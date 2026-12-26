@@ -222,6 +222,8 @@ export class PostService {
   }
 
   update(dt) {
+    // Nothing goes off while somebody is talking.
+    if (this.game.ui.dialog.isOpen) return;
     let heavy = 0;
     for (const parcel of this.journey.bag) {
       if (parcel.stolen) continue;

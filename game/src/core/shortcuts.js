@@ -1,4 +1,6 @@
-// Keys that work anywhere: chart, garage, stamp book, pause, horn, help, calling the van, and the spring under it.
+// Keys that work anywhere: chart, garage, stamp book, pause, horn, help, a calmer screen, calling the van, and the spring under it.
+import { changeSetting } from './settings.js';
+
 export class Shortcuts {
   constructor(game) {
     this.game = game;
@@ -31,6 +33,7 @@ export class Shortcuts {
     if (input.hit('KeyG')) game.ui.album.toggle('garage');
     if (input.hit('KeyB')) game.ui.album.toggle('book');
     if (input.hit('KeyF')) this.hop();
+    if (input.hit('KeyU')) changeSetting(game, 'panels', game.settings.panels === 'few' ? 'all' : 'few');
   }
 
   /** The spring under the van. */

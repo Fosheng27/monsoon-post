@@ -43,7 +43,7 @@ export function buildIslandWorld(scene) {
   buildWaysideStops(world);
   world.discoveries = new Discoveries(world);
   world.floats = new GlassFloats(world);
-  for (const [x, z, half, turn, y] of roads.highRails()) collision.addWall(x, z, 0.12, half, turn, y - 1.5, y + 1.1);
+  for (const [x, z, half, turn, y] of roads.highRails()) collision.addWall(x, z, 0.12, half, turn, y - 0.3, y + 1.1);
   buildLookouts(world);
   for (const d of world.docks) d.byRoad = roads.nearestAnywhere(d.headX, d.headZ).distance < 150;
   world.fields = new RoadsideFields(world);

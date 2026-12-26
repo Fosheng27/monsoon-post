@@ -70,7 +70,7 @@ export class HorizonNames {
     this.labels.forEach((label, i) => {
       const p = this.chosen[i];
       const at = !quiet && p && this.project(game, p);
-      const free = at && at.y > 78 && taken.every((t) => Math.abs(t.x - at.x) > HALF * 1.9 || Math.abs(t.y - at.y) > TALL);
+      const free = at && at.y > 78 && at.x > 330 && at.x < sheet.width - 330 && taken.every((t) => Math.abs(t.x - at.x) > HALF * 1.9 || Math.abs(t.y - at.y) > TALL);
       label.root.classList.toggle('on', !!free);
       if (!free) return;
       taken.push(at);

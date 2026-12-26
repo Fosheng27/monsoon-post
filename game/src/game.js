@@ -120,6 +120,7 @@ export class Game {
     this.audio.setMusic(this.settings.music);
     const chart = paintChart(this.field, this.world.paint, this.roads);
     this.ui = { hud: new Hud(uiRoot, chart), dialog: new DialogBox(uiRoot, this), map: new FullMap(uiRoot, chart, this), menus: new Menus(uiRoot, this), album: new Album(uiRoot, this), intro: new IntroCards(uiRoot), routes: new RoutePanel(uiRoot, this, chart) };
+    this.ui.hud.root.classList.toggle('few', this.settings.panels === 'few');
     this.uiRoot = uiRoot;
     this.moments = new Moments(this, uiRoot);
     this.trials = new LampTrials(this, uiRoot);

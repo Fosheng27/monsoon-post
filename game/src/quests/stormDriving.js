@@ -65,6 +65,8 @@ export class StormDriving {
     this.lightning.update(dt, (x, z) => struck(game, x, z));
     const within = front.covers(game.body.position);
     if (within !== this.within) this.cross(within);
+    this.warn(within);
+    this.watchLookBack(dt);
     this.spell = within ? this.spell + dt : 0;
     if (!within || mode !== 'van') return;
     for (const parcel of journey.bag) {
@@ -77,6 +79,15 @@ export class StormDriving {
       }
     }
     this.call(dt);
+  }
+
+  /** Said once, while there is still time to choose. */
+  warn(within) {
+    const { game } = this;
+    const { x, z } = game.body.position;
+    if (within || this.warned || game.journey.stormSeen || game.mode !== 'van' || game.busy || game.moments.active || game.gang.active || game.storm.active || game.front.power < 0.5 || game.front.depthAt(x, z) < -330) return;
+    this.warned = true;
+    game.ui.hud.toast('Storm front ahead! Mail driven through it pays 50% more, but the road is wet and lightning strikes', 'warn');
   }
 
   cross(within) {
@@ -93,8 +104,17 @@ export class StormDriving {
     game.audio.chime('discover');
     if (game.mode !== 'van' || game.van.speed < 12) return;
     game.stunts.trick('Out of the storm', 60, 0.2);
-    // Worth a look now and then, but only on a clear stretch and after a real spell in the rain.
-    if (this.spell < 7 || game.time < this.looked + 150 || game.gang.active || game.busy || game.moments.active || !game.van.onRoad || !game.van.grounded) return;
+    // Worth a look now and then, after a real spell in the rain.
+    if (this.spell > 7 && game.time > this.looked + 150) this.lookBack = 3;
+  }
+
+  /** The look back waits a moment for all four wheels and an empty stage. */
+  watchLookBack(dt) {
+    const { game } = this;
+    if (!(this.lookBack > 0)) return;
+    this.lookBack -= dt;
+    if (this.within || game.mode !== 'van' || game.gang.active || game.busy || game.moments.active || !game.van.onRoad || !game.van.grounded || game.van.speed < 12) return;
+    this.lookBack = 0;
     this.looked = game.time;
     game.moments.outOfTheStorm();
   }
@@ -115,6 +135,8 @@ export class StormDriving {
     const lane = (van.position.x - here.x) * -here.dz + (van.position.z - here.z) * here.dx;
     const off = Math.max(-1.9, Math.min(1.9, Math.abs(lane) < 0.6 ? (this.side = -this.side) * 1.2 : lane));
     this.lightning.call(p.x - p.dz * off, p.z + p.dx * off);
+    if (!this.ringTold) game.ui.hud.toast('Pink ring ahead: lightning lands there. Steer round it!', 'warn');
+    this.ringTold = true;
     this.wait = 4.5 + Math.random() * 4;
   }
 }

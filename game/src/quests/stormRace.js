@@ -101,6 +101,7 @@ export class StormRace {
     this.post = 0;
     this.tries = 0;
     this.clock = 0;
+    this.aside = 0;
     this.bolts = 0;
     game.traffic.parked = true;
     this.sky = game.weather.forced;
@@ -178,9 +179,18 @@ export class StormRace {
     this.vanS = this.project(van.position, this.vanS / STEP - 14, this.vanS / STEP + 40);
     this[this.phase](dt);
     if (!this.active) return;
+    this.followAside(dt);
     this.leadOn(dt);
     this.lightning.update(dt, (x, z) => struck(game, x, z));
     this.draw();
+  }
+
+  /** The water comes for the van, on the road or beside it, so the metres on the meter are the metres you see. */
+  followAside(dt) {
+    const { x, z } = this.game.van.position;
+    const p = this.at(this.vanS, 0);
+    const lane = (z - p.z) * Math.sin(p.yaw) - (x - p.x) * Math.cos(p.yaw);
+    this.aside += (clamp(lane, -45, 45) - this.aside) * ease(1.6, dt);
   }
 
   rise() {
@@ -223,7 +233,7 @@ export class StormRace {
       ui.hud.combo({ name: `Signpost ${post}`, points: 0, count: 0 });
     }
     if (kind.bolts) this.callLightning(dt);
-    ui.hud.storm({ share: this.vanS / this.length, wave: this.s / this.length, gap: Math.max(0, this.gap), name: this.kind.flood ? 'Flood' : 'Wave', close: this.gap < 30 });
+    ui.hud.storm({ share: this.vanS / this.length, wave: this.s / this.length, gap: Math.max(0, this.gap), name: kind.flood ? 'Flood' : 'Wave', clock: kind.side ? this.clock : null, close: this.gap < 30 });
     game.chase.shake = Math.max(game.chase.shake, clamp((34 - this.gap) / 28) * 0.75);
     if (this.vanS > this.length - 14) return this.win();
     if (this.gap < CAUGHT) this.swallow();
@@ -289,6 +299,7 @@ export class StormRace {
     game.chase.snapTo(game.van.position, p.yaw);
     game.stunts.boost = Math.max(game.stunts.boost, 0.7);
     this.vanS = from;
+    this.aside = 0;
     this.s = from - HEAD_START;
     for (const r of game.gang.riders) r.s = from + 18;
     this.lightning.clear();
@@ -392,7 +403,7 @@ export class StormRace {
   }
 
   ground(s, lane) {
-    const p = this.at(s, lane);
+    const p = this.at(s, lane + this.aside);
     const land = Math.max(0, this.game.field.sample(p.x, p.z));
     // Over a bridge the water stands on the bay, high enough to look the driver in the eye.
     p.y = Math.max(land, p.y - 6) - 0.6;
@@ -402,10 +413,10 @@ export class StormRace {
   /** A small picture of what is behind you, over the picture of what is ahead. */
   drawMirror(renderer, scene, frame) {
     const { van } = this.game;
-    const [sin, cos] = [Math.sin(van.yaw), Math.cos(van.yaw)];
     const { x, y, z } = van.position;
+    const behind = this.at(this.s, this.aside);
     this.mirror.position.set(x, y + 2.9, z);
-    this.mirror.lookAt(x - sin * 20, y + 4.6, z - cos * 20);
+    this.mirror.lookAt(behind.x, y + 5, behind.z);
     this.mirror.aspect = frame.width / frame.height;
     this.mirror.updateProjectionMatrix();
     const { shadowMap } = renderer;
@@ -442,6 +453,7 @@ export class StormRace {
     const end = this.at(this.length, 0);
     const from = Math.floor(this.vanS / STEP) + 1;
     return {
+      distance: Math.max(0, this.length - this.vanS),
       task: { id: 'storm', kind: 'chase', title: this.kind.task, detail: this.kind.detail, x: end.x, z: end.z },
       goal: { kind: 'gate', name: this.kind.goal, x: end.x, z: end.z, top: end.y + 6 },
       route: [{ x: this.game.van.position.x, z: this.game.van.position.z }, ...this.way.slice(from, from + 60)],

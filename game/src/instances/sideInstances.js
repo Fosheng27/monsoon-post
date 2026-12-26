@@ -124,8 +124,13 @@ export class SideInstances {
     const next = medal < 3 ? ` ${MEDALS[medal + 1]} needs ${side.marks[medal]}.` : '';
     const p = game.body.position;
     game.celebration.confetti(p.x, p.y + 2.4, p.z, 90);
-    game.moments.medal({ medal, title: medal ? `${MEDALS[medal]}!` : 'So close!', line: `${line}${next}  ${notes.join('. ')}`, record: better && before ? 'NEW RECORD' : null });
+    game.moments.medal({ medal, title: medal ? `${MEDALS[medal]}!` : this.isClose(side, score) ? 'So close!' : 'No medal yet', line: `${line}${next}  ${notes.join('. ')}`, record: better && before ? 'NEW RECORD' : null });
+    if (!medal) this.again = side;
     game.save();
+  }
+
+  isClose(side, score) {
+    return side.unit === 's' ? score < side.marks[0] * 1.1 : score >= side.marks[0] * 0.8;
   }
 
   // ---- while one is on ----
@@ -133,6 +138,12 @@ export class SideInstances {
   update(dt) {
     const { game } = this;
     const p = game.body.position;
+    // No medal: the next try is one key away.
+    if (this.again && !game.moments.active && !game.busy && !this.flying && !game.storm.active) {
+      const side = this.again;
+      this.again = null;
+      this.ask(side);
+    }
     for (const side of this.list) {
       side.update(dt);
       const away = Math.hypot(side.spot.x - game.camera.position.x, side.spot.z - game.camera.position.z);
@@ -144,9 +155,5 @@ export class SideInstances {
         game.ui.hud.toast(side.byBoat ? 'The Dead Letter Spout! Sail right up to it by boat' : 'The Sluice Gate: stop in the light and press E', 'good');
       }
     }
-  }
-
-  get offer() {
-    return this.spout.offer;
   }
 }

@@ -39,8 +39,17 @@ export class FirstRound {
     if (!this.active || game.mode !== 'van' || game.ui.dialog.isOpen) return null;
     if (state.step === 0) return { id: 'drive', text: 'Hold [W] to drive. Steer with [A] and [D]' };
     if (state.step === 1) return { id: 'boost', text: 'Hold [Shift] to BOOST!' };
-    if (state.step === 2) return { id: 'jump', text: 'Jump the striped ramp ahead!' };
+    if (state.step === 2 && this.rampAhead) return { id: 'jump', text: 'Jump the striped ramp ahead!' };
     return null;
+  }
+
+  /** Is there still a ramp in front of the van, or has it been driven past? */
+  get rampAhead() {
+    const { van, collision } = this.game;
+    return collision.ramps.some((r) => {
+      const [dx, dz] = [r.x - van.position.x, r.z - van.position.z];
+      return Math.hypot(dx, dz) < 260 && dx * Math.sin(van.yaw) + dz * Math.cos(van.yaw) > 0;
+    });
   }
 
   /** In the van, engine warm, first parcel on the roof: the round starts with driving, not with walking. */

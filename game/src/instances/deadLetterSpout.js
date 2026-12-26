@@ -3,7 +3,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { SPOUT_HEIGHT, Waterspout, spoutRadius } from '../world/waterspout.js';
 import { posePerson } from '../actors/personPose.js';
 import { envelope } from '../quests/looseLetters.js';
-import { TAU, clamp, ease } from '../core/mathTools.js';
+import { TAU, clamp, ease, turnToward } from '../core/mathTools.js';
 import { materials, glowTexture } from '../core/materials.js';
 import { MeshBuilder } from '../core/meshBuilder.js';
 
@@ -14,7 +14,9 @@ const SECONDS = 31;
 const TURNS = 3.25;
 const [CLIMB_LETTERS, GLIDE_LETTERS] = [32, 8];
 const [SIDE, RISE] = [6.5, 4.5];
-const CATCH = 2.7;
+const CATCH = 3;
+/** Letters this near on the way up are drawn to the satchel: near enough is good enough. */
+const DRAW = 3.7;
 /** Balls of lightning on the way up: how far along, one after another. */
 const SPARKS = [0.2, 0.31, 0.42, 0.53, 0.63, 0.73, 0.82, 0.91];
 const SPARK_REACH = 2.9;
@@ -24,7 +26,7 @@ export class DeadLetterSpout {
   id = 'spout';
   title = 'Dead Letter Spout';
   color = '#ffd27a';
-  marks = [16, 28, 40];
+  marks = [20, 34, 44];
   unit = 'letters';
   rule = 'Forty years of lost letters go round in there. A kite lifts you up through them. Steer into the letters and round the lightning, then leap from the top and glide to the ring on the beach.';
   prize = { id: 'letters', text: 'the Paper Trail for your exhaust' };
@@ -145,8 +147,11 @@ export class DeadLetterSpout {
     if (this.phase === 'climb') this.climb(dt, input);
     else this.glide(dt, input);
     if (!this.flying) return;
+    this.pull = ease(5, dt);
     this.collect();
     this.showLetters();
+    // The ring is always kept in view, unless the player is looking round.
+    if (this.phase === 'glide' && performance.now() / 1000 - input.lastLook > 1.2) game.chase.yaw = turnToward(game.chase.yaw, this.yaw, ease(3.4, dt));
     game.ui.hud.chip('Lost letters', `${this.caught} of ${this.list.length}`);
   }
 
@@ -197,6 +202,7 @@ export class DeadLetterSpout {
     this.speed = 17;
     this.fall = -3;
     this.roll = 0;
+    this.yaw = Math.atan2(RING.x - this.p.x, RING.z - this.p.z);
     for (const s of this.sparks) s.visible = false;
     game.chase.hold(null);
     game.chase.snapTo(this.p, this.yaw);
@@ -245,7 +251,9 @@ export class DeadLetterSpout {
   collect() {
     const { game } = this;
     for (const l of this.list) {
-      if (l.taken || l.at.distanceToSquared(this.p) > CATCH * CATCH + (this.phase === 'glide' ? 12 : 0)) continue;
+      if (l.taken) continue;
+      if (this.phase === 'climb' && !this.stun && l.at.distanceTo(this.p) < DRAW) l.at.lerp(this.p, this.pull);
+      if (l.at.distanceToSquared(this.p) > CATCH * CATCH + (this.phase === 'glide' ? 12 : 0)) continue;
       l.taken = true;
       this.caught++;
       game.audio.trick(1 + (this.caught % 8));
@@ -287,10 +295,6 @@ export class DeadLetterSpout {
     this.game.ui.hud.chip(null);
   }
 
-  get offer() {
-    return this.phase === 'climb' && this.t > 0.25 ? { label: 'Leap now', run: () => this.leap() } : null;
-  }
-
   get step() {
     if (this.phase === 'climb') return { id: 'side', text: 'Steer into the letters with [A] [D] [W] [S]. Keep clear of the bolts' };
     const away = Math.hypot(this.p.x - RING.x, this.p.z - RING.z);
@@ -299,7 +303,7 @@ export class DeadLetterSpout {
 
   chaseTask() {
     const top = this.path(1);
-    const goal = this.phase === 'climb' ? { kind: 'gate', name: 'The top', x: top.x, z: top.z, top: top.y + 4 } : { kind: 'gate', name: 'Landing ring', x: RING.x, z: RING.z, top: this.ring.position.y + 5 };
+    const goal = this.phase === 'climb' ? { kind: 'gate', name: 'The top', x: top.x, z: top.z, top: top.y + 4, unmarked: true } : { kind: 'gate', name: 'Landing ring', x: RING.x, z: RING.z, top: this.ring.position.y + 5 };
     return { task: { id: 'side:spout', kind: 'chase', title: this.title, detail: `Gold needs ${this.marks[2]} letters`, x: goal.x, z: goal.z }, goal, route: [] };
   }
 }

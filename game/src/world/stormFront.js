@@ -63,6 +63,8 @@ const FRAGMENT = `
     vec3 big = texture2D(uNoise, vec2(s * 0.0625, up * 0.55 - uTime * 0.006)).rgb;
     vec3 puff = texture2D(uNoise, vec2(s * 0.25 + uTime * 0.004, up * 1.7 - uTime * 0.012)).rgb;
     float crest = 0.70 + (big.r - 0.5) * 0.52 + (puff.g - 0.5) * 0.16;
+    // Far to the north and south the wall sinks into the sea haze.
+    if (vLamp < -0.5) crest *= smoothstep(2580.0, 1300.0, abs(vBase.y));
     float body = smoothstep(crest, crest - 0.02, up);
     // Curtains of rain, drawn out long and falling.
     float rain = texture2D(uNoise, vec2(s * 1.5, up * 0.22 + uTime * 0.11)).g;
@@ -195,7 +197,7 @@ export class StormFront {
     const wanted = game.storm.active && !game.storm.kind.dry || (!this.called && this.x < GONE + 60) ? 0 : 1;
     this.power += clamp(wanted - this.power, -dt * 0.9, dt * 0.45);
     const eye = game.camera.position;
-    this.soak = this.power * smoothstep(-6, 26, this.depthAt(eye.x, eye.z));
+    this.soak = this.power * smoothstep(-4, 12, this.depthAt(eye.x, eye.z));
     this.curtain.visible = this.power > 0.01 && this.x > GONE + 200;
     const u = this.uniforms;
     u.uFront.value = this.x;

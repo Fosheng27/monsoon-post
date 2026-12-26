@@ -121,7 +121,8 @@ export class RouteChoice {
       if (o.rough > 90) risks.push('rough');
       if (o.sights.length) risks.push('sights');
       const shown = risks.slice(0, 2);
-      const extra = shown.reduce((sum, r) => sum + (EXTRA[r] ?? 0), 0);
+      // Rough ground is paid for, unless it is the quickest way as well.
+      const extra = shown.reduce((sum, r) => sum + (r === 'rough' && !i ? 0 : EXTRA[r] ?? 0), 0);
       return { ...o, name: this.nameOf(o, picked), color: ROUTE_COLORS[i], risks: shown, gulls: o === gulls, extra, pay: Math.round(base * (stormy ? STORM_PAY : 1)) + extra };
     });
   }
