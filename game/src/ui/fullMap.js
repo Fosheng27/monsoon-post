@@ -14,7 +14,7 @@ export class FullMap {
     this.root.className = 'fullmap hidden';
     this.root.innerHTML = `
       <aside class="airmail"><h2>The Pelita Isles</h2><div class="lamps"></div><h3>Your mail round</h3><ol class="tasks"></ol>
-        <div class="legend"></div><p class="keys">Click the chart to set a marker. Wheel zooms, drag moves. <b>M</b> closes.</p></aside>
+        <div class="legend"></div><p class="keys">Click sets a marker, wheel zooms, drag moves. <b>Tab</b> folds this list, <b>M</b> closes.</p></aside>
       <div class="chart"><canvas></canvas></div>`;
     parent.append(this.root);
     this.canvas = this.root.querySelector('canvas');
@@ -25,6 +25,12 @@ export class FullMap {
     this.bindMouse();
     this.drawLegend();
     addEventListener('resize', () => this.isOpen && this.draw());
+    addEventListener('keydown', (e) => {
+      if (!this.isOpen || e.code !== 'Tab') return;
+      e.preventDefault();
+      this.root.classList.toggle('folded');
+      this.draw();
+    });
   }
 
   bindMouse() {
@@ -138,7 +144,9 @@ export class FullMap {
     g.drawImage(this.chart, ox, oy, WORLD_SIZE * this.scale, WORLD_SIZE * this.scale);
     this.drawGrid(g, box, project);
     this.game.front.draw(g, project, this.scale, box, monsoonCloseness(this.game.journey));
-    strokeRoute(g, this.game.navigation.route, project, 5, this.game.routes.color ?? ROUTE_COLORS[0]);
+    // The ways not taken stay on the chart, thinner, as long as the parcel is under way.
+    for (const o of this.game.routes.others) strokeRoute(g, o.way, project, 3.5, o.color);
+    strokeRoute(g, this.game.navigation.route, project, 6.5, this.game.routes.color ?? ROUTE_COLORS[0]);
     this.drawLabels(g, project);
   }
 
@@ -167,7 +175,8 @@ export class FullMap {
       g.fillStyle = color;
       g.fillText(text, x, y);
     };
-    const symbols = mapSymbols(game);
+    // Lighthouses are what the chart is about: they are drawn half as large again.
+    const symbols = mapSymbols(game).map((s) => (s.kind === 'light' ? { ...s, size: 42 } : s.kind === 'gate' ? { ...s, size: 32 } : s));
     // Labels look for a free spot around their symbol: below, above, then to either side.
     const taken = symbols.map((s) => {
       const [x, y] = project(s.x, s.z);
@@ -196,7 +205,7 @@ export class FullMap {
     }
     for (const s of symbols) {
       const [x, y] = project(s.x, s.z);
-      if (s.kind === 'light') label(s.label.replace(' Light', ''), x, y, 23, 16, 'italic 15px Georgia, serif', s.lit ? '#ffe28a' : '#e8edf2');
+      if (s.kind === 'light') label(s.label.replace(' Light', ''), x, y, 30, 18, 'italic 700 16px Georgia, serif', s.lit ? '#ffe28a' : '#e8edf2');
       else if (s.label && this.zoom > 1.6) label(s.label, x, y, 21, 14, '13px "Trebuchet MS", sans-serif', '#fff');
     }
     if (game.navigation.goal) drawIcon(g, 'goal', ...project(game.navigation.goal.x, game.navigation.goal.z - 14 / this.scale), 32);

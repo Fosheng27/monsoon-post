@@ -173,6 +173,8 @@ button kbd { margin-left: 7px; background: rgba(255, 255, 255, .22); }
 .routes .sights, .routes .calm { color: #0e7468; }
 
 .fullmap { position: fixed; inset: 0; display: grid; grid-template-columns: 330px 1fr; background: #144670; }
+.fullmap.folded { grid-template-columns: 0 1fr; }
+.fullmap.folded aside { visibility: hidden; }
 .fullmap aside { box-sizing: border-box; min-height: 0; padding: 16px 18px; display: flex; flex-direction: column; z-index: 1; }
 /* Only the task list scrolls: the legend and the help below it are always in view. */
 .fullmap aside > * { flex: none; }

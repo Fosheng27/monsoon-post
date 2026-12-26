@@ -37,6 +37,8 @@ export class StormDriving {
     this.wait = 3;
     this.side = 1;
     this.within = false;
+    this.spell = 0;
+    this.looked = -999;
   }
 
   metres(id) {
@@ -63,6 +65,7 @@ export class StormDriving {
     this.lightning.update(dt, (x, z) => struck(game, x, z));
     const within = front.covers(game.body.position);
     if (within !== this.within) this.cross(within);
+    this.spell = within ? this.spell + dt : 0;
     if (!within || mode !== 'van') return;
     for (const parcel of journey.bag) {
       if (parcel.stolen) continue;
@@ -88,7 +91,12 @@ export class StormDriving {
       return game.ui.hud.banner('Into the Storm Front', 'Wet road, lightning, no gulls, and half as much again for the mail. A lit lamp pushes it back.');
     }
     game.audio.chime('discover');
-    if (game.mode === 'van' && game.van.speed > 12) game.stunts.trick('Out of the storm', 60, 0.2);
+    if (game.mode !== 'van' || game.van.speed < 12) return;
+    game.stunts.trick('Out of the storm', 60, 0.2);
+    // Worth a look now and then, but only on a clear stretch and after a real spell in the rain.
+    if (this.spell < 7 || game.time < this.looked + 150 || game.gang.active || game.busy || game.moments.active || !game.van.onRoad || !game.van.grounded) return;
+    this.looked = game.time;
+    game.moments.outOfTheStorm();
   }
 
   /** A ring on the road ahead, on the side the van is on: leave it there and it will be hit. */

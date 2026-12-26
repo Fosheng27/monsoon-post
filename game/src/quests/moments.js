@@ -281,6 +281,27 @@ export class Moments {
     });
   }
 
+  /** Out of the rain and into the sun: seen from the road ahead, with the whole wall behind the van. */
+  outOfTheStorm() {
+    const { game } = this;
+    const p = game.van.position;
+    const side = game.collision.clearDistance(p.x, p.y + 1.6, p.z, Math.sin(game.van.yaw + 0.5), Math.cos(game.van.yaw + 0.5), 14) > 12 ? 1 : -1;
+    this.play({
+      loose: true, html: '', look: 'saved', length: 1.7,
+      pace: (t) => (t < 1.1 ? 0.3 : lerp(0.3, 1, clamp((t - 1.1) / 0.4))),
+      start: () => game.ui.hud.root.classList.add('blank'),
+      update: (t) => t > 1.3 && game.ui.hud.root.classList.remove('blank'),
+      end: () => game.ui.hud.root.classList.remove('blank'),
+      shot: (t) => {
+        if (t > 1.25) return null;
+        const a = game.van.yaw + side * (0.42 + t * 0.14);
+        const eye = new THREE.Vector3(p.x + Math.sin(a) * 11, 0, p.z + Math.cos(a) * 11);
+        eye.y = Math.max(p.y + 1.1, game.collision.groundAt(eye.x, eye.z, 1e5) + 0.8);
+        return { eye, look: new THREE.Vector3(p.x - Math.sin(game.van.yaw) * 6, p.y + 3.4, p.z - Math.cos(game.van.yaw) * 6), fov: 60, rate: 60 };
+      },
+    });
+  }
+
   /** It breaks behind the van, in slow motion, and comes to nothing. */
   waveBreaks(race, after, line = null) {
     const { game, card } = this;

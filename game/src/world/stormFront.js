@@ -67,17 +67,17 @@ const FRAGMENT = `
     // Curtains of rain, drawn out long and falling.
     float rain = texture2D(uNoise, vec2(s * 1.5, up * 0.22 + uTime * 0.11)).g;
     float veil = texture2D(uNoise, vec2(s * 0.5 - uTime * 0.008, up * 0.12 + uTime * 0.05)).r;
-    vec3 navy = mix(vec3(0.012, 0.024, 0.075), vec3(0.036, 0.066, 0.150), clamp(veil * 1.2 - 0.2 + (big.g - 0.5) * 0.7, 0.0, 1.0));
-    navy += vec3(0.028, 0.044, 0.075) * smoothstep(0.52, 0.74, rain) * smoothstep(0.75, 0.2, up);
+    vec3 navy = mix(vec3(0.008, 0.018, 0.070), vec3(0.026, 0.055, 0.150), clamp(veil * 1.2 - 0.2 + (big.g - 0.5) * 0.7, 0.0, 1.0));
+    navy += vec3(0.020, 0.036, 0.075) * smoothstep(0.52, 0.74, rain) * smoothstep(0.75, 0.2, up);
     float light = 1.0 - uNight * 0.78;
     vec3 cream = mix(vec3(0.58, 0.56, 0.62), vec3(1.0, 0.92, 0.76), smoothstep(0.34, 0.62, puff.b)) * mix(vec3(1.0), uSunColor + 0.35, 0.35);
     float lip = smoothstep(0.20, 0.03, crest - up + (puff.r - 0.5) * 0.24);
     vec3 color = mix(navy, cream, lip);
     // Spray where the rain meets the ground.
-    color = mix(color, vec3(0.44, 0.53, 0.62), smoothstep(0.075, 0.0, up - puff.g * 0.05) * 0.55);
+    color = mix(color, vec3(0.36, 0.48, 0.62), smoothstep(0.045, 0.0, up - puff.g * 0.03) * 0.5);
     color *= light;
     color += vec3(0.62, 0.72, 1.0) * uFlash * smoothstep(0.42, 0.72, big.b) * (0.35 + 0.65 * puff.r);
-    color = mix(color, uHorizon, clamp(1.0 - exp(-vFar * 0.00022), 0.0, 0.34));
+    color = mix(color, uHorizon, clamp(1.0 - exp(-vFar * 0.00016), 0.0, 0.22));
     // From within, daylight shows through the last of the rain.
     vec3 way = mix(vec3(1.0, 0.78, 0.44), vec3(0.42, 0.50, 0.62), smoothstep(0.0, 0.42, up)) * light;
     color = mix(color, way + 0.12 * (rain - 0.5), uInside);

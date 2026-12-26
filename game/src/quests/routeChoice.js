@@ -31,6 +31,7 @@ export class RouteChoice {
 
   reset() {
     this.ways = new Map();
+    this.offered = null;
     this.warned = false;
   }
 
@@ -141,6 +142,7 @@ export class RouteChoice {
     if (game.firstRound.active || !journey.lesson.over || game.mode === 'van' && game.van.speed > 2) return;
     const options = this.options(job);
     if (options.length < 2) return;
+    this.offered = { id: job.id, options };
     game.ui.routes.open({ job, who: ISLANDERS[job.to].name, place: regionById(job.to).name, options, pick: (o) => this.choose(job, o) });
   }
 
@@ -185,6 +187,12 @@ export class RouteChoice {
   // ---- driving it ----
 
   /** The chosen way for the parcel being delivered now, or null. */
+  /** The ways that were offered for this parcel and not taken. */
+  get others() {
+    const { current, offered } = this;
+    return current && offered?.id === current.id ? offered.options.filter((o) => o.color !== current.chosen.color) : [];
+  }
+
   get current() {
     const { task, goal } = this.game.navigation;
     if (task?.kind !== 'deliver' || goal?.water) return null;

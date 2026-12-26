@@ -107,7 +107,11 @@ export function drawIcon(g, kind, x, y, size, { color = '#fff', lit = false, id 
     if (lit) {
       g.fillStyle = 'rgba(255,214,94,.45)';
       g.beginPath();
-      g.arc(0, -6, 14, 0, 7);
+      g.arc(0, -6, 12, 0, 7);
+      g.fill();
+      g.fillStyle = 'rgba(255,233,150,.8)';
+      g.beginPath();
+      for (const s of [-1, 1]) { g.moveTo(s * 3, -8); g.lineTo(s * 17, -13); g.lineTo(s * 17, -3); g.closePath(); }
       g.fill();
     }
     g.fillStyle = lit ? '#ffd45e' : '#8f98a6';
@@ -118,6 +122,9 @@ export function drawIcon(g, kind, x, y, size, { color = '#fff', lit = false, id 
     g.moveTo(-4.5, -5); g.lineTo(-4.5, -10); g.lineTo(0, -13); g.lineTo(4.5, -10); g.lineTo(4.5, -5); g.closePath();
     g.fill();
     g.stroke();
+    g.fillStyle = lit ? '#d8432f' : '#5c6675';
+    g.fillRect(-3.4, -1.5, 6.8, 3.2);
+    g.fillRect(-4.2, 4, 8.4, 3.4);
   } else if (kind === 'player') {
     g.rotate(turn);
     g.fillStyle = '#fff';

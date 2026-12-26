@@ -68,7 +68,7 @@ export class SideInstances {
     if (!this.open || this.flying) return [];
     const { body, mode } = this.game;
     const p = body.position;
-    return this.list.filter((s) => !!s.byBoat === (mode === 'boat')).map((s) => [Math.hypot(s.spot.x - p.x, s.spot.z - p.z), mode === 'foot' ? 7 : s.reach, s.title, () => this.ask(s)]);
+    return this.list.filter((s) => !!s.byBoat === (mode === 'boat')).map((s) => [Math.hypot(s.spot.x - p.x, s.spot.z - p.z), mode === 'foot' ? 7 : s.reach, s.byBoat ? 'Enter the Dead Letter Spout' : 'Open the sluice gate', () => this.ask(s)]);
   }
 
   ask(side) {

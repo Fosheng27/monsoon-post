@@ -151,7 +151,7 @@ export class GiantWave {
       const life = (time * (0.8 + (i % 7) * 0.13) + i * 0.37) % 1;
       const lip = i % 3 === 0;
       const p = route(s + q.s + (lip ? 5 + life * 7 : 1.5 + life * 4.5) * Math.max(0.2, q.ahead) * Math.sqrt(q.tall / 14), q.lane - q.inward * (lip ? 4 + life * 5 : 1 + life * 3) * Math.sqrt(q.tall / 14));
-      this.pose.position.set(p.x, p.y + (lip ? q.tall * (0.95 - life * life * 0.8) : Math.sin(life * Math.PI) * 1.8), p.z);
+      this.pose.position.set(p.x, p.y + (lip ? q.tall * (0.95 - life * life * 0.3) : Math.sin(life * Math.PI) * 1.8), p.z);
       this.pose.scale.setScalar((lip ? 2.3 : 2.9) * Math.sin(life * Math.PI) * clamp(q.tall / 13, 0.3, 1.5));
       this.pose.updateMatrix();
       this.foam.setMatrixAt(i, this.pose.matrix);
