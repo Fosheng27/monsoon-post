@@ -166,7 +166,7 @@ export class Navigation {
       this.goal.label = this.goal.name;
       this.goal.distance = this.distance = Math.hypot(this.goal.x - this.game.body.position.x, this.goal.z - this.game.body.position.z);
       this.timer = 0;
-      return this.guide.update(this.game.lights.scene || this.game.moments.busy || this.game.trials.active || this.game.ui.album.isOpen ? null : this.goal, this.route);
+      return this.guide.update(this.game.lights.scene || this.game.moments.busy || this.game.trials.active || this.game.ui.album.isOpen ? null : this.goal, this.route, this.game.routes.color);
     }
     this.watchDoorsteps();
     if (this.timer <= 0) {
@@ -175,7 +175,7 @@ export class Navigation {
       this.plan();
     }
     if (this.goal) this.follow(this.goal);
-    this.guide.update(this.game.lights.scene || this.game.moments.busy || this.game.trials.active || this.game.ui.album.isOpen ? null : this.goal, this.route);
+    this.guide.update(this.game.lights.scene || this.game.moments.busy || this.game.trials.active || this.game.ui.album.isOpen ? null : this.goal, this.route, this.game.routes.color);
   }
 
   plan() {
@@ -189,7 +189,7 @@ export class Navigation {
     if (this.goal.water) this.route = crow < 60 ? [{ x: from.x, z: from.z }, end] : game.world.seaLanes.findRoute(from, this.goal);
     // On an islet the only road is across the sea: walk straight at it.
     else if (crow < 45 || (game.mode === 'foot' && game.roads.nearestAnywhere(from.x, from.z).distance > 120)) this.route = [{ x: from.x, z: from.z }, end];
-    else this.route = [{ x: from.x, z: from.z }, ...game.roads.findRoute(from, this.goal, game.mode === 'foot'), end];
+    else this.route = [{ x: from.x, z: from.z }, ...(game.routes.ahead(task, from) ?? game.roads.findRoute(from, this.goal, game.mode === 'foot')), end];
     this.distance = 0;
     for (let i = 1; i < this.route.length; i++) this.distance += Math.hypot(this.route[i].x - this.route[i - 1].x, this.route[i].z - this.route[i - 1].z);
   }

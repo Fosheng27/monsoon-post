@@ -137,7 +137,7 @@ export class FullMap {
     g.drawImage(this.chart, ox, oy, WORLD_SIZE * this.scale, WORLD_SIZE * this.scale);
     this.drawGrid(g, box, project);
     this.game.front.draw(g, project, this.scale, box, monsoonCloseness(this.game.journey));
-    strokeRoute(g, this.game.navigation.route, project, 5);
+    strokeRoute(g, this.game.navigation.route, project, 5, this.game.routes.color ?? undefined);
     this.drawLabels(g, project);
   }
 

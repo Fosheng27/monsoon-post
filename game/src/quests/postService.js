@@ -74,7 +74,7 @@ export class PostService {
     journey.tracked = `deliver:${job.id}`;
     if (journey.bag.length > 1) game.navigation.nearestDelivery();
     game.audio.chime('take');
-    game.ui.dialog.open({ speaker: person.name, role: person.role, text: job.ask, choices: [{ label: 'On my way', pick: () => {} }] });
+    game.ui.dialog.open({ speaker: person.name, role: person.role, text: job.ask, choices: [{ label: 'On my way', pick: () => game.routes.offer(job) }] });
     game.afterBagChange();
   }
 
@@ -87,7 +87,8 @@ export class PostService {
     game.stunts.bank();
     const stars = game.stars.award(parcel);
     const extra = game.roadside.arrived(job.id);
-    const pay = Math.max(8, Math.round((job.pay + this.farPay(job.from, job.to)) * (0.4 + 0.6 * share) * (parcel.ransom ? 0.5 : 1) * (wet ? STORM_PAY : 1) * game.surprises.shower.bonus)) + stars.coins + (extra?.coins ?? 0) + (journey.finished ? 15 : 0);
+    const road = game.routes.settle(job.id);
+    const pay = Math.max(8, Math.round((job.pay + this.farPay(job.from, job.to)) * (0.4 + 0.6 * share) * (parcel.ransom ? 0.5 : 1) * (wet ? STORM_PAY : 1) * game.surprises.shower.bonus)) + stars.coins + (extra?.coins ?? 0) + road.coins + (journey.finished ? 15 : 0);
     if (!parcel.raided) journey.gang.calm++;
     if (journey.coins + pay >= 60 && !journey.owned.some((id) => id !== 'kite') && !journey.toldShop) {
       journey.toldShop = true;
@@ -112,7 +113,7 @@ export class PostService {
     this.cheer(job.to);
     const { from, to } = { from: game.stunts.boost, to: game.stunts.tank };
     game.stunts.fill(1);
-    const note = [extra?.text, lucky && 'Rainbow bonus', wet && 'Storm pay +50%', parcel.ransom && 'The Gulls kept half the postage', '+1 lamp oil'].filter(Boolean).join('. ');
+    const note = [extra?.text, road.text, lucky && 'Rainbow bonus', wet && 'Storm pay +50%', parcel.ransom && 'The Gulls kept half the postage', '+1 lamp oil'].filter(Boolean).join('. ');
     game.moments.delivery({ ...stars, item: job.item, who: person.name, thanks: (journey.finished && job.later) || job.thanks, note, coins: pay, fuel: { from: from / to, to: 1 } });
     game.rewards.add(100 + stars.stars * 40);
     game.rewards.unveil();

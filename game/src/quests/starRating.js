@@ -19,6 +19,12 @@ export class StarRating {
     return Object.assign(parcel, { metres, time: 0, knocks: 0, style: 0, par: Math.round((17 + metres / 16.5 + 45 * (journey.bag.length - 1)) / 5) * 5, wow: Math.round((700 + metres) / 50) * 50 });
   }
 
+  /** A road chosen from the panel sets its own targets. */
+  fitTo(parcel, metres, seconds) {
+    this.prepare(parcel);
+    Object.assign(parcel, { metres, par: Math.round((seconds * 1.12 + 11 + 45 * (this.game.journey.bag.length - 1)) / 5) * 5, wow: Math.round((700 + metres) / 50) * 50 });
+  }
+
   tracked() {
     const { journey, navigation } = this.game;
     return journey.bag.find((b) => navigation.task?.id === `deliver:${b.id}`) ?? null;

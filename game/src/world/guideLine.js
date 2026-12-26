@@ -5,18 +5,19 @@ import { worldUniforms } from '../core/materials.js';
 
 const LINKS = 48;
 const STRIDE = 3;
+const BLUE = '#0f7dff';
 
 function lineMaterial() {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8,
-    uniforms: { uTime: worldUniforms.uTime, uLength: { value: 1 } },
+    uniforms: { uTime: worldUniforms.uTime, uLength: { value: 1 }, uColor: { value: new THREE.Color() } },
     vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uTime; uniform float uLength; varying vec2 vAt;
+    fragmentShader: `uniform float uTime; uniform float uLength; uniform vec3 uColor; varying vec2 vAt;
       void main() {
         float side = abs(vAt.x);
         float chevron = fract((vAt.y + side * 1.1) / 6.0 - uTime * 0.55);
         float bright = smoothstep(0.0, 0.06, chevron) * smoothstep(0.42, 0.34, chevron);
-        vec3 color = mix(vec3(0.02, 0.40, 0.95), vec3(0.75, 0.95, 1.0), bright);
+        vec3 color = mix(uColor, mix(uColor, vec3(1.0), 0.8), bright);
         float edge = smoothstep(1.0, 0.86, side);
         float ends = smoothstep(1.0, 5.0, vAt.y) * smoothstep(0.0, 9.0, uLength - vAt.y);
         gl_FragColor = vec4(color, edge * ends * mix(0.66, 0.95, bright));
@@ -89,7 +90,8 @@ export class GuideLine {
     return points;
   }
 
-  update(goal, route) {
+  /** color: of the road chosen for this parcel, or null for the usual blue. */
+  update(goal, route, color = null) {
     if (!goal) return this.hide();
     const { game } = this;
     const p = game.body.position;
@@ -117,6 +119,7 @@ export class GuideLine {
     const { geometry, material } = this.line;
     geometry.setDrawRange(0, (points.length - 1) * 6);
     geometry.attributes.position.needsUpdate = geometry.attributes.uv.needsUpdate = true;
+    material.uniforms.uColor.value.set(color ?? BLUE);
     material.uniforms.uLength.value = (points.length - 1) * STRIDE;
   }
 }

@@ -27,6 +27,8 @@ import { PostService } from './quests/postService.js';
 import { LooseLetters } from './quests/looseLetters.js';
 import { LampTrials } from './quests/lampTrials.js';
 import { RoadSurprises } from './quests/roadSurprises.js';
+import { RouteChoice } from './quests/routeChoice.js';
+import { RoutePanel } from './ui/routePanel.js';
 import { StormDriving } from './quests/stormDriving.js';
 import { StormRace } from './quests/stormRace.js';
 import { Rewards } from './quests/rewards.js';
@@ -129,7 +131,7 @@ export class Game {
     this.audio.setVolume(this.settings.volume);
     this.audio.setMusic(this.settings.music);
     const chart = paintChart(this.field, this.world.paint, this.roads);
-    this.ui = { hud: new Hud(uiRoot, chart), dialog: new DialogBox(uiRoot, this), map: new FullMap(uiRoot, chart, this), menus: new Menus(uiRoot, this), album: new Album(uiRoot, this), intro: new IntroCards(uiRoot) };
+    this.ui = { hud: new Hud(uiRoot, chart), dialog: new DialogBox(uiRoot, this), map: new FullMap(uiRoot, chart, this), menus: new Menus(uiRoot, this), album: new Album(uiRoot, this), intro: new IntroCards(uiRoot), routes: new RoutePanel(uiRoot, this, chart) };
     this.uiRoot = uiRoot;
     this.moments = new Moments(this, uiRoot);
     this.trials = new LampTrials(this, uiRoot);
@@ -146,6 +148,7 @@ export class Game {
     this.ending = new StoryEnding(this);
     this.travel = new Travel(this);
     this.navigation = new Navigation(this);
+    this.routes = new RouteChoice(this);
     this.stars = new StarRating(this);
     this.stunts = new RoadStunts(this);
     this.gang = new GullGang(this);
@@ -207,8 +210,13 @@ export class Game {
   }
 
   /** True while a panel or a scene has the player's attention. */
+  /** 0 on the first morning, 1 when the monsoon makes landfall. */
+  get closeness() {
+    return monsoonCloseness(this.journey);
+  }
+
   get busy() {
-    return this.moments.busy || this.trials.active || this.ui.album.isOpen || this.ui.dialog.isOpen || this.ui.map.isOpen || this.ui.menus.isPaused || !!this.lights.scene || this.surprises.lookouts.looking;
+    return this.moments.busy || this.trials.active || this.ui.album.isOpen || this.ui.dialog.isOpen || this.ui.routes.isOpen || this.ui.map.isOpen || this.ui.menus.isPaused || !!this.lights.scene || this.surprises.lookouts.looking;
   }
 
   // ---- journeys and saving ----
@@ -252,7 +260,8 @@ export class Game {
     this.lampRuns.reset();
     this.storm.reset();
     this.stormDriving.reset();
-    this.front.settle(monsoonCloseness(journey));
+    this.routes.reset();
+    this.front.settle(this.closeness);
     this.roadside.reset();
     this.trials.clear();
     this.world.spirit.refresh(journey);
@@ -506,6 +515,7 @@ export class Game {
       if (step > 0) this.surprises.update(step);
       this.discoveries.update(this);
       this.navigation.update(dt);
+      this.routes.update();
       this.firstRound.update();
       this.step = (this.storm.active ? this.storm.step : this.gang.active ? this.gang.step : this.lampRuns.run ? { id: 'run', text: 'Race through the lantern gates! Hold [Shift] to boost' } : this.firstRound.instruction ?? this.roadside.step) ?? nextStep(this);
       if (control) this.hints.update(dt);

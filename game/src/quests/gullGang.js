@@ -70,10 +70,19 @@ export class GullGang {
     this.game.afterBagChange();
   }
 
+  /** Do they fancy the next parcel? Asked by the route panel, which then says so. */
+  get interested() {
+    const { gang, lesson } = this.game.journey;
+    return !!gang.met && lesson.over && (gang.calm >= 1 || Math.random() < 0.55);
+  }
+
   /** Somebody asked for a raid on this parcel? Decided once, when it is picked up. */
   marked(parcel) {
     const { gang, lesson } = this.game.journey;
     if (parcel.raided) return false;
+    // The road was chosen from a panel that said where they wait.
+    const waiting = this.game.routes.gullsOn(parcel.id);
+    if (waiting !== null) return waiting;
     if (!gang.met) return true;
     if (parcel.raid === undefined) parcel.raid = lesson.over && (gang.calm >= 1 || Math.random() < 0.55);
     return parcel.raid;

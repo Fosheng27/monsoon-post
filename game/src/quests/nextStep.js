@@ -57,7 +57,7 @@ function inVan(game, task, leg, away) {
     const { id } = game.step;
     if (away < (id === 'roll-up' ? 42 : 32)) return ['roll-up', `Roll up slowly to the blue light by ${name}`];
     if (away < (id === 'slow-person' ? 70 : 60) && (id === 'slow-person' || Math.abs(game.van.speed) > 11)) return ['slow-person', `Slow down with [S] and stop at the blue light by ${name}`];
-    return ['drive', `Hold [W] and follow the blue line to ${name}`];
+    return ['drive', `Hold [W] and follow the ${game.routes.colorName} line to ${name}`];
   }
   if (away < 34) {
     if (leg.dock) return ['take-boat', `${moving ? 'Stop with [S], then press' : 'Press'} [E] to take the mail boat`];
@@ -68,7 +68,7 @@ function inVan(game, task, leg, away) {
   }
   if (noseBlocked(game)) return BACK_UP;
   if (leg.kind === 'saddle') return ['drive', 'Follow the blue line up to Kite Saddle and park there'];
-  return ['drive', `Hold [W] and follow the blue line to ${name}`];
+  return ['drive', `Hold [W] and follow the ${game.routes.colorName} line to ${name}`];
 }
 
 function inBoat(game, task, leg, away) {

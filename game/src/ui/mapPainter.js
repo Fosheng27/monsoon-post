@@ -185,12 +185,12 @@ export function mapSymbols(game) {
   return list;
 }
 
-export function strokeRoute(g, route, project, width) {
+export function strokeRoute(g, route, project, width, color = '#1583ff') {
   if (route.length < 2) return;
   g.lineJoin = g.lineCap = 'round';
-  for (const [w, color] of [[width * 1.9, 'rgba(255,255,255,.92)'], [width, '#1583ff']]) {
+  for (const [w, ink] of [[width * 1.9, 'rgba(255,255,255,.92)'], [width, color]]) {
     g.lineWidth = w;
-    g.strokeStyle = color;
+    g.strokeStyle = ink;
     g.beginPath();
     route.forEach((p, i) => {
       const [x, y] = project(p.x, p.z);
