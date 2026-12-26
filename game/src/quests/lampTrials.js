@@ -19,6 +19,7 @@ export class LampTrials {
     this.game = game;
     this.panel = new TrialPanel(uiRoot);
     this.trial = null;
+    this.leftAt = -999;
   }
 
   get active() {
@@ -161,6 +162,7 @@ export class LampTrials {
 
   leave() {
     this.clear();
+    this.leftAt = performance.now();
     this.game.ui.hud.toast('The lamp will wait. Press E at the door to try again');
   }
 

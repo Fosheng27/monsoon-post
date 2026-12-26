@@ -1,4 +1,4 @@
-// Conversations, shop lists and the closing letter. Keys 1 to 9 choose, Esc leaves.
+// Conversations, shop lists and the closing letter. Keys 1 to 9 choose, Esc leaves, or says the only thing there is to say.
 export class DialogBox {
   constructor(parent, game) {
     this.game = game;
@@ -54,10 +54,11 @@ export class DialogBox {
   }
 
   key(e) {
-    if (!this.isOpen || performance.now() - this.openedAt < 220) return;
+    if (!this.isOpen || e.repeat || performance.now() - this.openedAt < 220) return;
     const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
     if (digit) this.choose(Number(digit[1]) - 1);
     else if ((e.code === 'KeyE' || e.code === 'Enter') && this.choices.length === 1) this.choose(0);
+    else if (e.code === 'Escape' && this.choices.length === 1) this.choose(0);
     else if (e.code === 'Escape') this.close();
   }
 

@@ -21,6 +21,7 @@ export class SideInstances {
       game.scene.add(side.light);
     }
     this.told = new Set();
+    this.tried = new Set();
   }
 
   get spout() {
@@ -30,6 +31,8 @@ export class SideInstances {
   reset() {
     this.spout.stop();
     this.told.clear();
+    this.tried.clear();
+    this.again = null;
   }
 
   get open() {
@@ -60,12 +63,18 @@ export class SideInstances {
     return this.open ? this.list.map((s) => ({ kind: 'gate', x: s.spot.x, z: s.spot.z, size: 27, color: s.color, medal: this.best(s)?.medal ?? 0, label: s.title })) : [];
   }
 
+  /** One thing at a time: no gate opens during a chase, a race or a flight. */
+  get free() {
+    const { gang, storm, lampRuns, surprises } = this.game;
+    return !this.flying && !gang.active && !storm.active && !lampRuns.run && !surprises.race.run;
+  }
+
   words(side, score) {
     return side.unit === 's' ? `${score.toFixed(1)} s` : `${score} ${side.unit}`;
   }
 
   options() {
-    if (!this.open || this.flying) return [];
+    if (!this.open || !this.free) return [];
     const { body, mode } = this.game;
     const p = body.position;
     return this.list.filter((s) => !!s.byBoat === (mode === 'boat')).map((s) => [Math.hypot(s.spot.x - p.x, s.spot.z - p.z), mode === 'foot' ? 7 : s.reach, s.byBoat ? 'Enter the Dead Letter Spout' : 'Open the sluice gate', () => this.ask(s)]);
@@ -75,14 +84,16 @@ export class SideInstances {
     const best = this.best(side);
     const [bronze, silver, gold] = side.marks;
     this.game.ui.dialog.open({
-      speaker: side.title, role: best ? `${MEDALS[best.medal]}, best ${this.words(side, best.score)}` : 'Never tried', text: side.rule,
+      speaker: side.title, role: best ? `${MEDALS[best.medal]}, best ${this.words(side, best.score)}` : this.tried.has(side.id) ? 'No medal yet' : 'Never tried', text: side.rule,
       reward: `Gold ${gold}, silver ${silver}, bronze ${bronze} ${side.unit}.${this.game.journey.rewards.includes(side.prize.id) ? '' : ` Any medal wins ${side.prize.text}.`}`,
       choices: [{ label: side.byBoat ? 'Clip on the kite' : 'Turn the wheel', note: side.byBoat ? 'About a minute' : 'Under two minutes', pick: () => this.begin(side) }, { label: 'Another time', pick: () => {} }],
     });
   }
 
   begin(side) {
+    if (!this.free) return;
     this.told.add(side.id);
+    this.tried.add(side.id);
     side.begin();
   }
 
@@ -139,7 +150,7 @@ export class SideInstances {
     const { game } = this;
     const p = game.body.position;
     // No medal: the next try is one key away.
-    if (this.again && !game.moments.active && !game.busy && !this.flying && !game.storm.active) {
+    if (this.again && !game.moments.active && !game.busy && this.free) {
       const side = this.again;
       this.again = null;
       this.ask(side);

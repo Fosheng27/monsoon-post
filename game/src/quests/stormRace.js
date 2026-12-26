@@ -315,6 +315,7 @@ export class StormRace {
     game.ui.hud.wash(false);
     this.reset();
     game.ui.hud.banner('Soaked!', this.kind.soaked);
+    if (this.kind.side) game.sides.again = this.kind.side;
   }
 
   win() {

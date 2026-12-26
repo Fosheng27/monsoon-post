@@ -93,18 +93,18 @@
 .narrow .banner.on ~ .toasts { top: 306px; }
 
 /* Ahead of the wave: a mirror over the road, and a line with the van and the water on it. */
-.storm { position: absolute; left: 50%; top: 12px; width: 350px; transform: translateX(-50%); display: none; }
-.storm.on { display: block; }
-.storm .mirror { height: 104px; border: 5px solid #1d2f45; border-radius: 12px; box-shadow: 0 4px 16px rgba(5, 18, 30, .5); }
-.storm.close .mirror { border-color: #ff5a3a; }
-.storm p { margin: 5px 0 0; padding: 5px 12px 8px; border-radius: 10px; text-align: center; color: var(--paper); background: rgba(22, 40, 60, .82); }
-.storm b { font-size: 18px; }
-.storm.close b { color: #ff9a7a; }
-.storm i { position: relative; display: block; height: 9px; margin-top: 3px; border-radius: 5px; background: rgba(255, 255, 255, .22); }
-.storm u { display: block; height: 100%; border-radius: 5px; background: #3fd0d8; }
-.storm s { position: absolute; top: -4px; width: 17px; height: 17px; margin-left: -8px; border-radius: 50%; background: var(--gold); border: 3px solid #1d2f45; box-sizing: border-box; }
-.narrow .storm { left: 392px; width: 260px; transform: none; }
-.narrow .storm .mirror { height: 80px; }
+section.storm { position: absolute; left: 50%; top: 12px; width: 350px; transform: translateX(-50%); display: none; }
+section.storm.on { display: block; }
+section.storm .mirror { height: 104px; border: 5px solid #1d2f45; border-radius: 12px; box-shadow: 0 4px 16px rgba(5, 18, 30, .5); }
+section.storm.close .mirror { border-color: #ff5a3a; }
+section.storm p { margin: 5px 0 0; padding: 5px 12px 8px; border-radius: 10px; text-align: center; color: var(--paper); background: rgba(22, 40, 60, .82); }
+section.storm b { font-size: 18px; }
+section.storm.close b { color: #ff9a7a; }
+section.storm i { position: relative; display: block; height: 9px; margin-top: 3px; border-radius: 5px; background: rgba(255, 255, 255, .22); }
+section.storm u { display: block; height: 100%; border-radius: 5px; background: #3fd0d8; }
+section.storm s { position: absolute; top: -4px; width: 17px; height: 17px; margin-left: -8px; border-radius: 50%; background: var(--gold); border: 3px solid #1d2f45; box-sizing: border-box; }
+.narrow section.storm { left: 392px; width: 260px; transform: none; }
+.narrow section.storm .mirror { height: 80px; }
 .hud.stormy :is(.compass, .look) { display: none; }
 .wash { position: absolute; inset: 0; opacity: 0; background: radial-gradient(circle at 50% 40%, #fff 0 20%, #bfeef2 60%, #4fb6c4); transition: opacity .6s; }
 .wash.on { opacity: .96; transition: opacity .45s; }

@@ -13,9 +13,11 @@ const COLOR_NAMES = ['blue', 'pink', 'orange'];
 const STEP = 4;
 /** What a road pays on top, for the trouble of taking it. */
 const EXTRA = { rough: 14, gulls: 12, sights: 8 };
-/** A detour may be this much longer in time than the quickest way, and must share no more than this with the others. */
-const LONGEST = 1.75;
-const SHARED = 0.62;
+/** A detour may be this much longer in time than the quickest way, and needs this many metres that none of the others has. */
+const LONGEST = 1.9;
+const OWN = 260;
+/** Metres of longer road worth one coin, as in every delivery. */
+const PER_COIN = 30;
 /** Metres off the chosen road before it stops counting. */
 const NEAR = 26;
 const DRIVEN = 0.8;
@@ -106,14 +108,13 @@ export class RouteChoice {
     const picked = [];
     for (const o of all) {
       if (picked.length === 3 || o.time > all[0].time * LONGEST) break;
-      const set = new Set(o.way);
-      if (picked.every((k) => k.way.filter((p) => set.has(p)).length / Math.min(o.way.length, k.way.length) < SHARED)) picked.push(o);
+      if (picked.every((k) => this.ownMetres(o, k) >= OWN && this.ownMetres(k, o) >= OWN)) picked.push(o);
     }
     if (picked.length < 2) return [];
     // The gulls watch the quickest dry, sealed road; whoever takes another is left alone.
     const gulls = this.game.gang.interested ? picked.filter((o) => o.metres - o.rough - o.storm > 420 && o.storm < 200).sort((a, b) => a.time - b.time)[0] : null;
     const base = job.pay + this.game.post.farPay(job.from, job.to) + (this.journey.finished ? 15 : 0);
-    return picked.map((o, i) => {
+    const options = picked.map((o, i) => {
       const risks = [];
       const stormy = o.storm > STORM_METRES + 130;
       if (stormy) risks.push('storm');
@@ -121,10 +122,20 @@ export class RouteChoice {
       if (o.rough > 90) risks.push('rough');
       if (o.sights.length) risks.push('sights');
       const shown = risks.slice(0, 2);
-      // Rough ground is paid for, unless it is the quickest way as well.
-      const extra = shown.reduce((sum, r) => sum + (r === 'rough' && !i ? 0 : EXTRA[r] ?? 0), 0);
+      // Rough ground is paid for, unless it is the quickest way as well; and the longer the road, the more it pays.
+      const longer = Math.max(0, Math.round((o.metres - picked[0].metres) / PER_COIN));
+      const extra = longer + shown.reduce((sum, r) => sum + (r === 'rough' && !i ? 0 : EXTRA[r] ?? 0), 0);
       return { ...o, name: this.nameOf(o, picked), color: ROUTE_COLORS[i], risks: shown, gulls: o === gulls, extra, pay: Math.round(base * (stormy ? STORM_PAY : 1)) + extra };
     });
+    // Nobody takes a slower road that pays no more and is no safer.
+    const worth = options.filter((o) => !options.some((k) => k.time < o.time && k.pay >= o.pay && k.risks.every((r) => r === 'sights' || o.risks.includes(r))));
+    return worth.length < 2 ? [] : worth.map((o, i) => ({ ...o, color: ROUTE_COLORS[i] }));
+  }
+
+  /** How much of one way the other does not share. */
+  ownMetres(o, other) {
+    const set = new Set(other.way);
+    return o.way.reduce((sum, p) => sum + (set.has(p) ? 0 : STEP), 0);
   }
 
   /** Called after the road that is most its own. */
@@ -187,13 +198,13 @@ export class RouteChoice {
 
   // ---- driving it ----
 
-  /** The chosen way for the parcel being delivered now, or null. */
   /** The ways that were offered for this parcel and not taken. */
   get others() {
     const { current, offered } = this;
     return current && offered?.id === current.id ? offered.options.filter((o) => o.color !== current.chosen.color) : [];
   }
 
+  /** The chosen way for the parcel being delivered now, or null. */
   get current() {
     const { task, goal } = this.game.navigation;
     if (task?.kind !== 'deliver' || goal?.water) return null;

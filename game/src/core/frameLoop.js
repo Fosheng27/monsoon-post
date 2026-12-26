@@ -77,7 +77,7 @@ export class FrameLoop {
       game.step = (game.sides.flying ? game.sides.spout.step : game.storm.active ? game.storm.step : game.gang.active ? game.gang.step : game.lampRuns.run ? { id: 'run', text: 'Race through the lantern gates! Hold [Shift] to boost' } : game.firstRound.instruction ?? game.roadside.step) ?? nextStep(game);
       if (control) game.hints.update(dt);
       game.ui.hud.update(dt, game);
-      game.hints.keysFor(game.mode);
+      game.hints.keysFor(game.sides.flying ? 'flight' : game.mode);
       game.navigation.greetRegion();
     } else game.navigation.guide.hide();
     game.letters.update(step, game.playing && game.mode !== 'foot' && step > 0);

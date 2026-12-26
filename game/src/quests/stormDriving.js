@@ -64,7 +64,8 @@ export class StormDriving {
     const { front, van, journey, mode } = game;
     this.lightning.update(dt, (x, z) => struck(game, x, z));
     const within = front.covers(game.body.position);
-    if (within !== this.within) this.cross(within);
+    // The introductions wait until a race or a lamp has had its say.
+    if (within !== this.within && !game.storm.active && !game.lights.scene) this.cross(within);
     this.warn(within);
     this.watchLookBack(dt);
     this.spell = within ? this.spell + dt : 0;
@@ -93,7 +94,6 @@ export class StormDriving {
   cross(within) {
     const { game } = this;
     this.within = within;
-    if (game.storm.active || game.lights.scene) return;
     if (within) {
       game.audio.thunder(0.8);
       this.wait = 2.5;

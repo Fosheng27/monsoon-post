@@ -19,6 +19,7 @@ function onFoot(game, task, leg, away) {
     const act = task.kind === 'deliver' ? `hand the parcel to ${name}` : `talk to ${name}`;
     return away < 4.6 ? ['at-person', `Press [E] to ${act}`] : ['to-person', `Walk to the blue light and press [E] to ${act}`];
   }
+  if (leg.kind === 'start' && task.kind === 'side') return away < 7 ? ['run-start', 'Press [E] at the sluice gate'] : ['to-point', 'Walk to the light by the sluice gate'];
   return ['to-point', 'Walk along the blue line to your marker'];
 }
 

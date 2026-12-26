@@ -76,7 +76,7 @@ export class Game {
     this.time = 0;
     this.playing = false;
     this.picture.setQuality(this.settings.quality);
-    this.input.onFreed = () => this.playing && !this.busy && this.ui.menus.togglePause(true);
+    this.input.onFreed = () => this.mouseFreed();
     this.season.begin(freshJourney());
   }
 
@@ -190,6 +190,12 @@ export class Game {
   /** 0 on the first morning, 1 when the monsoon makes landfall. */
   get closeness() {
     return monsoonCloseness(this.journey);
+  }
+
+  /** Esc with the mouse held never arrives as a key: the freed mouse is the only sign of it. */
+  mouseFreed() {
+    if (this.playing && this.trials.active) this.trials.leave();
+    else if (this.playing && !this.busy && performance.now() > this.trials.leftAt + 500) this.ui.menus.togglePause(true);
   }
 
   /** True while a panel or a scene has the player's attention. */

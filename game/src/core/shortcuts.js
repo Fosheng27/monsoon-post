@@ -10,7 +10,7 @@ export class Shortcuts {
   read() {
     const { game } = this;
     const { input, ui } = game;
-    if (game.moments.busy || game.trials.active) return;
+    if (game.moments.busy || game.trials.active || ui.routes.isOpen) return;
     if (ui.album.isOpen) {
       if (input.hit('Escape')) ui.album.close();
       else if (input.hit('KeyG')) ui.album.toggle('garage');

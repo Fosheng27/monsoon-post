@@ -28,7 +28,7 @@ export class DeadLetterSpout {
   color = '#ffd27a';
   marks = [20, 34, 44];
   unit = 'letters';
-  rule = 'Forty years of lost letters go round in there. A kite lifts you up through them. Steer into the letters and round the lightning, then leap from the top and glide to the ring on the beach.';
+  rule = 'Forty years of lost letters go round in there. A kite lifts you up through them. Steer into the letters and round the lightning, then leap from the top and glide to the ring on the beach: it is worth five letters, and its middle ten.';
   prize = { id: 'letters', text: 'the Paper Trail for your exhaust' };
   detail = 'By boat, off Long Amber';
 
@@ -152,7 +152,7 @@ export class DeadLetterSpout {
     this.showLetters();
     // The ring is always kept in view, unless the player is looking round.
     if (this.phase === 'glide' && performance.now() / 1000 - input.lastLook > 1.2) game.chase.yaw = turnToward(game.chase.yaw, this.yaw, ease(3.4, dt));
-    game.ui.hud.chip('Lost letters', `${this.caught} of ${this.list.length}`);
+    game.ui.hud.chip(`${this.caught} letters`, `Gold ${this.marks[2]}, ring +5 or +10`);
   }
 
   climb(dt, input) {
@@ -232,17 +232,23 @@ export class DeadLetterSpout {
     const { player } = game;
     const away = Math.hypot(this.p.x - RING.x, this.p.z - RING.z);
     const bonus = away < BULLSEYE ? 10 : away < WIDE_RING ? 5 : 0;
+    const dock = game.world.docks.find((d) => d.name === 'Long Amber jetty');
+    const wet = game.world.water.heightAt(this.p.x, this.p.z) > game.field.sample(this.p.x, this.p.z) + 0.6 && floor < 1;
     this.stop();
-    player.place(this.p.x, this.p.z, this.yaw, floor);
-    player.velocity.set(Math.sin(this.yaw) * 5, 0, Math.cos(this.yaw) * 5);
+    // Whoever comes down in the sea is fished out and stood on the jetty, next to the boat.
+    if (wet) player.place(dock.standX, dock.standZ, dock.yaw + Math.PI);
+    else player.place(this.p.x, this.p.z, this.yaw, floor);
+    if (!wet) player.velocity.set(Math.sin(this.yaw) * 5, 0, Math.cos(this.yaw) * 5);
     player.landed = 1;
     game.dust.land?.(player.position);
-    if (game.world.water.heightAt(this.p.x, this.p.z) > game.field.sample(this.p.x, this.p.z) + 0.6) game.dust.splash(this.p);
+    if (wet) {
+      game.dust.splash(this.p);
+      game.chase.snapTo(player.position, player.yaw);
+    }
     // The boat finds its own way home.
-    const dock = game.world.docks.find((d) => d.name === 'Long Amber jetty');
     game.boat.place(dock.x, dock.z, dock.yaw);
     if (bonus) player.cheerTime = 3;
-    const words = bonus === 10 ? 'right in the middle +10' : bonus ? 'in the ring +5' : 'wide of the ring';
+    const words = bonus === 10 ? 'right in the middle +10' : bonus ? 'in the ring +5' : wet ? 'in the sea and were fished out' : 'wide of the ring';
     game.sides.finish(this, this.caught + bonus, `${this.caught} letters, landed ${words}.`);
   }
 
@@ -304,6 +310,6 @@ export class DeadLetterSpout {
   chaseTask() {
     const top = this.path(1);
     const goal = this.phase === 'climb' ? { kind: 'gate', name: 'The top', x: top.x, z: top.z, top: top.y + 4, unmarked: true } : { kind: 'gate', name: 'Landing ring', x: RING.x, z: RING.z, top: this.ring.position.y + 5 };
-    return { task: { id: 'side:spout', kind: 'chase', title: this.title, detail: `Gold needs ${this.marks[2]} letters`, x: goal.x, z: goal.z }, goal, route: [] };
+    return { task: { id: 'side:spout', kind: 'chase', title: this.title, detail: `Letters caught, plus 5 for the ring or 10 for its middle`, x: goal.x, z: goal.z }, goal, route: [] };
   }
 }

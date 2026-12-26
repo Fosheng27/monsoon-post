@@ -3,6 +3,8 @@ import { GADGETS, LADDER, WARDROBE } from '../quests/rewards.js';
 import { STAMPS } from '../quests/stampBook.js';
 
 const TITLES = { paint: 'Paint', horn: 'Horn', trail: 'Boost trail', hat: 'Hat' };
+/** What is not won by reputation, and where it is. */
+const WON_AT = { letters: 'medal at the Spout', bubbles: 'medal at the Sluice Run' };
 const SWATCH = {
   persimmon: '#ee5a36', lagoon: '#12a99b', night: '#2a3a8c', gold: '#ffc02e', flame: 'linear-gradient(90deg,#6fb7ff,#ff8a2e,#ffd45e)', confetti: 'repeating-linear-gradient(70deg,#ff6fae 0 7px,#ffd45e 7px 14px,#7fd6c2 14px 21px)', rainbow: 'linear-gradient(90deg,#ff5a5a,#ffd45e,#5fd68a,#4aa3ff,#b06bff)',
 };
@@ -93,7 +95,7 @@ export class Album {
 
   garage() {
     const { rewards, journey } = this.game;
-    const away = (id) => `${LADDER.find((s) => s.id === id).at - journey.rep} to go`;
+    const away = (id) => WON_AT[id] ?? `${Math.max(0, LADDER.find((s) => s.id === id).at - journey.rep)} to go`;
     const rows = Object.entries(WARDROBE).map(([kind, list]) => `<h3>${TITLES[kind]}</h3><div class="row">${list.map(([id, name, needs]) => {
       const open = !needs || rewards.has(needs);
       const look = SWATCH[id] ? `<i class="swatch" style="background:${SWATCH[id]}"></i>` : '';

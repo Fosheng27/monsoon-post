@@ -83,7 +83,8 @@ export class RoutePanel {
   }
 
   key(e) {
-    if (!this.isOpen || performance.now() - this.openedAt < 260) return;
+    // A key still held from the talk before must not choose the road.
+    if (!this.isOpen || e.repeat || performance.now() - this.openedAt < 350) return;
     const digit = /^(?:Digit|Numpad)([1-3])$/.exec(e.code);
     if (digit) return this.choose(Number(digit[1]) - 1);
     if (e.code === 'KeyE' || e.code === 'Enter') return this.choose(this.hot);

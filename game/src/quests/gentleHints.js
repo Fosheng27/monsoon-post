@@ -6,6 +6,7 @@ const PATIENCE = 40;
 const HINTS = {
   foot: '<kbd>W A S D</kbd> walk &nbsp; <kbd>Shift</kbd> run &nbsp; <kbd>Space</kbd> jump &nbsp; <kbd>E</kbd> act &nbsp; <kbd>M</kbd> chart',
   van: '<kbd>W</kbd> <kbd>S</kbd> go and brake &nbsp; <kbd>A</kbd> <kbd>D</kbd> steer &nbsp; <kbd>Shift</kbd> boost &nbsp; <kbd>Space</kbd> drift &nbsp; <kbd>H</kbd> horn',
+  flight: '<kbd>A</kbd> <kbd>D</kbd> steer &nbsp; <kbd>W</kbd> climb, <kbd>S</kbd> sink &nbsp; After the leap: <kbd>W</kbd> dive, <kbd>S</kbd> float',
   boat: '<kbd>W</kbd> <kbd>S</kbd> throttle &nbsp; <kbd>A</kbd> <kbd>D</kbd> steer &nbsp; <kbd>Shift</kbd> boost &nbsp; Come in slowly to land',
 };
 
