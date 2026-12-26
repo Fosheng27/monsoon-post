@@ -49,11 +49,12 @@ export class LampGears {
       gear.position.set(w.x, w.y, 0);
       const mark = new THREE.Group();
       mark.position.set(w.x, w.y, 0.1);
+      // On the rim itself, where the hand will point, and never out on the frame.
       const wedge = build((b) => {
-        for (let i = -3; i <= 3; i++) b.box(0.2, 0.34, 0.12, '#ffe27a', { x: Math.sin(i * 0.07) * (w.r + 0.3), y: Math.cos(i * 0.07) * (w.r + 0.3), glow: -1.2, dark: 0 });
+        for (let i = -3; i <= 3; i++) b.box(0.24, 0.46, 0.12, '#fff3a0', { x: Math.sin(i * 0.08) * w.r * 0.9, y: Math.cos(i * 0.08) * w.r * 0.9 - 0.23, z: 0.3, glow: -1.3, dark: 0 });
       });
       const light = createGlow('#ffd45e', 2.2);
-      light.position.y = w.r + 0.45;
+      light.position.set(0, w.r * 0.9, 0.5);
       mark.add(wedge, light);
       const lamp = createGlow('#7dff9a', 3.4);
       lamp.position.set(w.x, w.y, 0.6);
