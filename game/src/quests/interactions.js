@@ -28,7 +28,7 @@ export class Interactions {
       for (const t of game.lighthouses.towers) {
         const { spec } = t;
         if (!journey.lit.includes(spec.id)) add(wanted('at-door', 'to-door') && at(t.door.x, t.door.z) < 7 ? 0 : at(t.door.x, t.door.z), 5, `Relight ${spec.name}${spec.oil ? ` (${spec.oil} oil)` : ''}`, () => game.trials.begin(spec));
-        else add(at(t.door.x, t.door.z), 3.6, 'Send yourself by lamplight', () => game.lampPost(spec));
+        else add(at(t.door.x, t.door.z), 3.6, 'Send yourself by lamplight', () => game.lights.lampPost(spec));
       }
       for (const d of world.docks) {
         add(Math.min(at(d.standX, d.standZ), at(d.headX, d.headZ)), 7, 'Take the mail boat', () => game.travel.callBoat(d));

@@ -1,11 +1,13 @@
 // The old lights: seven towers, their keepers' huts, and the beams that come back when a courier brings oil.
 import * as THREE from '../../vendor/three.module.min.js';
+import { drawKeepersHut, drawTower } from './towerShapes.js';
+import { LIGHTHOUSES } from '../world/regions.js';
 import { clamp, ease, lerp } from '../core/mathTools.js';
 import { glowTexture, materials } from '../core/materials.js';
 import { MeshBuilder } from '../core/meshBuilder.js';
-import { drawKeepersHut, drawTower } from './towerShapes.js';
-import { LIGHTHOUSES } from '../world/regions.js';
 
+/** How far a lit lamp keeps the storm away, in metres. */
+export const LAMP_REACH = 480;
 const PIECES = 14;
 
 function beamMaterial() {

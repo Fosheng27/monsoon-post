@@ -3,6 +3,12 @@ import { helpFor } from './nextStep.js';
 
 const PATIENCE = 40;
 
+const HINTS = {
+  foot: '<kbd>W A S D</kbd> walk &nbsp; <kbd>Shift</kbd> run &nbsp; <kbd>Space</kbd> jump &nbsp; <kbd>E</kbd> act &nbsp; <kbd>M</kbd> chart',
+  van: '<kbd>W</kbd> <kbd>S</kbd> go and brake &nbsp; <kbd>A</kbd> <kbd>D</kbd> steer &nbsp; <kbd>Shift</kbd> boost &nbsp; <kbd>Space</kbd> drift &nbsp; <kbd>H</kbd> horn',
+  boat: '<kbd>W</kbd> <kbd>S</kbd> throttle &nbsp; <kbd>A</kbd> <kbd>D</kbd> steer &nbsp; <kbd>Shift</kbd> boost &nbsp; Come in slowly to land',
+};
+
 export class GentleHints {
   constructor(game) {
     this.game = game;
@@ -37,5 +43,15 @@ export class GentleHints {
     }
     this.quiet += dt;
     if (this.quiet > PATIENCE && !this.offered) this.show();
+  }
+
+  /** The keys of whatever you just climbed into, once. */
+  keysFor(mode) {
+    const { game } = this;
+    if (this.hinted && this.hinted !== mode) game.ui.hud.find('.hint').classList.remove('on');
+    this.hinted = mode;
+    if (game.journey.learned.includes(mode)) return;
+    game.journey.learned.push(mode);
+    game.ui.hud.hint(HINTS[mode]);
   }
 }

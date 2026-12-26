@@ -1,11 +1,11 @@
 // The Dead Letter Spout: sail into the waterspout, ride it up on a lent kite catching lost letters, then leap and glide to the ring on the beach.
 import * as THREE from '../../vendor/three.module.min.js';
+import { SPOUT_HEIGHT, Waterspout, spoutRadius } from '../world/waterspout.js';
+import { posePerson } from '../actors/personPose.js';
+import { envelope } from '../quests/looseLetters.js';
 import { TAU, clamp, ease } from '../core/mathTools.js';
 import { materials, glowTexture } from '../core/materials.js';
 import { MeshBuilder } from '../core/meshBuilder.js';
-import { posePerson } from '../actors/personPose.js';
-import { envelope } from '../quests/looseLetters.js';
-import { SPOUT_HEIGHT, Waterspout, spoutRadius } from '../world/waterspout.js';
 
 export const SPOUT = { x: 330, z: 640 };
 const RING = { x: 242, z: 398 };

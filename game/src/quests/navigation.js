@@ -1,6 +1,6 @@
 // What to do next and how to get there: the task list, the next leg of the way, and the road or sea route to it.
 import { GuideLine } from '../world/guideLine.js';
-import { LIGHTHOUSES, regionById } from '../world/regions.js';
+import { LIGHTHOUSES, regionAt, regionById } from '../world/regions.js';
 import { ISLANDERS, JOBS, TRAITS, jobById } from './deliveryJobs.js';
 import { bagSize, openToRelight } from './journey.js';
 
@@ -204,5 +204,22 @@ export class Navigation {
     else this.route = [{ x: from.x, z: from.z }, ...(game.routes.ahead(task, from) ?? game.roads.findRoute(from, this.goal, game.mode === 'foot')), end];
     this.distance = 0;
     for (let i = 1; i < this.route.length; i++) this.distance += Math.hypot(this.route[i].x - this.route[i - 1].x, this.route[i].z - this.route[i - 1].z);
+  }
+
+  setWaypoint(at) {
+    const { game } = this;
+    game.waypoint = at;
+    game.journey.tracked = at ? 'waypoint' : null;
+    this.timer = 0;
+  }
+
+  /** The name of the country you have just driven into. */
+  greetRegion() {
+    const { game } = this;
+    const { x, z } = game.body.position;
+    const region = regionAt(x, z);
+    if (!region || region.id === this.lastRegion) return;
+    if (this.lastRegion && !game.busy && !game.storm.active) game.ui.hud.banner(region.name, region.kind);
+    this.lastRegion = region.id;
   }
 }

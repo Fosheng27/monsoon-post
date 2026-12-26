@@ -1,9 +1,10 @@
 // The full chart: every road, light and landmark, with a task list, zoom, and a marker you can place.
-import { clamp } from '../core/mathTools.js';
+import { ROUTE_COLORS } from '../quests/routeChoice.js';
 import { monsoonCloseness } from '../quests/journey.js';
 import { HALF_WORLD, LIGHTHOUSES, REGIONS, WORLD_SIZE } from '../world/regions.js';
 import { sheet } from './interfaceScale.js';
 import { drawIcon, mapSymbols, strokeRoute } from './mapPainter.js';
+import { clamp } from '../core/mathTools.js';
 
 export class FullMap {
   constructor(parent, chart, game) {
@@ -56,8 +57,8 @@ export class FullMap {
     const z = this.centre.z + (e.clientY - r.top - r.height / 2) / sheet.scale / this.scale;
     const { game } = this;
     const old = game.waypoint;
-    if (old && Math.hypot(old.x - x, old.z - z) < 26 / this.scale) game.setWaypoint(null);
-    else game.setWaypoint({ x, z });
+    if (old && Math.hypot(old.x - x, old.z - z) < 26 / this.scale) game.navigation.setWaypoint(null);
+    else game.navigation.setWaypoint({ x, z });
     this.refresh();
   }
 
@@ -105,7 +106,7 @@ export class FullMap {
   }
 
   drawLegend() {
-    const entries = [['mail', 'Mail waiting', {}], ['light', 'Dark light', {}], ['light', 'Lit light', { lit: true }], ['workshop', 'Workshop', {}], ['found', 'Discovery', {}], ['hint', 'Rumour', {}], ['van', 'Van', {}], ['boat', 'Boat', {}]];
+    const entries = [['mail', 'Mail waiting', {}], ['light', 'Dark light', {}], ['light', 'Lit light', { lit: true }], ['workshop', 'Workshop', {}], ['found', 'Discovery', {}], ['hint', 'Rumour', {}], ['van', 'Van', {}], ['boat', 'Boat', {}], ['gate', 'Set piece', { color: '#7ff0e4' }]];
     const box = this.root.querySelector('.legend');
     for (const [kind, label, options] of entries) {
       const item = document.createElement('span');
@@ -137,7 +138,7 @@ export class FullMap {
     g.drawImage(this.chart, ox, oy, WORLD_SIZE * this.scale, WORLD_SIZE * this.scale);
     this.drawGrid(g, box, project);
     this.game.front.draw(g, project, this.scale, box, monsoonCloseness(this.game.journey));
-    strokeRoute(g, this.game.navigation.route, project, 5, this.game.routes.color ?? undefined);
+    strokeRoute(g, this.game.navigation.route, project, 5, this.game.routes.color ?? ROUTE_COLORS[0]);
     this.drawLabels(g, project);
   }
 

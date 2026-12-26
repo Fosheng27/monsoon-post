@@ -1,8 +1,8 @@
 // The Gull Gang: now and then a delivery is ambushed, the parcel snatched, and the road to its owner becomes a chase.
 import * as THREE from '../../vendor/three.module.min.js';
-import { clamp, ease, turnToward, wrapAngle } from '../core/mathTools.js';
 import { GullRider, createFishBox, createStolenParcel } from '../actors/gullScooters.js';
 import { jobById } from './deliveryJobs.js';
+import { clamp, ease, turnToward, wrapAngle } from '../core/mathTools.js';
 
 const STEP = 4;
 const HORN_REACH = 14;

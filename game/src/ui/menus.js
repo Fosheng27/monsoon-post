@@ -1,4 +1,6 @@
 // The title page and the pause menu: start, continue, volume, picture quality and the list of keys.
+import { changeSetting } from '../core/settings.js';
+
 const KEYS = [['W A S D', 'walk, drive, steer'], ['Mouse', 'look around'], ['Shift', 'boost in the van, run on foot'], ['Space', 'drift in the van, jump on foot'], ['E', 'talk, enter, relight'], ['Tab', 'next task'], ['M', 'chart'], ['V', 'call the van'], ['H', 'horn: gulls hate it'], ['G', 'garage: paint, horn, hat'], ['B', 'stamp book'], ['T', 'show the hint again'], ['C', 'camera behind'], ['Esc', 'pause']];
 
 export class Menus {
@@ -46,7 +48,7 @@ export class Menus {
       <label>Mouse speed <input type="range" min="0.3" max="2.5" step="0.1" value="${game.settings.mouse}" data-set="mouse"></label>
       <label>Picture <select data-set="quality">${['low', 'medium', 'high'].map((q) => `<option ${q === game.settings.quality ? 'selected' : ''}>${q}</option>`).join('')}</select></label>
       <nav><button data-act="back">Back to the road</button></nav><nav><button class="plain" data-act="lesson">${game.firstRound.active ? 'Skip the first lesson' : 'Show the first lesson again'}</button></nav><p>Your round is saved.</p></div>${this.keyTable()}`;
-    this.pause.querySelectorAll('[data-set]').forEach((field) => (field.oninput = () => game.changeSetting(field.dataset.set, field.type === 'range' ? Number(field.value) : field.value)));
+    this.pause.querySelectorAll('[data-set]').forEach((field) => (field.oninput = () => changeSetting(game, field.dataset.set, field.type === 'range' ? Number(field.value) : field.value)));
     this.pause.querySelector('[data-act=back]').onclick = () => this.togglePause(false);
     this.pause.querySelector('[data-act=lesson]').onclick = () => {
       if (game.firstRound.active) game.firstRound.skip();

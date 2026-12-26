@@ -1,5 +1,6 @@
 // The Sluice Run: open the old gate under the Sky Wheel and outrun the flood, down the valley and along the coast to Port Semaya.
 import * as THREE from '../../vendor/three.module.min.js';
+import { FLOOD } from '../quests/stormRace.js';
 import { ease } from '../core/mathTools.js';
 import { materials, worldUniforms } from '../core/materials.js';
 import { MeshBuilder } from '../core/meshBuilder.js';
@@ -79,7 +80,8 @@ export class SluiceRun {
   /** The race itself is the storm race's, with water instead of weather. */
   get kind() {
     return this.race ??= {
-      title: 'The Sluice Run', text: 'The gate is open. Beat the flood to Port Semaya. Hold Shift!', pace: 18.6, height: 12, bolts: 0, tries: 4, mercy: 0.62, dry: true, start: true, flood: true, side: this,
+      ...FLOOD,
+      title: 'The Sluice Run', text: 'The gate is open. Beat the flood to Port Semaya. Hold Shift!', pace: 18.6, height: 12, side: this,
       task: 'The Sluice Run', detail: 'To Port Semaya, ahead of the flood', goal: 'Port Semaya', soaked: 'The flood rolls on without you. The wheel can be turned again.',
     };
   }

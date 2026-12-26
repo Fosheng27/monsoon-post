@@ -31,10 +31,22 @@ export class Workshop {
     const { game } = this;
     game.journey.coins -= upgrade.cost;
     game.journey.owned.push(upgrade.id);
-    game.applyUpgrades();
+    game.workshop.fit();
     game.audio.chime('take');
     game.ui.hud.toast(`${upgrade.name} fitted`, 'good');
     game.save();
     this.open();
+  }
+
+  /** What is owned is fitted. */
+  fit() {
+    const { game } = this;
+    const has = (id) => game.journey.owned.includes(id);
+    game.enginePower = has('engine') ? 1.24 : 1;
+    game.van.offroadGrip = has('tyres') ? 1 : 0;
+    game.boat.power = has('propeller') ? 1.33 : 1;
+    game.player.speedBoost = has('boots') ? 1.25 : 1;
+    game.player.canGlide = has('kite');
+    game.van.canFloat = !!game.rewards?.has('umbrella');
   }
 }

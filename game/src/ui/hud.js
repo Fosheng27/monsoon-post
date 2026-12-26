@@ -141,9 +141,9 @@ export class Hud {
     box.classList.toggle('on', !!state);
     this.root.classList.toggle('stormy', !!state);
     if (!state) return void (this.frame = null);
-    const { share, wave, gap, close } = state;
+    const { share, wave, gap, close, name } = state;
     box.classList.toggle('close', close);
-    this.write('.storm b', close ? `${Math.round(gap)} m!` : `Wave ${Math.round(gap)} m behind`);
+    this.write('.storm b', close ? `${Math.round(gap)} m!` : `${name} ${Math.round(gap)} m behind`);
     box.querySelector('u').style.width = `${Math.max(0, wave) * 100}%`;
     box.querySelector('s').style.left = `${Math.min(1, share) * 100}%`;
   }
@@ -272,7 +272,8 @@ export class Hud {
     this.write('.time', `Day ${journey.day}  ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
     const near = -front.depthAt(body.position.x, body.position.z);
     this.write('.weather', front.power > 0.5 && near > 0 && near < 900 ? `Storm ${Math.max(10, Math.round(near / 10) * 10)} m` : weather.name);
-    const rain = storm.active ? null : stormDriving.line;
+    const flood = storm.active && storm.kind.flood;
+    const rain = flood ? 'The Sluice Run' : storm.active ? null : stormDriving.line;
     this.find('.clock').classList.toggle('wet', !!rain);
     const left = daysLeft(journey);
     this.write('.season span', rain ? rain : journey.finished ? 'All seven lights burn' : left > 0 && !this.root.classList.contains('stormy') ? `Monsoon in ${left.toFixed(1)} days` : 'The monsoon is here');

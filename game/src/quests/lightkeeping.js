@@ -1,10 +1,10 @@
 // Relighting the seven lights: oil, the winding of the lamp, the camera scene, and the last light of all.
 import * as THREE from '../../vendor/three.module.min.js';
-import { clamp, lerp, smoothstep } from '../core/mathTools.js';
+import { LAMP_REACH } from '../places/lighthouses.js';
 import { LAMP_REGION } from '../places/townSpirit.js';
 import { LIGHTHOUSES, REGIONS, regionById } from '../world/regions.js';
-import { LAMP_REACH } from '../world/stormFront.js';
 import { openToRelight } from './journey.js';
+import { clamp, lerp, smoothstep } from '../core/mathTools.js';
 
 const AUDIENCE = [
   { skin: '#7a4a30', coat: '#2f8f7f', trim: '#ffd45e', legs: '#4a3b34', hair: '#2a2020', style: 'curly', outfit: 'apron', hat: 'straw' },
@@ -160,5 +160,14 @@ export class Lightkeeping {
     game.ui.hud.hide(false);
     if (light.last) return game.ending.begin();
     this.openRegion(light);
+  }
+
+  /** Between lit lamps a courier travels like a letter. */
+  lampPost(from) {
+    const { game } = this;
+    const others = game.lighthouses.towers.filter((t) => t.lit && t.spec.id !== from.id);
+    const choices = game.trials.replays(from).concat(others.map((t) => ({ label: t.spec.name, pick: () => game.player.place(t.door.x, t.door.z, t.facing) })));
+    choices.push({ label: 'Stay here', pick: () => {} });
+    game.ui.dialog.open({ speaker: from.name, role: 'Lamp line', text: others.length ? 'Keepers used to send letters along the beams. A courier is only a heavy letter.' : 'Light another lamp, and you can travel between them.', choices });
   }
 }

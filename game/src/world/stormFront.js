@@ -1,11 +1,12 @@
 // The storm front: a wall of rain that pushes in from the west each afternoon and falls back at dawn. No lit lamp lets it pass.
 import * as THREE from '../../vendor/three.module.min.js';
+import { LAMP_REACH } from '../places/lighthouses.js';
+import { LIGHTHOUSES } from './regions.js';
 import { TAU, clamp, ease, lerp, smoothstep } from '../core/mathTools.js';
 import { worldUniforms } from '../core/materials.js';
-import { LIGHTHOUSES } from './regions.js';
 
-/** How far a lit lamp keeps the storm away, in metres. */
-export const LAMP_REACH = 480;
+/** Metres inside the rain before it counts as being in it, for bolts and for roads. */
+export const WELL_INSIDE = 12;
 const HEIGHT = 215;
 /** Where the front goes when there is no storm at all. */
 const GONE = -2300;
@@ -162,9 +163,9 @@ export class StormFront {
     return BENDS.reduce((sum, [a, k, p, w]) => sum + a * Math.sin(z * k + p + t * w), x);
   }
 
-  /** Metres inside the storm; negative in the open, as far as the nearest wall of rain. */
-  depthAt(x, z) {
-    let depth = this.edgeAt(z) - x;
+  /** Metres inside the storm, now or with the front elsewhere; negative in the open. */
+  depthAt(x, z, front = this.x) {
+    let depth = this.edgeAt(z, front) - x;
     for (const l of this.lamps) if (l.z > 6) depth = Math.min(depth, Math.hypot(l.x - x, l.y - z) - l.z);
     return depth;
   }

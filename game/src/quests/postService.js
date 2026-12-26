@@ -1,11 +1,11 @@
 // Parcels in motion: offers at every counter, the state of what you carry, and getting paid.
 import * as THREE from '../../vendor/three.module.min.js';
-import { wrapAngle } from '../core/mathTools.js';
 import { FIRST_JOB } from './firstRound.js';
+import { STORM_PAY } from './stormDriving.js';
 import { ISLANDERS, JOBS, TRAITS, jobById } from './deliveryJobs.js';
 import { bagSize } from './journey.js';
-import { STORM_PAY } from './stormDriving.js';
 import { regionById } from '../world/regions.js';
+import { wrapAngle } from '../core/mathTools.js';
 
 /** How far the camera stands from whoever is talking, in metres. */
 const REACH = 3.5;
@@ -51,7 +51,7 @@ export class PostService {
     }));
     choices.push({ label: 'Back to the road', pick: () => {} });
     const night = journey.hour > 17.2 || journey.hour < 6;
-    choices.push({ label: night ? 'Rest here until dawn' : 'Rest here until dusk', note: journey.finished ? 'No hurry. The lamps will keep' : 'Time passes; so does the monsoon', pick: () => game.rest(night ? 6.4 : 17.4) });
+    choices.push({ label: night ? 'Rest here until dawn' : 'Rest here until dusk', note: journey.finished ? 'No hurry. The lamps will keep' : 'Time passes; so does the monsoon', pick: () => game.season.rest(night ? 6.4 : 17.4) });
     const text = !offers.length ? (journey.finished ? person.after : person.idle) : full ? `Your bag is full, ${journey.bag.length} of ${bagSize(journey)}. Deliver a parcel first, then come back.` : offers.length > 1 ? 'Two parcels waiting. Take whichever suits your road.' : 'One parcel waiting for a steady pair of hands.';
     game.ui.dialog.open({ speaker: person.name, role: person.role, text, choices });
   }
@@ -101,7 +101,7 @@ export class PostService {
     if (!journey.finished) journey.oil += 1;
     if (job.gift && !journey.owned.includes(job.gift)) {
       journey.owned.push(job.gift);
-      game.applyUpgrades();
+      game.workshop.fit();
     }
     if (journey.tracked === `deliver:${job.id}`) journey.tracked = null;
     game.firstRound.delivered();

@@ -1,11 +1,12 @@
 // Which way with this parcel? Finds two or three real roads to the same doorstep, says what each is like, and pays for the one driven.
-import { smoothstep } from '../core/mathTools.js';
+import { gatesUnplayed } from '../instances/sideInstances.js';
+import { STORM_METRES, STORM_PAY } from './stormDriving.js';
 import { DAY_SECONDS } from '../world/dayNight.js';
 import { DISCOVERIES } from './discoveries.js';
 import { bagSize } from './journey.js';
 import { ISLANDERS } from './deliveryJobs.js';
-import { STORM_METRES, STORM_PAY } from './stormDriving.js';
 import { regionById } from '../world/regions.js';
+import { smoothstep } from '../core/mathTools.js';
 
 export const ROUTE_COLORS = ['#1583ff', '#d63bb4', '#ff8a1f'];
 const COLOR_NAMES = ['blue', 'pink', 'orange'];
@@ -92,7 +93,8 @@ export class RouteChoice {
       if (road.dirt) rough += STEP;
       time += STEP / (road.dirt ? 13.5 : wet ? 16 : 18);
     }
-    const sights = DISCOVERIES.filter((d) => !journey.found.includes(d.id) && way.some((p) => Math.hypot(p.x - d.x, p.z - d.z) < 55));
+    // Something new to see on the way: an undiscovered place, or a gate nobody has been through.
+    const sights = [...DISCOVERIES.filter((d) => !journey.found.includes(d.id)), ...gatesUnplayed(this.game)].filter((d) => way.some((p) => Math.hypot(p.x - d.x, p.z - d.z) < 55));
     return { way, metres: way.length * STEP, time, storm, rough, sights };
   }
 

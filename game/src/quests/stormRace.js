@@ -1,9 +1,9 @@
 // Racing the monsoon: a giant wave behind, lightning ahead, and the Gull Gang, of all people, showing the way.
 import * as THREE from '../../vendor/three.module.min.js';
-import { clamp, ease, turnToward, wrapAngle } from '../core/mathTools.js';
+import { struck } from './stormDriving.js';
 import { GiantWave } from '../world/giantWave.js';
 import { LightningStrikes } from '../world/lightningStrikes.js';
-import { struck } from './stormDriving.js';
+import { clamp, ease, turnToward, wrapAngle } from '../core/mathTools.js';
 
 const STEP = 4;
 /** Metres between signposts, where a second try begins. */
@@ -17,6 +17,8 @@ const KINDS = {
   surge: { title: 'Storm surge!', text: 'A giant wave is coming up the road behind you. Hold Shift!', pace: 18, height: 21, bolts: 0, tries: 3, mercy: 0.6, task: 'Storm surge', detail: 'Stay ahead until it breaks', goal: 'High ground', soaked: 'The wave rolls over you and is gone. The mail is damp but whole. It will be back.' },
   finale: { title: 'The Monsoon', text: 'Carry the last flame to the breakwater. Follow the gulls. Do not look back.', pace: 20.2, height: 27, bolts: 2.6, tries: 99, mercy: 0.75, start: true, task: 'The last flame', detail: 'To the breakwater, ahead of the monsoon', goal: 'Breakwater' },
 };
+/** A race with water and nothing else: no lightning, no gulls, no weather. */
+export const FLOOD = { bolts: 0, tries: 4, mercy: 0.62, dry: true, start: true, flood: true };
 const CHEERS = ['This way, postie!', 'Follow us!', 'Left! No, right!', 'Pedal, pedal!', 'Mum said no swimming!', 'We are HELPING!', 'Nearly there!'];
 
 export class StormRace {
@@ -221,7 +223,7 @@ export class StormRace {
       ui.hud.combo({ name: `Signpost ${post}`, points: 0, count: 0 });
     }
     if (kind.bolts) this.callLightning(dt);
-    ui.hud.storm({ share: this.vanS / this.length, wave: this.s / this.length, gap: Math.max(0, this.gap), close: this.gap < 30 });
+    ui.hud.storm({ share: this.vanS / this.length, wave: this.s / this.length, gap: Math.max(0, this.gap), name: this.kind.flood ? 'Flood' : 'Wave', close: this.gap < 30 });
     game.chase.shake = Math.max(game.chase.shake, clamp((34 - this.gap) / 28) * 0.75);
     if (this.vanS > this.length - 14) return this.win();
     if (this.gap < CAUGHT) this.swallow();
@@ -429,7 +431,7 @@ export class StormRace {
     if (this.phase === 'caught') return { id: 'storm', text: 'Blub.' };
     if (this.phase === 'flame') return { id: 'storm', text: 'Press [E] to send the last flame across the water' };
     if (this.gap < 26) return { id: 'storm', text: 'It is right behind you! Hold [Shift]!' };
-    return { id: 'storm', text: this.kind.bolts ? 'Outrun the wave! Steer round the glowing rings' : 'Outrun the wave! Hold [Shift] to boost' };
+    return { id: 'storm', text: this.kind.flood ? 'Outrun the flood! Hold [Shift] to boost' : this.kind.bolts ? 'Outrun the wave! Steer round the glowing rings' : 'Outrun the wave! Hold [Shift] to boost' };
   }
 
   chaseTask() {

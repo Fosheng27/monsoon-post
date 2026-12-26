@@ -1,12 +1,15 @@
 // The two set pieces out in the world, the Dead Letter Spout and the Sluice Run: their gates, their medals, their rewards and playing them again.
+import { SluiceRun } from './sluiceRun.js';
+import { DeadLetterSpout } from './deadLetterSpout.js';
 import { createGateLight } from '../world/waterspout.js';
 import { clamp } from '../core/mathTools.js';
-import { DeadLetterSpout } from './deadLetterSpout.js';
-import { SluiceRun } from './sluiceRun.js';
 
 const MEDALS = ['No medal', 'Bronze', 'Silver', 'Gold'];
 const COINS = [0, 30, 25, 25];
 const POINTS = [0, 100, 60, 90];
+
+/** Gates that are open and still without a medal. */
+export const gatesUnplayed = ({ sides, journey }) => (sides.open ? sides.list.filter((s) => !journey.sides[s.id]?.medal).map((s) => s.spot) : []);
 
 export class SideInstances {
   constructor(game) {
@@ -110,7 +113,7 @@ export class SideInstances {
     }
     if (medal && side.byBoat && !journey.owned.includes('kite')) {
       journey.owned.push('kite');
-      game.applyUpgrades();
+      game.workshop.fit();
       notes.push('The kite is yours to keep: hold Space in the air');
     }
     journey.coins += coins;
