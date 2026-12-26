@@ -153,6 +153,7 @@ export class Hud {
   /** Where the mirror hangs, in window pixels from the lower left. */
   mirrorFrame() {
     const size = `${innerWidth}x${innerHeight}`;
+    if (this.root.classList.contains('few')) return null;
     if (this.frame && this.frameFor === size) return this.frame;
     this.frameFor = size;
     const r = this.find('.mirror').getBoundingClientRect();

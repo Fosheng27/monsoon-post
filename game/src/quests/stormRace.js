@@ -305,7 +305,7 @@ export class StormRace {
     this.lightning.clear();
     this.bolts = 2;
     game.ui.hud.wash(false);
-    game.ui.hud.combo({ name: 'Again!', points: 0, count: 0 });
+    game.ui.hud.combo({ name: 'Again', points: 0, count: 0 });
     this.go();
   }
 

@@ -16,7 +16,7 @@ button kbd { margin-left: 7px; background: rgba(255, 255, 255, .22); }
 .hud { position: fixed; inset: 0; pointer-events: none; transition: opacity .6s; }
 .hud.quiet > :not(.banner):not(.toasts) { opacity: 0; }
 /* A calmer screen: the task, the little map and the clock stay. */
-.hud.few :is(.compass, .help, .purse, .speed, .boost, .rankbar, .chip, .hint, .task .detail, .task .goals, .task .meter, .task .lesson) { display: none; }
+.hud.few :is(.compass, .mirror, .combo, .help, .purse, .speed, .boost, .rankbar, .chip, .hint, .task .detail, .task .goals, .task .meter, .task .lesson) { display: none; }
 .hud:has(.banner.on) .look { opacity: 0; }
 .hud.talking :is(.prompt, .hint, .help, .look, .compass) { opacity: 0; transition: none; }
 .task { position: absolute; left: 22px; top: 20px; width: 318px; padding: 8px 14px 9px; }
