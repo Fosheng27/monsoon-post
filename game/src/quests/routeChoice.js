@@ -12,12 +12,15 @@ export const ROUTE_COLORS = ['#1583ff', '#d63bb4', '#ff8a1f'];
 const COLOR_NAMES = ['blue', 'pink', 'orange'];
 const STEP = 4;
 /** What a road pays on top, for the trouble of taking it. */
-const EXTRA = { rough: 14, gulls: 12, sights: 8 };
+const EXTRA = { rough: 22, gulls: 20, sights: 8 };
 /** A detour may be this much longer in time than the quickest way, and needs this many metres that none of the others has. */
 const LONGEST = 1.9;
 const OWN = 260;
 /** Metres of longer road worth one coin, as in every delivery. */
 const PER_COIN = 30;
+/** Seconds and coins that nobody would choose a road for. */
+const SAME_TIME = 5;
+const SAME_PAY = 12;
 /** Metres off the chosen road before it stops counting. */
 const NEAR = 26;
 const DRIVEN = 0.8;
@@ -122,13 +125,19 @@ export class RouteChoice {
       if (o.rough > 90) risks.push('rough');
       if (o.sights.length) risks.push('sights');
       const shown = risks.slice(0, 2);
-      // Rough ground is paid for, unless it is the quickest way as well; and the longer the road, the more it pays.
+      // Trouble is paid for; and the longer the road, the more it pays.
       const longer = Math.max(0, Math.round((o.metres - picked[0].metres) / PER_COIN));
-      const extra = longer + shown.reduce((sum, r) => sum + (r === 'rough' && !i ? 0 : EXTRA[r] ?? 0), 0);
+      const extra = longer + shown.reduce((sum, r) => sum + (EXTRA[r] ?? 0), 0);
       return { ...o, name: this.nameOf(o, picked), color: ROUTE_COLORS[i], risks: shown, gulls: o === gulls, extra, pay: Math.round(base * (stormy ? STORM_PAY : 1)) + extra };
     });
-    // Nobody takes a slower road that pays no more and is no safer.
-    const worth = options.filter((o) => !options.some((k) => k.time < o.time && k.pay >= o.pay && k.risks.every((r) => r === 'sights' || o.risks.includes(r))));
+    // Nobody takes a slower road that pays no more and is no safer, and two roads that come to much the same are one too many.
+    const worth = [];
+    for (const o of options) {
+      const noWorse = (a, b) => a.risks.every((r) => r === 'sights' || b.risks.includes(r));
+      if (options.some((k) => k !== o && noWorse(k, o) && k.pay >= o.pay && k.time < o.time + (k.pay > o.pay ? SAME_TIME : 0) && !(noWorse(o, k) && k.time > o.time && k.pay - o.pay <= SAME_PAY))) continue;
+      if (worth.some((k) => noWorse(k, o) && noWorse(o, k) && Math.abs(o.time - k.time) <= SAME_TIME && Math.abs(o.pay - k.pay) <= SAME_PAY)) continue;
+      worth.push(o);
+    }
     return worth.length < 2 ? [] : worth.map((o, i) => ({ ...o, color: ROUTE_COLORS[i] }));
   }
 

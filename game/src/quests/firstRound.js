@@ -17,6 +17,8 @@ const LESSONS = [
 export class FirstRound {
   constructor(game) {
     this.game = game;
+    /** Ramps already driven past. */
+    this.passed = new Set();
   }
 
   get state() {
@@ -43,12 +45,14 @@ export class FirstRound {
     return null;
   }
 
-  /** Is there still a ramp in front of the van, or has it been driven past? */
+  /** Is there a ramp in front of the van? One that has been driven past is not asked for again. */
   get rampAhead() {
     const { van, collision } = this.game;
     return collision.ramps.some((r) => {
       const [dx, dz] = [r.x - van.position.x, r.z - van.position.z];
-      return Math.hypot(dx, dz) < 170 && dx * Math.sin(van.yaw) + dz * Math.cos(van.yaw) > 0;
+      const away = Math.hypot(dx, dz);
+      if (away < 14) this.passed.add(r);
+      return away < 150 && !(this.passed.has(r) && away > 14) && dx * Math.sin(van.yaw) + dz * Math.cos(van.yaw) > away * 0.4;
     });
   }
 
@@ -73,6 +77,7 @@ export class FirstRound {
   }
 
   restart() {
+    this.passed.clear();
     this.game.journey.lesson = { ...this.game.journey.lesson, step: 0, over: false, boosted: false, jumped: false };
   }
 

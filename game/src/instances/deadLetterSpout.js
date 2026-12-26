@@ -188,9 +188,9 @@ export class DeadLetterSpout {
     game.weather.flash = 1;
     game.audio.crack();
     game.chase.shake = 1;
-    const lost = Math.min(3, this.caught);
+    const lost = Math.min(2, this.caught);
     this.caught -= lost;
-    game.ui.hud.toast(lost ? `Zap! ${lost} letters blown away` : 'Zap! Steer round the bright bolts', 'warn');
+    game.ui.hud.toast(lost ? `Zap! ${lost} letter${lost === 1 ? '' : 's'} blown away` : 'Zap! Steer round the bright bolts', 'warn');
   }
 
   // ---- the way down ----

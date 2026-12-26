@@ -16,6 +16,8 @@ export const worldUniforms = {
   uSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) },
   uStorm: { value: 0 },
   uNoise: { value: null },
+  /** Metres from the eye to whoever it follows; leaves in between are thinned out. 0 for a shot of its own. */
+  uSubject: { value: 0 },
 };
 
 function tilingNoiseTexture(size = 256) {
@@ -66,6 +68,16 @@ function paintedMaterial({ sway = false, doubleSide = false, shine = 0 } = {}) {
           float gust = sin(uTime * 1.3 + root.x * 0.05 + root.y * 0.07) + 0.5 * sin(uTime * 3.1 + root.x * 0.4 + position.y);
           transformed.xz += vec2(gust, gust * 0.6) * extra.y * uWind;
         #endif` : ''}`);
+    if (sway) {
+      // Leaves between the eye and the van or the courier are thinned to a mesh one can see through.
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeen;').replace('#include <project_vertex>', '#include <project_vertex>\nvSeen = mvPosition.xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vSeen;\nuniform float uSubject;')
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+          float inFront = smoothstep(uSubject + 0.5, uSubject - 2.0, -vSeen.z) * smoothstep(3.4, 2.2, length(vSeen.xy - vec2(0.0, 0.5)));
+          float grain = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+          if (inFront * 1.02 > grain) discard;`);
+    }
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vGlow;\nuniform float uNight;\nuniform float uJoy;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor.rgb * (vGlow < 0.0 ? -vGlow : vGlow * (uNight + uJoy));');

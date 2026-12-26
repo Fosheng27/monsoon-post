@@ -92,7 +92,7 @@ export class GullGang {
     const { game } = this;
     const { journey, van, navigation } = game;
     const { task } = navigation;
-    if (game.mode !== 'van' || task?.kind !== 'deliver' || game.storm.active || game.surprises.race.run || game.lampRuns.run || game.front.covers(van.position) || van.speed < 9 || !van.onRoad || !van.grounded || game.roads.nearest(van.position.x, van.position.z)?.road.cut) return;
+    if (game.mode !== 'van' || task?.kind !== 'deliver' || game.storm.active || game.roadside.step || game.surprises.race.run || game.lampRuns.run || game.front.covers(van.position) || van.speed < 9 || !van.onRoad || !van.grounded || game.roads.nearest(van.position.x, van.position.z)?.road.cut) return;
     const parcel = journey.bag.find((b) => `deliver:${b.id}` === task.id);
     if (!parcel || !this.marked(parcel)) return;
     const first = !journey.gang.met;

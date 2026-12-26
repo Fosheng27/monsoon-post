@@ -148,7 +148,7 @@ export class RoadStunts {
     if (this.air > 0.42 && van.hopped) this.trick('Hop', 40, 0.02);
     else if (this.air > 0.42) {
       this.trick(this.air > 1.05 ? 'Huge air' : this.air > 0.75 ? 'Big air' : 'Jump', 90 + this.air * 190, 0.14 + this.air * 0.14);
-      if (van.leapt) journey.lesson.jumped = true;
+      journey.lesson.jumped = true;
     }
     this.air = 0;
     van.leapt = van.hopped = false;

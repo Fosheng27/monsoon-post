@@ -1,5 +1,6 @@
 // The camera: orbits freely with the mouse, swings back behind you on the move, and never sinks into a hill.
 import * as THREE from '../../vendor/three.module.min.js';
+import { worldUniforms } from './materials.js';
 import { clamp, ease, lerp, turnToward } from './mathTools.js';
 
 const FRAMING = {
@@ -55,6 +56,7 @@ export class ChaseCamera {
 
   update(dt, input, { mode, position, heading, speed, van }) {
     const cam = this.camera;
+    worldUniforms.uSubject.value = this.scene ? 0 : this.reach;
     if (this.scene) {
       const { eye, look, fov = 50 } = this.scene;
       cam.position.lerp(eye, ease(this.scene.rate ?? 2.5, dt));
@@ -95,6 +97,10 @@ export class ChaseCamera {
     const want = this.view.distance * this.zoom * (mode === 'foot' ? 1 : 1 + rush * 0.16 + this.surge * 0.1 + this.boost * 0.1);
     const flat = Math.cos(this.pitch);
     const [dx, dz] = [-Math.sin(this.yaw), -Math.cos(this.yaw)];
+    // Just out of the van: come round to its far side, so the courier stands in front of it.
+    if (van && this.shortOfVan(van, -Math.sin(this.yaw), -Math.cos(this.yaw), 4) < 2.4 && performance.now() / 1000 - (input?.lastLook ?? 0) > 0.6) {
+      this.yaw = turnToward(this.yaw, Math.atan2(van.x - this.focus.x, van.z - this.focus.z), ease(4, dt));
+    }
     let clear = this.collision.clearDistance(this.focus.x, this.focus.y, this.focus.z, dx, dz, want * flat + 0.6) / flat;
     if (van) clear = Math.min(clear, this.shortOfVan(van, dx, dz, want * flat + 0.6) / flat);
     const reach = Math.min(want, Math.max(0.35, clear));

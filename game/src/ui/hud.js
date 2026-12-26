@@ -233,7 +233,7 @@ export class Hud {
     this.write('.task .title', task ? task.title : 'Free round');
     if (!task) return;
     this.write('.task .distance', metres(distance ?? 0));
-    const trait = task.trait ? `${task.trait.label}${task.left != null ? `, ${Math.ceil(task.left)}s fresh` : ''} | ` : '';
+    const trait = task.trait ? `${task.trait.label}${task.left != null ? `, ${Math.ceil(task.left)} s left` : ''} | ` : '';
     this.write('.task .detail', trait + task.detail);
     const meter = this.find('.task .meter');
     meter.classList.toggle('on', task.worth != null && !!task.trait);

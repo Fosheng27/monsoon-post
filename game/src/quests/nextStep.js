@@ -98,7 +98,8 @@ export function nextStep(game) {
     if (choices[0]?.star) return { id: 'dialog', text: 'Press [1] to take the easy first parcel' };
     return { id: 'dialog', text: choices.length > 1 ? 'Press a number key, or click a line, to choose' : 'Press [E] to go on' };
   }
-  const say = ([id, text]) => ({ id, text });
+  // The line has the colour of the road that was chosen.
+  const say = ([id, text]) => ({ id, text: text.replace('blue line', `${game.routes.colorName} line`) });
   if (!task || !goal) return say(idle(journey));
   const full = journey.bag.length >= bagSize(journey);
   if (full && task.kind === 'pickup') return say(['full', `Your bag is full, ${journey.bag.length} of ${bagSize(journey)}. Press [Tab] to pick a parcel to deliver first`]);
@@ -109,7 +110,7 @@ export function nextStep(game) {
 
 /** One longer piece of help for each kind of step, for a player who has got stuck on it. */
 const HELP = {
-  'gang': 'Hold [Shift] to boost along the blue line. Bump the scooter with the van, or press [H] when it is close. Each time they lose courage, a dot under the clock goes out.',
+  'gang': 'Hold [Shift] to boost along the line on the road. Bump the scooter with the van, or press [H] when it is close. Each time they lose courage, a dot under the clock goes out.',
   'gang-near': 'Keep the van on the road. When the scooters are beside you, press [H]: gulls hate a good horn.',
   'boost': 'Hold the [Shift] key on the left of the keyboard while you hold [W]. The bar at the lower right shows how much is left.',
   'jump': 'Orange and white ramps stand in the middle of the main roads. Drive straight over one with some speed.',
@@ -137,9 +138,9 @@ const HELP = {
   'slow-boat': 'Hold [S] to slow down. Stop beside the pier or on the sand, then press [E].',
   'ashore': 'You must be almost stopped, and next to the pier or in very shallow water. Then press [E].',
   'to-point': 'This is a marker you put on the chart. Press [M] and click it again to remove it, or press [Tab] for another task.',
-  'full': 'You can carry only so much at once. Press [Tab] until the card says Deliver, then follow the blue line. A longer roof rack is sold at the workshop.',
+  'full': 'You can carry only so much at once. Press [Tab] until the card says Deliver, then follow the line on the road. A longer roof rack is sold at the workshop.',
   'free': 'Press [M] for the chart. White envelopes are waiting mail, grey towers are dark lights. Click a task on the left to follow it.',
-  'chart': 'Press [M]. Click any task in the list on the left and the blue line will lead you there. Press [M] again to close.',
+  'chart': 'Press [M]. Click any task in the list on the left and the line on the road will lead you there. Press [M] again to close.',
 };
 
 export const helpFor = (step) => HELP[step.id] ?? step.text;

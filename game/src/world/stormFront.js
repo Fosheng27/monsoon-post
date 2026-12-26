@@ -26,7 +26,7 @@ const SHARED = `
 // at.x runs along the wall, at.y up it; lamp is -1 for the front itself and else the number of a lamp's circle.
 const VERTEX = `
   attribute vec2 at; attribute float lamp;
-  varying vec2 vAt; varying vec2 vBase; varying float vLamp; varying float vFar;
+  varying vec2 vAt; varying vec2 vBase; varying float vLean; varying float vLamp; varying float vFar;
   ${SHARED}
   void main() {
     float lean = at.y * at.y * 40.0;
@@ -41,8 +41,9 @@ const VERTEX = `
       base = l.xy + dir * l.z; out2 = -dir;
       vAt = vec2(at.x * 32.0, at.y);
     }
-    vBase = base; vLamp = lamp;
+    vLamp = lamp; vLean = lean;
     vec2 p = base + out2 * lean;
+    vBase = p;
     vec4 mv = viewMatrix * vec4(p.x, at.y * ${HEIGHT.toFixed(1)} - 1.0, p.y, 1.0);
     vFar = -mv.z;
     gl_Position = projectionMatrix * mv;
@@ -51,17 +52,18 @@ const VERTEX = `
 const FRAGMENT = `
   uniform sampler2D uNoise; uniform float uNight; uniform float uFlash; uniform float uInside; uniform float uPower;
   uniform vec3 uHorizon; uniform vec3 uSunColor;
-  varying vec2 vAt; varying vec2 vBase; varying float vLamp; varying float vFar;
+  varying vec2 vAt; varying vec2 vBase; varying float vLean; varying float vLamp; varying float vFar;
   ${SHARED}
   void main() {
+    // The wall leans outward, so each piece is cut where the others stand at this height: no cracks at the joints.
     for (int i = 0; i < ${LAMPS}; i++) {
       if (abs(float(i) - vLamp) < 0.5) { if (uLamps[i].z < 6.0) discard; continue; }
-      if (distance(vBase, uLamps[i].xy) < uLamps[i].z) discard;
+      if (distance(vBase, uLamps[i].xy) < uLamps[i].z - vLean) discard;
     }
-    if (vLamp > -0.5 && vBase.x > edgeAt(vBase.y)) discard;
+    if (vLamp > -0.5 && vBase.x > edgeAt(vBase.y) + vLean) discard;
     float up = vAt.y; float s = vAt.x;
-    vec3 big = texture2D(uNoise, vec2(s * 0.0625, up * 0.55 - uTime * 0.006)).rgb;
-    vec3 puff = texture2D(uNoise, vec2(s * 0.25 + uTime * 0.004, up * 1.7 - uTime * 0.012)).rgb;
+    vec3 big = texture2D(uNoise, vBase * 0.0007 + vec2(up * 0.3, up * 0.55 - uTime * 0.006)).rgb;
+    vec3 puff = texture2D(uNoise, vBase * 0.0028 + vec2(up * 0.9 + uTime * 0.004, up * 1.45 - uTime * 0.012)).rgb;
     float crest = 0.70 + (big.r - 0.5) * 0.52 + (puff.g - 0.5) * 0.16;
     // Far to the north and south the wall sinks into the sea haze.
     if (vLamp < -0.5) crest *= smoothstep(2580.0, 1300.0, abs(vBase.y));
