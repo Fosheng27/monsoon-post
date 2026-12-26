@@ -27,6 +27,7 @@ import { PostService } from './quests/postService.js';
 import { LooseLetters } from './quests/looseLetters.js';
 import { LampTrials } from './quests/lampTrials.js';
 import { RoadSurprises } from './quests/roadSurprises.js';
+import { StormDriving } from './quests/stormDriving.js';
 import { StormRace } from './quests/stormRace.js';
 import { Rewards } from './quests/rewards.js';
 import { RoadStunts } from './quests/roadStunts.js';
@@ -48,6 +49,7 @@ import { DAY_SECONDS, DayNight } from './world/dayNight.js';
 import { buildIslandWorld } from './world/islandWorld.js';
 import { regionAt } from './world/regions.js';
 import { Sky } from './world/sky.js';
+import { StormFront } from './world/stormFront.js';
 import { Weather } from './world/weather.js';
 
 const QUALITY = { low: { pixels: 0.75, shadow: 1024, grass: 9000 }, medium: { pixels: 1, shadow: 2048, grass: 11500 }, high: { pixels: 1.5, shadow: 2048, grass: 26000 } };
@@ -101,6 +103,7 @@ export class Game {
     for (const o of [this.sky.mesh, this.day.sun, this.day.shade]) o.layers.enable(1);
     this.world.roadMeshes.traverse((o) => o.layers.enable(1));
     this.weather = new Weather(this.scene);
+    this.front = new StormFront(this);
   }
 
   buildActors(canvas) {
@@ -135,6 +138,7 @@ export class Game {
     this.fame = new LocalFame(this);
     this.lampRuns = new LampRuns(this);
     this.storm = new StormRace(this);
+    this.stormDriving = new StormDriving(this);
     this.roadside = new RoadSurprises(this);
     this.post = new PostService(this);
     this.lights = new Lightkeeping(this);
@@ -247,6 +251,8 @@ export class Game {
     this.stamps.reset();
     this.lampRuns.reset();
     this.storm.reset();
+    this.stormDriving.reset();
+    this.front.settle(monsoonCloseness(journey));
     this.roadside.reset();
     this.trials.clear();
     this.world.spirit.refresh(journey);
@@ -462,7 +468,7 @@ export class Game {
     const step = stopped ? 0 : dt;
     if (this.playing && !this.moments.busy && !this.ui.album.isOpen) this.passTime(step);
     if (step > 0) {
-      this.van.weatherSlick = this.weather.wet;
+      this.van.weatherSlick = this.weather.wet * (this.front.covers(van.position) ? 1.5 : 1);
       van.power = this.enginePower * (1 - (this.post.load ?? 0) * 0.13);
       van.update(step, this.mode === 'van' ? this.moments.driver(control) : null, this.day.night);
       boat.update(step, this.mode === 'boat' ? control : null);
@@ -489,6 +495,7 @@ export class Game {
         this.lampRuns.update(step);
       }
       if (step > 0 && (!this.busy || this.moments.busy)) this.storm.update(step);
+      if (step > 0 && !this.busy) this.stormDriving.update(step);
       if (step > 0 && !this.busy) {
         this.stamps.update(step);
         this.roadside.update(step);
@@ -554,7 +561,8 @@ export class Game {
   showWorld(dt, journey) {
     const { world, camera, weather, day } = this;
     const closeness = monsoonCloseness(journey);
-    weather.update(dt, journey.day, journey.hour, closeness, this.sky, (near) => this.audio.thunder(near));
+    this.front.update(this.ui.map.isOpen ? 0 : dt, closeness, weather.flash);
+    weather.update(dt, journey.day, journey.hour, closeness, this.front.soak, this.sky, (near) => this.audio.thunder(near));
     day.update(this.moments.skyHour(this.lights.skyHour(this.storm.skyHour(journey.hour))), weather.now.gloom, this.body.position, this.sky);
     world.water.update(camera.position, weather.swell, day.light);
     world.terrain.update(camera.position);
@@ -563,7 +571,7 @@ export class Game {
     world.grass.update(this.lights.scene ? camera.position : this.body.position);
     this.landmarks.update(this.time, dt, weather.now.wind);
     this.lighthouses.update(dt, day.night, weather.now.gloom, camera.position);
-    this.gulls.update(this.time, day.night);
+    this.gulls.update(this.time, day.night, this.front.soak);
     this.moored.update(this.time, camera.position);
     this.fireflies.points.visible = day.night > 0.2;
     for (const f of world.farHidden) f.mesh.visible = f.centre.distanceTo(camera.position) < f.distance;

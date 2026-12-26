@@ -46,6 +46,7 @@ export class MiniMap {
     g.scale(scale, scale);
     g.drawImage(this.chart, -toChart(position.x), -toChart(position.z));
     g.restore();
+    game.front.draw(g, project, px, { width: SIZE * 2, height: SIZE * 2 });
     strokeRoute(g, game.navigation.route, project, 9);
     const rim = SIZE - 30;
     for (const s of mapSymbols(game)) {

@@ -115,7 +115,7 @@ export class Van {
       along -= along * (0.12 + (1 - hold) * 0.24) * dt;
       if (gas === 0) along -= Math.sign(along) * Math.min(Math.abs(along), 1.6 * dt);
       if (handbrake) along -= Math.sign(along) * Math.min(Math.abs(along), (!input ? 14 : drifting ? 0.3 : 9) * dt);
-      const grip = (this.greased > 0 ? 0.7 : handbrake && input ? 1.7 : 6.4) * lerp(0.42, 1, hold) * (1 - clamp(this.weatherSlick ?? 0) * 0.3);
+      const grip = (this.greased > 0 ? 0.7 : handbrake && input ? 1.7 : 6.4) * lerp(0.42, 1, hold) * (1 - Math.min(0.46, (this.weatherSlick ?? 0) * 0.3));
       const kept = across * across;
       across -= across * ease(grip, dt);
       // Tyres that bite turn the slide back into speed, so a tidy drift costs almost nothing.

@@ -5,15 +5,15 @@ import { worldUniforms } from '../core/materials.js';
 import { noise } from '../core/random.js';
 
 export const MONSOON_DAY = 8;
-const FRONT = 0.94;
 
 const KINDS = {
   clear: { name: 'Clear', cloud: 0.16, gloom: 0, rain: 0, wind: 0.35 },
   breezy: { name: 'Trade wind', cloud: 0.4, gloom: 0.08, rain: 0, wind: 0.7 },
-  overcast: { name: 'Overcast', cloud: 0.85, gloom: 0.5, rain: 0, wind: 0.6 },
-  shower: { name: 'Shower', cloud: 0.8, gloom: 0.55, rain: 0.55, wind: 0.8 },
   storm: { name: 'Monsoon', cloud: 1, gloom: 0.85, rain: 1, wind: 1.5 },
 };
+
+/** What it is like inside the storm front. */
+const FRONT = { cloud: 1, gloom: 0.8, rain: 1, wind: 1.35 };
 
 function rainMesh() {
   const drops = 2600;
@@ -63,26 +63,25 @@ export class Weather {
   }
 
   get name() {
-    return KINDS[this.kind].name;
+    return this.soak > 0.5 ? 'Storm front' : KINDS[this.kind].name;
   }
 
-  /** Weather follows a fixed forecast per hour, and turns worse as the monsoon nears. */
+  /** Outside the storm front the isles keep their sun; only the wind follows a forecast. */
   forecast(day, hour, closeness) {
-    // The front of the monsoon runs some hours ahead of its landfall.
-    if (closeness >= FRONT) return 'storm';
-    const roll = noise((day * 24 + hour) / 5.3, 4.2, 777) * 0.6 + 0.42 + closeness * 0.24;
+    const roll = noise((day * 24 + hour) / 5.3, 4.2, 777) * 0.6 + 0.42 + closeness * 0.2;
     if (day === 1 && hour < 20) return hour < 13 ? 'clear' : 'breezy';
-    if (roll > 0.83) return 'shower';
-    if (roll > 0.68) return 'overcast';
     return roll > 0.42 ? 'breezy' : 'clear';
   }
 
-  /** closeness: 0 on the first morning, 1 when the monsoon makes landfall. */
-  update(dt, day, hour, closeness, sky, onThunder) {
+  /** closeness: 0 on the first morning, 1 when the monsoon makes landfall. soak: 0 in the open, 1 inside the storm front. */
+  update(dt, day, hour, closeness, soak, sky, onThunder) {
     this.kind = this.forced ?? this.forecast(day, hour, closeness);
     const goal = KINDS[this.kind];
-    const k = ease(0.22, dt);
-    for (const key of ['cloud', 'gloom', 'rain', 'wind']) this.now[key] = lerp(this.now[key], goal[key], k);
+    this.soak = soak;
+    // Out of the rain and into the light within a second or so; ordinary weather takes its time.
+    const crossing = this.forced !== 'storm' && Math.abs(this.now.rain - lerp(goal.rain, FRONT.rain, soak)) > 0.05;
+    const k = ease(crossing ? 2.2 : 0.22, dt);
+    for (const key of ['cloud', 'gloom', 'rain', 'wind']) this.now[key] = lerp(this.now[key], lerp(goal[key], FRONT[key], soak), k);
     this.wet = lerp(this.wet, this.now.rain > 0.2 ? 1 : 0, ease(this.now.rain > 0.2 ? 0.12 : 0.025, dt));
     worldUniforms.uWind.value = this.now.wind;
     worldUniforms.uWet.value = this.wet;
@@ -92,7 +91,7 @@ export class Weather {
     this.rain.material.uniforms.uLean.value = 0.05 + this.now.wind * 0.16;
 
     const threat = clamp(closeness);
-    if (threat > 0.3 || this.kind === 'storm') this.nextStrike -= dt;
+    if (threat > 0.3 || soak > 0.3 || this.kind === 'storm') this.nextStrike -= dt;
     if (this.nextStrike <= 0) {
       this.flash = 1;
       this.nextStrike = lerp(26, 7, threat) * (0.5 + Math.random());

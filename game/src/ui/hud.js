@@ -261,13 +261,16 @@ export class Hud {
     box.querySelector('i').style.setProperty('--done', `${(got / need) * 100}%`);
   }
 
-  showSeason({ journey, weather }) {
+  showSeason({ journey, weather, front, stormDriving, body, storm }) {
     const h = Math.floor(journey.hour);
     const m = Math.floor(((journey.hour % 1) * 60) / 10) * 10;
     this.write('.time', `Day ${journey.day}  ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
-    this.write('.weather', weather.name);
+    const near = -front.depthAt(body.position.x, body.position.z);
+    this.write('.weather', front.power > 0.5 && near > 0 && near < 900 ? `Storm ${Math.max(10, Math.round(near / 10) * 10)} m` : weather.name);
+    const rain = storm.active ? null : stormDriving.line;
+    this.find('.clock').classList.toggle('wet', !!rain);
     const left = daysLeft(journey);
-    this.write('.season span', journey.finished ? 'All seven lights burn' : left > 0 && !this.root.classList.contains('stormy') ? `Monsoon in ${left.toFixed(1)} days` : 'The monsoon is here');
+    this.write('.season span', rain ? rain : journey.finished ? 'All seven lights burn' : left > 0 && !this.root.classList.contains('stormy') ? `Monsoon in ${left.toFixed(1)} days` : 'The monsoon is here');
     this.find('.season i b').style.width = `${journey.finished ? 0 : Math.max(0, Math.min(1, 1 - left / 7)) * 100}%`;
   }
 

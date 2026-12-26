@@ -1,5 +1,6 @@
 // The full chart: every road, light and landmark, with a task list, zoom, and a marker you can place.
 import { clamp } from '../core/mathTools.js';
+import { monsoonCloseness } from '../quests/journey.js';
 import { HALF_WORLD, LIGHTHOUSES, REGIONS, WORLD_SIZE } from '../world/regions.js';
 import { sheet } from './interfaceScale.js';
 import { drawIcon, mapSymbols, strokeRoute } from './mapPainter.js';
@@ -135,6 +136,7 @@ export class FullMap {
     g.imageSmoothingQuality = 'high';
     g.drawImage(this.chart, ox, oy, WORLD_SIZE * this.scale, WORLD_SIZE * this.scale);
     this.drawGrid(g, box, project);
+    this.game.front.draw(g, project, this.scale, box, monsoonCloseness(this.game.journey));
     strokeRoute(g, this.game.navigation.route, project, 5);
     this.drawLabels(g, project);
   }

@@ -4,6 +4,7 @@ import { wrapAngle } from '../core/mathTools.js';
 import { FIRST_JOB } from './firstRound.js';
 import { ISLANDERS, JOBS, TRAITS, jobById } from './deliveryJobs.js';
 import { bagSize } from './journey.js';
+import { STORM_PAY } from './stormDriving.js';
 import { regionById } from '../world/regions.js';
 
 /** How far the camera stands from whoever is talking, in metres. */
@@ -82,10 +83,11 @@ export class PostService {
     const job = jobById(parcel.id);
     const share = parcel.worth / 100;
     const lucky = game.surprises.shower.bonus > 1;
+    const wet = game.stormDriving.earned(job.id);
     game.stunts.bank();
     const stars = game.stars.award(parcel);
     const extra = game.roadside.arrived(job.id);
-    const pay = Math.max(8, Math.round((job.pay + this.farPay(job.from, job.to)) * (0.4 + 0.6 * share) * (parcel.ransom ? 0.5 : 1) * game.surprises.shower.bonus)) + stars.coins + (extra?.coins ?? 0) + (journey.finished ? 15 : 0);
+    const pay = Math.max(8, Math.round((job.pay + this.farPay(job.from, job.to)) * (0.4 + 0.6 * share) * (parcel.ransom ? 0.5 : 1) * (wet ? STORM_PAY : 1) * game.surprises.shower.bonus)) + stars.coins + (extra?.coins ?? 0) + (journey.finished ? 15 : 0);
     if (!parcel.raided) journey.gang.calm++;
     if (journey.coins + pay >= 60 && !journey.owned.some((id) => id !== 'kite') && !journey.toldShop) {
       journey.toldShop = true;
@@ -93,6 +95,7 @@ export class PostService {
     }
     journey.bag = journey.bag.filter((b) => b !== parcel);
     journey.delivered.push(job.id);
+    delete journey.stormMetres[job.id];
     journey.coins += pay;
     if (!journey.finished) journey.oil += 1;
     if (job.gift && !journey.owned.includes(job.gift)) {
@@ -109,7 +112,7 @@ export class PostService {
     this.cheer(job.to);
     const { from, to } = { from: game.stunts.boost, to: game.stunts.tank };
     game.stunts.fill(1);
-    const note = [extra?.text, lucky && 'Rainbow bonus', parcel.ransom && 'The Gulls kept half the postage', '+1 lamp oil'].filter(Boolean).join('. ');
+    const note = [extra?.text, lucky && 'Rainbow bonus', wet && 'Storm pay +50%', parcel.ransom && 'The Gulls kept half the postage', '+1 lamp oil'].filter(Boolean).join('. ');
     game.moments.delivery({ ...stars, item: job.item, who: person.name, thanks: (journey.finished && job.later) || job.thanks, note, coins: pay, fuel: { from: from / to, to: 1 } });
     game.rewards.add(100 + stars.stars * 40);
     game.rewards.unveil();

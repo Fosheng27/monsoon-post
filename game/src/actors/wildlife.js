@@ -27,7 +27,9 @@ export class Gulls {
     scene.add(this.mesh);
   }
 
-  update(time, night) {
+  /** storm: 1 when whoever is looking stands in the rain. No gull flies in that. */
+  update(time, night, storm) {
+    this.mesh.visible = storm < 0.6;
     for (let i = 0; i < this.count; i++) {
       const [x, z] = FLOCKS[i % FLOCKS.length];
       const a = time * (0.13 + (i % 5) * 0.02) + i * 1.9;

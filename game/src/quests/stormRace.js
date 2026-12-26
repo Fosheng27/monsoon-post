@@ -2,7 +2,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { clamp, ease, turnToward, wrapAngle } from '../core/mathTools.js';
 import { GiantWave } from '../world/giantWave.js';
-import { LightningStrikes, STRIKE_REACH } from '../world/lightningStrikes.js';
+import { LightningStrikes } from '../world/lightningStrikes.js';
+import { struck } from './stormDriving.js';
 
 const STEP = 4;
 /** Metres between signposts, where a second try begins. */
@@ -173,7 +174,7 @@ export class StormRace {
     this[this.phase](dt);
     if (!this.active) return;
     this.leadOn(dt);
-    this.lightning.update(dt, (x, z) => this.strike(x, z));
+    this.lightning.update(dt, (x, z) => struck(game, x, z));
     this.draw();
   }
 
@@ -235,24 +236,6 @@ export class StormRace {
     if (this.game.collision.ramps.some((r) => Math.hypot(r.x - p.x, r.z - p.z) < 13)) return;
     this.lightning.call(p.x, p.z);
     this.safeLane = -Math.sign(this.boltLane) * 2;
-  }
-
-  strike(x, z) {
-    const { game } = this;
-    const { van } = game;
-    game.weather.flash = 1;
-    game.audio.crack();
-    const d = Math.hypot(van.position.x - x, van.position.z - z);
-    if (d < 26) game.chase.shake = Math.max(game.chase.shake, 1 - d / 40);
-    if (this.phase !== 'run') return;
-    if (d > STRIKE_REACH || !van.grounded) {
-      if (d < 6) game.stunts.trick('Dodged lightning', 120, 0.12);
-      return;
-    }
-    van.velocity.multiplyScalar(0.62);
-    van.greased = 0.5;
-    game.stunts.crash(9);
-    game.ui.hud.toast('Struck! Steer round the glowing rings', 'warn');
   }
 
   /** The gulls keep a little ahead, on the side where the lightning is not. */

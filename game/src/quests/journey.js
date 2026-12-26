@@ -9,6 +9,7 @@ export const freshJourney = () => ({
   day: 1, hour: 7.6, coins: 10, oil: 0, bag: [], delivered: [], lit: [], found: [], floats: [], owned: [],
   tracked: null, finished: null, delay: 0, metres: 0, seconds: 0, player: null, van: null, boat: null, mode: 'foot', learned: [], surprises: [], spied: [], bestDash: null,
   rep: 0, rewards: [], wear: { ...NEW_CLOTHES }, stamps: [], tally: {}, records: {}, medals: {}, runTimes: {},
+  stormMetres: {}, stormSeen: false,
   style: 0, bestCombo: 0, stars: {}, cuts: [], toldShop: false, gang: { met: 0, won: 0, calm: 0, mercy: 0 }, lesson: { step: 0, over: false, version: 2, boosted: false, jumped: false },
 });
 

@@ -3,6 +3,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { clamp, lerp, smoothstep } from '../core/mathTools.js';
 import { LAMP_REGION } from '../places/townSpirit.js';
 import { LIGHTHOUSES, REGIONS, regionById } from '../world/regions.js';
+import { LAMP_REACH } from '../world/stormFront.js';
 import { openToRelight } from './journey.js';
 
 const AUDIENCE = [
@@ -102,7 +103,7 @@ export class Lightkeeping {
     game.celebration.sendWave(tower.spec.x, tower.spec.y, tower.spec.z);
     game.player.cheerTime = 3.2;
     const { lit } = game.journey;
-    game.ui.hud.banner(light.name, light.last ? 'Seven lights burning. The ships can see the way home.' : `${lit.length} of ${LIGHTHOUSES.length} lights burning. The monsoon hesitates: half a day more.`);
+    game.ui.hud.banner(light.name, light.last ? 'Seven lights burning. The ships can see the way home.' : `${lit.length} of ${LIGHTHOUSES.length} lights burning. The storm falls back, and the monsoon waits half a day more.`);
   }
 
   /** Lanterns go up from the nearest village, and everyone who can see it cheers. */
@@ -141,8 +142,10 @@ export class Lightkeeping {
 
   fromTheAir({ tower, light, time }) {
     const { x, z } = tower.spec;
-    const a = tower.facing + 0.5 + (time - 2.2) * 0.17;
-    const reach = light.last ? 74 : 48;
+    // With the storm about, look over the lamp at the rain it drives off.
+    const stormy = this.game.front.called && this.game.front.x > x - LAMP_REACH - 250;
+    const a = stormy ? Math.PI * 0.5 - 0.75 + (time - 2.2) * 0.17 : tower.facing + 0.5 + (time - 2.2) * 0.17;
+    const reach = light.last ? 74 : stormy ? 62 : 48;
     return { eye: new THREE.Vector3(x + Math.sin(a) * reach, tower.lampY + 4 + time * 0.9, z + Math.cos(a) * reach), look: new THREE.Vector3(x, tower.lampY - 5, z), fov: 56, rate: 1.9 };
   }
 
