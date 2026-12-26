@@ -12,6 +12,7 @@ import { ReefRun } from './trials/reefRun.js';
 
 const TRIALS = { tallow: FlameWalk, cloudhook: KiteClimb, reedwick: FrogChoir, brasshand: LampGears, gulltooth: GullNest, farewell: ReefRun };
 const TRIES = 3;
+const MEDALS = ['', 'Bronze', 'Silver', 'Gold'];
 
 export class LampTrials {
   constructor(game, uiRoot) {
@@ -24,10 +25,18 @@ export class LampTrials {
     return !!this.trial;
   }
 
+  /** What the keeper of a lit lamp offers: the same test again, now for a medal. */
+  replays(light) {
+    if (!TRIALS[light.id]) return [];
+    const medal = this.game.journey.sides[`trial-${light.id}`]?.medal ?? 0;
+    return [{ label: 'Play the lamp trial again', note: medal ? `Your medal: ${MEDALS[medal]}` : 'First try wins gold, second silver, third bronze', pick: () => this.begin(light, true) }];
+  }
+
   /** Called at the door: straight to the lamp when there is nothing to prove. */
-  begin(light) {
+  begin(light, again = false) {
     const { game } = this;
-    const reason = game.lights.obstacle(light);
+    const reason = !again && game.lights.obstacle(light);
+    this.again = again;
     const Trial = TRIALS[light.id];
     if (reason || !Trial || game.gang.active) return game.lights.relight(light);
     this.light = light;
@@ -112,6 +121,7 @@ export class LampTrials {
       return;
     }
     this.fails++;
+    if (this.again && this.fails >= TRIES) this.fails = TRIES;
     game.audio.thud(7);
     this.panel.say(this.trial.sorry ?? 'So close!', 'bad');
   }
@@ -156,11 +166,25 @@ export class LampTrials {
 
   finish(proud) {
     const { light, game } = this;
+    const { again } = this;
     this.clear();
+    if (again) return proud && this.award(light);
     if (proud) {
       game.journey.tally.trials = clamp((game.journey.tally.trials ?? 0) + 1, 0, 99);
       game.rewards.add(this.fails ? 60 : 100, this.fails ? 'lamp trial' : 'lamp trial, first try');
     }
     game.lights.relight(light);
+  }
+
+  award(light) {
+    const { game } = this;
+    const { sides } = game.journey;
+    const id = `trial-${light.id}`;
+    const medal = Math.max(1, TRIES - this.fails);
+    const before = sides[id]?.medal ?? 0;
+    sides[id] = { medal: Math.max(medal, before) };
+    if (medal > before) game.rewards.add(30 * (medal - before), 'trial medal');
+    game.moments.medal({ medal, title: `${MEDALS[medal]}!`, line: `${light.name}: ${['first', 'second', 'third'][Math.min(this.fails, 2)]} try.`, record: null });
+    game.save();
   }
 }

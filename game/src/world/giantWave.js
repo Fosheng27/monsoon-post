@@ -12,7 +12,7 @@ const vertexShader = `
   attribute vec2 at; varying vec2 vAt; varying float vDeep; varying vec3 vWorld;
   void main() { vAt = at; vWorld = position; vec4 mv = viewMatrix * vec4(position, 1.0); vDeep = -mv.z; gl_Position = projectionMatrix * mv; }`;
 const fragmentShader = `
-  uniform float uTime; uniform float uDark; uniform vec3 uHorizon; varying vec2 vAt; varying float vDeep; varying vec3 vWorld;
+  uniform float uTime; uniform float uDark; uniform float uFlood; uniform vec3 uHorizon; varying vec2 vAt; varying float vDeep; varying vec3 vWorld;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float soft(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
   void main() {
@@ -23,6 +23,7 @@ const fragmentShader = `
     float streak = soft(vec2(vAt.x * 90.0, up * 5.0 - uTime * 2.6));
     float fine = soft(vec2(vAt.x * 210.0, up * 12.0 - uTime * 4.0));
     c += vec3(0.16, 0.3, 0.3) * smoothstep(0.58, 0.95, streak) * smoothstep(0.75, 0.2, up);
+    c = mix(c, c * vec3(1.9, 1.15, 0.62) + vec3(0.09, 0.055, 0.01), uFlood * 0.75);
     float foam = smoothstep(0.47, 0.6, up + fine * 0.16 - 0.08) * smoothstep(0.86, 0.66, up + fine * 0.1);
     foam = max(foam, smoothstep(0.09, 0.0, up - fine * 0.07));
     foam = max(foam, smoothstep(0.62, 0.85, streak * fine * 1.9) * 0.55);
@@ -53,7 +54,7 @@ export class GiantWave {
     g.setAttribute('position', this.positions);
     g.setAttribute('at', new THREE.Float32BufferAttribute(at, 2));
     g.setIndex(index);
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader, fragmentShader, uniforms: { uTime: worldUniforms.uTime, uHorizon: worldUniforms.uHorizon, uDark: { value: 0 } } }));
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader, fragmentShader, uniforms: { uTime: worldUniforms.uTime, uHorizon: worldUniforms.uHorizon, uDark: { value: 0 }, uFlood: { value: 0 } } }));
     this.mesh.frustumCulled = false;
     this.foam = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: '#dff3f6', emissive: '#3f7480', emissiveIntensity: 0.35 }), FOAM);
     this.foam.frustumCulled = false;
@@ -64,6 +65,11 @@ export class GiantWave {
     }
     this.pose = new THREE.Object3D();
     this.point = {};
+  }
+
+  /** The monsoon's wave is deep sea green; a flood brings the hills along. */
+  color(flood) {
+    this.mesh.material.uniforms.uFlood.value = flood ? 1 : 0;
   }
 
   hide() {

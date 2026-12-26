@@ -95,7 +95,7 @@ export class StormDriving {
     const { game } = this;
     const { van, roads, front, collision } = game;
     this.wait -= dt;
-    if (this.wait > 0 || van.speed < 9 || !van.onRoad || !van.grounded || game.gang.active || game.lampRuns.run || game.moments.active || front.depthAt(van.position.x, van.position.z) < 12) return;
+    if (this.wait > 0 || van.speed < 9 || !van.onRoad || !van.grounded || game.gang.active || game.storm.active || game.lampRuns.run || game.moments.active || front.depthAt(van.position.x, van.position.z) < 12) return;
     const near = roads.nearest(van.position.x, van.position.z);
     if (!near) return;
     const { road, index } = near;

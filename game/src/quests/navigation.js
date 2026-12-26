@@ -41,7 +41,7 @@ export class Navigation {
       const door = this.game.lighthouses.byId(l.id).door;
       list.push({ id: `light:${l.id}`, kind: 'light', title: `Relight ${l.name}`, who: l.name, detail: `${l.oil ? `${l.oil} lamp oil` : 'The last light'}, ${l.reach === 'climb' ? 'then a 600 m climb on foot' : `by ${l.reach}`}`, x: door.x, z: door.z, byBoat: l.reach.includes('boat'), climb: l.reach === 'climb' });
     }
-    list.push(...this.game.lampRuns.tasks());
+    list.push(...this.game.lampRuns.tasks(), ...this.game.sides.tasks());
     const counters = [...new Set(JOBS.filter((j) => !journey.delivered.includes(j.id) && !journey.bag.some((b) => b.id === j.id)).map((j) => j.from))];
     for (const region of counters) {
       const spot = world.spots[region];
@@ -55,7 +55,7 @@ export class Navigation {
     const tasks = this.tasks();
     const tracked = tasks.find((t) => t.id === journey.tracked);
     if (tracked) return tracked;
-    const reach = (t) => Math.hypot(t.x - body.position.x, t.z - body.position.z) + { waypoint: -9e5, deliver: -6e5, light: -3e5, pickup: 0, run: 9e5, finale: -5e5 }[t.kind] + (t.byBoat ? 1400 : 0) + (t.climb ? 2000 : 0);
+    const reach = (t) => Math.hypot(t.x - body.position.x, t.z - body.position.z) + { waypoint: -9e5, deliver: -6e5, light: -3e5, pickup: 0, run: 9e5, side: 5e5, finale: -5e5 }[t.kind] + (t.byBoat ? 1400 : 0) + (t.climb ? 2000 : 0);
     return tasks.sort((a, b) => reach(a) - reach(b))[0] ?? null;
   }
 
@@ -101,8 +101,9 @@ export class Navigation {
     const from = game.body.position;
     const near = (o) => Math.hypot(o.x - from.x, o.z - from.z);
     const toTask = (d) => Math.hypot(d.x - task.x, d.z - task.z);
-    const there = { x: task.x, z: task.z, kind: { light: 'door', waypoint: 'point', run: 'start', finale: 'start' }[task.kind] ?? 'person', name: task.who, id: task.id };
+    const there = { x: task.x, z: task.z, kind: { light: 'door', waypoint: 'point', run: 'start', side: 'start', finale: 'start' }[task.kind] ?? 'person', name: task.who, id: task.id };
     if (game.mode === 'boat') {
+      if (task.offshore) return { ...there, water: true };
       // The pier next to the task, or else a pier on the road, near both the boat and the task.
       let dock = docks.reduce((a, b) => (toTask(b) < toTask(a) ? b : a));
       if (toTask(dock) > 260) dock = docks.filter((d) => d.byRoad).reduce((a, b) => (near(b) + toTask(b) < near(a) + toTask(a) ? b : a));
@@ -120,6 +121,14 @@ export class Navigation {
     }
     const roadGap = game.roads.nearestAnywhere(from.x, from.z).distance;
     const cutOff = roadGap > 240;
+    if (task.offshore) {
+      const dock = docks.reduce((a, b) => (toTask(b) < toTask(a) ? b : a));
+      const parked = this.parkingFor(dock);
+      if (!walking) return parked;
+      if (near(game.boat.position) < 60) return { x: game.boat.position.x, z: game.boat.position.z, kind: 'boat', name: 'Mail boat' };
+      if (near({ x: dock.standX, z: dock.standZ }) < 260) return { x: dock.standX, z: dock.standZ, kind: 'dock', name: dock.name };
+      return parked;
+    }
     if ((task.byBoat || cutOff) && direct > 170) {
       const reachable = docks.filter((d) => (cutOff ? Math.hypot(d.standX - from.x, d.standZ - from.z) < 420 : d.byRoad));
       if (reachable.length) {
@@ -160,7 +169,7 @@ export class Navigation {
 
   update(dt) {
     this.timer -= dt;
-    const led = this.game.storm.active ? this.game.storm : this.game.gang.chasing ? this.game.gang : this.game.lampRuns.run ? this.game.lampRuns : null;
+    const led = this.game.sides.flying ? this.game.sides.spout : this.game.storm.active ? this.game.storm : this.game.gang.chasing ? this.game.gang : this.game.lampRuns.run ? this.game.lampRuns : null;
     if (led) {
       Object.assign(this, led.chaseTask());
       this.goal.label = this.goal.name;

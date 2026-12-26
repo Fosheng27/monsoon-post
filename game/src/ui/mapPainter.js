@@ -85,7 +85,7 @@ const LANDMARK_GLYPHS = {
 };
 
 /** Draw one map symbol centred on x, y. */
-export function drawIcon(g, kind, x, y, size, { color = '#fff', lit = false, id = null, turn = 0 } = {}) {
+export function drawIcon(g, kind, x, y, size, { color = '#fff', lit = false, id = null, turn = 0, medal = 0 } = {}) {
   g.save();
   g.translate(x, y);
   g.scale(size / 24, size / 24);
@@ -139,6 +139,19 @@ export function drawIcon(g, kind, x, y, size, { color = '#fff', lit = false, id 
     g.beginPath();
     g.arc(0, -4, 3.6, 0, 7);
     g.fill();
+  } else if (kind === 'gate') {
+    g.fillStyle = color;
+    g.strokeStyle = '#1d2f45';
+    g.lineWidth = 2.4;
+    g.beginPath();
+    g.moveTo(-11, 11); g.lineTo(-11, -1); g.arc(0, -1, 11, Math.PI, 0); g.lineTo(11, 11); g.lineTo(5.5, 11); g.lineTo(5.5, 0); g.arc(0, 0, 5.5, 0, Math.PI, true); g.lineTo(-5.5, 11); g.closePath();
+    g.fill();
+    g.stroke();
+    g.fillStyle = medal ? ['', '#c9793a', '#dfe6ee', '#ffd45e'][medal] : '#fff';
+    g.beginPath();
+    g.arc(0, 5, 3.4, 0, 7);
+    g.fill();
+    g.stroke();
   } else if (kind === 'mail') {
     g.fillStyle = '#fff6e4';
     g.strokeStyle = '#d8332a';
@@ -179,6 +192,7 @@ export function mapSymbols(game) {
   for (const key of ['townWorkshop', 'harbourWorkshop']) list.push({ kind: 'workshop', x: world.spots[key].x, z: world.spots[key].z, size: 17 });
   for (const l of LANDMARKS) list.push({ kind: 'landmark', x: l.x, z: l.z, size: 25, id: l.id, color: REGIONS.find((r) => r.id === l.region).tint, label: l.name });
   for (const t of game.lighthouses.towers) list.push({ kind: 'light', x: t.spec.x, z: t.spec.z, size: 27, lit: journey.lit.includes(t.spec.id), label: t.spec.name });
+  list.push(...game.sides.symbols());
   for (const task of game.navigation.tasks()) if (task.kind === 'pickup') list.push({ kind: 'mail', x: task.x, z: task.z, size: 20 });
   if (game.mode !== 'van') list.push({ kind: 'van', x: game.van.position.x, z: game.van.position.z, size: 20 });
   if (game.mode !== 'boat') list.push({ kind: 'boat', x: game.boat.position.x, z: game.boat.position.z, size: 20 });

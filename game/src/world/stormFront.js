@@ -191,7 +191,7 @@ export class StormFront {
       const want = journey.lit.includes(LIGHTHOUSES[i].id) ? LAMP_REACH : 0;
       if (l.z !== want) l.z = Math.abs(want - l.z) < 0.5 ? want : l.z + clamp((want - l.z) * ease(0.55, dt), -400 * dt, 170 * dt);
     });
-    const wanted = game.storm.active || (!this.called && this.x < GONE + 60) ? 0 : 1;
+    const wanted = game.storm.active && !game.storm.kind.dry || (!this.called && this.x < GONE + 60) ? 0 : 1;
     this.power += clamp(wanted - this.power, -dt * 0.9, dt * 0.45);
     const eye = game.camera.position;
     this.soak = this.power * smoothstep(-6, 26, this.depthAt(eye.x, eye.z));

@@ -6,6 +6,8 @@ import { glowTexture, worldUniforms } from '../core/materials.js';
 const PAPERS = 150;
 const LANTERNS = 70;
 const COLORS = ['#ffd45e', '#e4573d', '#7fd6c2', '#fff6e4', '#ff9fb0', '#6fa8dc'].map((c) => new THREE.Color(c));
+const LETTERS = ['#fff6e4', '#fffdf6', '#f3d9b0'].map((c) => new THREE.Color(c));
+const BUBBLES = ['#8ff2ff', '#d8fbff', '#5fd0ff'].map((c) => new THREE.Color(c));
 const REACH = 520;
 
 export class Celebration {
@@ -40,7 +42,7 @@ export class Celebration {
     scene.add(this.paperMesh, this.lanternPoints, this.wave);
   }
 
-  confetti(x, y, z, count = 70, drift = null) {
+  confetti(x, y, z, count = 70, drift = null, kind = 'confetti') {
     for (let i = 0; i < count; i++) {
       const p = this.papers[this.nextPaper];
       this.nextPaper = (this.nextPaper + 1) % PAPERS;
@@ -53,6 +55,12 @@ export class Celebration {
       p.age = 0;
       p.life = 2.2 + Math.random() * 1.6;
       p.spin = Math.random() * 9;
+      if (p.kind === kind) continue;
+      p.kind = kind;
+      p.size = { letters: 1.9, bubbles: 1.4 }[kind] ?? 1;
+      const colors = { letters: LETTERS, bubbles: BUBBLES }[kind] ?? COLORS;
+      this.paperMesh.setColorAt(this.papers.indexOf(p), colors[i % colors.length]);
+      this.paperMesh.instanceColor.needsUpdate = true;
     }
   }
 

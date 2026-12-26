@@ -29,6 +29,7 @@ import { LampTrials } from './quests/lampTrials.js';
 import { RoadSurprises } from './quests/roadSurprises.js';
 import { RouteChoice } from './quests/routeChoice.js';
 import { RoutePanel } from './ui/routePanel.js';
+import { SideInstances } from './instances/sideInstances.js';
 import { StormDriving } from './quests/stormDriving.js';
 import { StormRace } from './quests/stormRace.js';
 import { Rewards } from './quests/rewards.js';
@@ -141,6 +142,7 @@ export class Game {
     this.lampRuns = new LampRuns(this);
     this.storm = new StormRace(this);
     this.stormDriving = new StormDriving(this);
+    this.sides = new SideInstances(this);
     this.roadside = new RoadSurprises(this);
     this.post = new PostService(this);
     this.lights = new Lightkeeping(this);
@@ -187,7 +189,7 @@ export class Game {
       this.audio.leap();
       this.dust.land(this.van.position);
     };
-    this.van.effects.onPaper = (x, y, z, drift) => this.celebration.confetti(x, y, z, 2, drift);
+    this.van.effects.onPaper = (x, y, z, drift, kind) => this.celebration.confetti(x, y, z, 2, drift, kind);
   }
 
   get ride() {
@@ -261,6 +263,7 @@ export class Game {
     this.storm.reset();
     this.stormDriving.reset();
     this.routes.reset();
+    this.sides.reset();
     this.front.settle(this.closeness);
     this.roadside.reset();
     this.trials.clear();
@@ -288,7 +291,7 @@ export class Game {
   }
 
   save() {
-    if (!this.playing) return;
+    if (!this.playing || this.sides.flying) return;
     const spot = (o) => [o.position.x, o.position.z, o.yaw];
     Object.assign(this.journey, { player: [...spot(this.player), this.mode === 'foot' ? this.player.position.y : null], van: spot(this.van), boat: spot(this.boat), mode: this.mode });
     saveJourney(this.journey);
@@ -325,13 +328,9 @@ export class Game {
 
   lampPost(from) {
     const others = this.lighthouses.towers.filter((t) => t.lit && t.spec.id !== from.id);
-    if (!others.length) {
-      this.ui.hud.toast('Light another lamp, and you can travel between them');
-      return;
-    }
-    const choices = others.map((t) => ({ label: t.spec.name, pick: () => this.player.place(t.door.x, t.door.z, t.facing) }));
+    const choices = this.trials.replays(from).concat(others.map((t) => ({ label: t.spec.name, pick: () => this.player.place(t.door.x, t.door.z, t.facing) })));
     choices.push({ label: 'Stay here', pick: () => {} });
-    this.ui.dialog.open({ speaker: from.name, role: 'Lamp line', text: 'Keepers used to send letters along the beams. A courier is only a heavy letter.', choices });
+    this.ui.dialog.open({ speaker: from.name, role: 'Lamp line', text: others.length ? 'Keepers used to send letters along the beams. A courier is only a heavy letter.' : 'Light another lamp, and you can travel between them.', choices });
   }
 
   setWaypoint(at) {
@@ -451,7 +450,7 @@ export class Game {
     if (this.busy) return;
     if (input.hit('Tab')) this.navigation.cycle();
     if (input.hit('KeyT')) this.hints.show();
-    if (input.hit('KeyV')) this.travel.callVan();
+    if (input.hit('KeyV') && !this.sides.flying) this.travel.callVan();
     if (input.hit('KeyH') && this.mode !== 'foot') {
       this.audio.horn(this.mode === 'van' ? this.journey.wear.horn : 'classic');
       this.surprises.honk();
@@ -482,7 +481,8 @@ export class Game {
       van.update(step, this.mode === 'van' ? this.moments.driver(control) : null, this.day.night);
       boat.update(step, this.mode === 'boat' ? control : null);
       player.inHands = this.nearCounter(9);
-      if (this.mode === 'foot') player.update(step, control, this.chase.yaw, this.time);
+      if (this.mode === 'foot' && this.sides.flying) player.airTime = 1;
+      else if (this.mode === 'foot') player.update(step, control, this.chase.yaw, this.time);
       else player.sitIn(this.ride, this.ride.seat, step, this.time);
       if (player.showOff) player.standAt(player.showOff, this.standFacing(player.showOff), step, this.time);
       this.trials.update(step);
@@ -504,7 +504,10 @@ export class Game {
         this.lampRuns.update(step);
       }
       if (step > 0 && (!this.busy || this.moments.busy)) this.storm.update(step);
-      if (step > 0 && !this.busy) this.stormDriving.update(step);
+      if (step > 0 && !this.busy) {
+        this.stormDriving.update(step);
+        this.sides.update(step);
+      }
       if (step > 0 && !this.busy) {
         this.stamps.update(step);
         this.roadside.update(step);
@@ -517,7 +520,7 @@ export class Game {
       this.navigation.update(dt);
       this.routes.update();
       this.firstRound.update();
-      this.step = (this.storm.active ? this.storm.step : this.gang.active ? this.gang.step : this.lampRuns.run ? { id: 'run', text: 'Race through the lantern gates! Hold [Shift] to boost' } : this.firstRound.instruction ?? this.roadside.step) ?? nextStep(this);
+      this.step = (this.sides.flying ? this.sides.spout.step : this.storm.active ? this.storm.step : this.gang.active ? this.gang.step : this.lampRuns.run ? { id: 'run', text: 'Race through the lantern gates! Hold [Shift] to boost' } : this.firstRound.instruction ?? this.roadside.step) ?? nextStep(this);
       if (control) this.hints.update(dt);
       this.ui.hud.update(dt, this);
       this.hintFor(this.mode);

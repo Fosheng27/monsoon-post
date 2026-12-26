@@ -14,8 +14,8 @@ const COAST = ['Coast Road', 'Amber Road', 'Heron Road', 'Heron Bridge'];
 const SURGE_LENGTH = 132;
 /** How the two races differ: the wave's pace, its height, seconds between bolts and how many tries before it lets you go. */
 const KINDS = {
-  surge: { title: 'Storm surge!', text: 'A giant wave is coming up the road behind you. Hold Shift!', pace: 18, height: 21, bolts: 0, tries: 3, mercy: 0.6 },
-  finale: { title: 'The Monsoon', text: 'Carry the last flame to the breakwater. Follow the gulls. Do not look back.', pace: 20.2, height: 27, bolts: 2.6, tries: 99, mercy: 0.75 },
+  surge: { title: 'Storm surge!', text: 'A giant wave is coming up the road behind you. Hold Shift!', pace: 18, height: 21, bolts: 0, tries: 3, mercy: 0.6, task: 'Storm surge', detail: 'Stay ahead until it breaks', goal: 'High ground', soaked: 'The wave rolls over you and is gone. The mail is damp but whole. It will be back.' },
+  finale: { title: 'The Monsoon', text: 'Carry the last flame to the breakwater. Follow the gulls. Do not look back.', pace: 20.2, height: 27, bolts: 2.6, tries: 99, mercy: 0.75, start: true, task: 'The last flame', detail: 'To the breakwater, ahead of the monsoon', goal: 'Breakwater' },
 };
 const CHEERS = ['This way, postie!', 'Follow us!', 'Left! No, right!', 'Pedal, pedal!', 'Mum said no swimming!', 'We are HELPING!', 'Nearly there!'];
 
@@ -102,9 +102,12 @@ export class StormRace {
     this.bolts = 0;
     game.traffic.parked = true;
     this.sky = game.weather.forced;
-    game.weather.forced = 'storm';
-    Object.assign(game.weather.now, { gloom: 0.7, cloud: 1 });
-    if (kind === KINDS.finale) {
+    if (!kind.dry) {
+      game.weather.forced = 'storm';
+      Object.assign(game.weather.now, { gloom: 0.7, cloud: 1 });
+    }
+    this.wave.color(kind.flood);
+    if (kind.start) {
       const p = way[0];
       game.van.place(p.x, p.z, Math.atan2(way[2].x - p.x, way[2].z - p.z));
       if (game.mode !== 'van') game.travel.enter('van');
@@ -115,12 +118,12 @@ export class StormRace {
     this.s = this.vanS - HEAD_START - 16;
     game.gang.riders.forEach((r, i) => {
       Object.assign(r, { s: this.vanS + 16 + i * 5, lane: i - 1, wantLane: i - 1, speed: 20, yaw: game.van.yaw, stagger: 0, signal: 0, spin: 0, wobble: 0, cheer: 1, hop: 0, hopV: 0, away: 0 });
-      r.root.visible = true;
+      r.root.visible = !kind.dry;
       r.parcel.visible = false;
     });
     this.phase = 'rise';
     this.time = 0;
-    game.audio.thunder(1);
+    if (!kind.dry) game.audio.thunder(1);
     game.audio.waveRises();
     game.moments.wave(this, kind);
   }
@@ -253,7 +256,7 @@ export class StormRace {
       r.update(dt, game.time + i * 1.7);
     });
     this.shout = (this.shout ?? 2) - dt;
-    if (this.shout > 0 || this.phase !== 'run') return;
+    if (this.kind.dry || this.shout > 0 || this.phase !== 'run') return;
     this.shout = 4.5;
     const r = gang.riders[Math.floor(Math.random() * 3)];
     const sign = game.fame.signs.find((s) => s.left <= 0);
@@ -298,7 +301,7 @@ export class StormRace {
     const { game } = this;
     game.ui.hud.wash(false);
     this.reset();
-    game.ui.hud.banner('Soaked!', 'The wave rolls over you and is gone. The mail is damp but whole. It will be back.');
+    game.ui.hud.banner('Soaked!', this.kind.soaked);
   }
 
   win() {
@@ -311,6 +314,11 @@ export class StormRace {
     game.audio.waveBreaks();
     game.stunts.fill(1);
     game.stamps.count('wave');
+    if (this.kind.side) {
+      const { side } = this.kind;
+      const { clock } = this;
+      return side.won(clock);
+    }
     if (this.kind === KINDS.finale) {
       const best = journey.records.monsoon;
       const record = this.clock < (best ?? 999);
@@ -432,8 +440,8 @@ export class StormRace {
     const end = this.at(this.length, 0);
     const from = Math.floor(this.vanS / STEP) + 1;
     return {
-      task: { id: 'storm', kind: 'chase', title: this.kind === KINDS.finale ? 'The last flame' : 'Storm surge', detail: this.kind === KINDS.finale ? 'To the breakwater, ahead of the monsoon' : 'Stay ahead until it breaks', x: end.x, z: end.z },
-      goal: { kind: 'gate', name: this.kind === KINDS.finale ? 'Breakwater' : 'High ground', x: end.x, z: end.z, top: end.y + 6 },
+      task: { id: 'storm', kind: 'chase', title: this.kind.task, detail: this.kind.detail, x: end.x, z: end.z },
+      goal: { kind: 'gate', name: this.kind.goal, x: end.x, z: end.z, top: end.y + 6 },
       route: [{ x: this.game.van.position.x, z: this.game.van.position.z }, ...this.way.slice(from, from + 60)],
     };
   }

@@ -63,6 +63,7 @@ function inVan(game, task, leg, away) {
     if (leg.dock) return ['take-boat', `${moving ? 'Stop with [S], then press' : 'Press'} [E] to take the mail boat`];
     const then = { dock: 'walk out along the pier', saddle: 'climb the Cloud Stair on foot', door: `walk to ${name}`, point: 'look around' }[leg.kind];
     if (leg.kind === 'start' && task.kind === 'finale') return away < 15 ? ['run-start', moving ? 'Stop here with [S], then press [E]' : 'Press [E] to carry the last flame'] : ['drive', 'Drive to Old Tallow Light. The last flame is waiting'];
+    if (task.kind === 'side') return away < 17 ? ['run-start', moving ? 'Stop in the light with [S], then press [E]' : 'Press [E] at the sluice gate'] : ['drive', 'Roll up to the light by the sluice gate'];
     if (leg.kind === 'start') return away < 18 ? ['run-start', moving ? 'Stop near the arch with [S], then press [E]' : 'Press [E] to start the Lamp Run'] : ['drive', `Roll up to the lantern arch of ${name}`];
     return ['step-out', `${moving ? 'Stop with [S], press' : 'Press'} [E] to get out, then ${then}`];
   }
@@ -73,6 +74,7 @@ function inVan(game, task, leg, away) {
 
 function inBoat(game, task, leg, away) {
   if (away < 24 && game.travel.mooring) return ['ashore', Math.abs(game.boat.speed) > 9 ? 'Slow down with [S], then press [E] for the van' : 'Press [E] to moor and take the van'];
+  if (task.offshore) return away < 46 ? ['run-start', Math.abs(game.boat.speed) > 6 ? 'Slow down with [S], then press [E]' : 'Press [E] to ride the spout'] : ['sail', 'Hold [W] and sail right up to the waterspout'];
   if (away < 14) return ['ashore', Math.abs(game.boat.speed) > 6 ? 'Slow down with [S], then press [E] to step ashore' : 'Press [E] to step ashore'];
   if (away < 70) return ['slow-boat', `Slow down with [S] and come alongside ${placeName(leg)}`];
   return ['sail', `Hold [W] and follow the blue line across the water to ${placeName(leg)}`];

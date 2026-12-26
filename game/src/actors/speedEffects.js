@@ -89,10 +89,10 @@ export class SpeedEffects {
     scene.add(this.streaks, this.trail);
   }
 
-  /** flame, confetti or rainbow: what the van leaves behind while it burns. */
+  /** flame, confetti, rainbow, letters or bubbles: what the van leaves behind while it burns. */
   setTrail(kind) {
     this.kind = kind;
-    this.setFire(kind === 'confetti' ? '#ff6fae' : '#ff8a2e');
+    this.setFire({ confetti: '#ff6fae', letters: '#fff0c8', bubbles: '#5fe6ff' }[kind] ?? '#ff8a2e');
   }
 
   setFire(color) {
@@ -114,12 +114,12 @@ export class SpeedEffects {
     if (!lit) return;
     if (this.kind === 'rainbow') {
       for (const m of [this.flames.material, this.trail.material]) m.uniforms.uHot.value.setHSL((worldUniforms.uTime.value * 0.9) % 1, 1, 0.6);
-    } else if (this.kind === 'confetti') {
+    } else if (this.kind !== 'flame') {
       this.paperWait = (this.paperWait ?? 0) - dt;
       if (this.paperWait > 0) return;
       this.paperWait = 0.07;
       const { position: p, yaw, velocity } = van;
-      this.onPaper?.(p.x - Math.sin(yaw) * 2.6, p.y + 0.5, p.z - Math.cos(yaw) * 2.6, velocity);
+      this.onPaper?.(p.x - Math.sin(yaw) * 2.6, p.y + 0.5, p.z - Math.cos(yaw) * 2.6, velocity, this.kind);
     }
   }
 

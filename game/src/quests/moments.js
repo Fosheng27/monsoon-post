@@ -311,10 +311,11 @@ export class Moments {
   /** A race well run: the van goes on rolling while the medal turns in the light. */
   medal({ medal, title, line, record }) {
     const { game, card } = this;
-    const view = this.around(game.van.position, game.van.yaw, 9.5, 2.4, 0);
-    const [x, z] = [game.van.position.x, game.van.position.z];
+    const who = game.mode === 'van' ? game.van : game.body;
+    const view = this.around(who.position, who.yaw, game.mode === 'foot' ? 5.2 : 9.5, game.mode === 'foot' ? 1.8 : 2.4, 0);
+    const [x, z] = [who.position.x, who.position.z];
     this.play({
-      loose: true, html: `<div class="disc m${medal}">${'\u2605'.repeat(medal)}</div>${card.saved(line, record, title)}`, look: 'saved medal', length: 3,
+      loose: true, html: `${medal ? `<div class="disc m${medal}">${'\u2605'.repeat(medal)}</div>` : ''}${card.saved(line, record, title)}`, look: 'saved medal', length: 3,
       pace: (t) => (t < 1.9 ? 0.25 : lerp(0.25, 1, clamp((t - 1.9) / 0.4))),
       start: () => {
         game.audio.fanfare(Math.max(1, medal));
@@ -325,7 +326,7 @@ export class Moments {
       shot: (t) => {
         if (t > 2.1) return null;
         const { eye, look, fov } = view(t);
-        const [dx, dz] = [game.van.position.x - x, game.van.position.z - z];
+        const [dx, dz] = [who.position.x - x, who.position.z - z];
         return { eye: eye.add(new THREE.Vector3(dx, 0, dz)), look: look.add(new THREE.Vector3(dx, 0.3, dz)), fov, rate: 60 };
       },
     });

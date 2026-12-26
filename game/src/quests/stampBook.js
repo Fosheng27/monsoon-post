@@ -36,6 +36,8 @@ export const STAMPS = [
   ['cuts', 'wheel', 'All 3 shortcuts', 3, (j) => j.cuts.length],
   ['run', 'gate', 'Win a Lamp Run', 1, (j) => Object.keys(j.medals).length],
   ['runs', 'gate', '3 gold medals', 3, golds],
+  ['spout', 'letter', 'The Spout', 1, (j) => j.sides.spout?.medal ?? 0],
+  ['sluice', 'wave', 'Sluice Run', 1, (j) => j.sides.sluice?.medal ?? 0],
   ['find', 'shell', '5 discoveries', 5, (j) => j.found.length],
   ['finds', 'shell', 'Every discovery', DISCOVERIES.length, (j) => j.found.length],
   ['float', 'shell', '5 glass floats', 5, (j) => j.floats.length],

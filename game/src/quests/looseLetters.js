@@ -11,7 +11,7 @@ const SIGHT = 190;
 /** Seconds before the wind brings a row back. */
 const RETURN = 80;
 
-function envelope() {
+export function envelope() {
   const b = new MeshBuilder();
   b.box(1.15, 0.76, 0.1, '#fffaf0', { y: -0.38, dark: 0, glow: -0.55 });
   for (const s of [-1, 1]) {

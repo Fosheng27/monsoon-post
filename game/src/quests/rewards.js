@@ -25,7 +25,7 @@ export const FIRST_RANK = 'Trainee';
 export const WARDROBE = {
   paint: [['persimmon', 'Persimmon'], ['lagoon', 'Lagoon', 'lagoon'], ['night', 'Night Mail', 'stormrider'], ['gold', 'Solid gold', 'master']],
   horn: [['classic', 'Classic'], ['rooster', 'Rooster', 'rooster'], ['foghorn', 'Foghorn', 'foghorn']],
-  trail: [['flame', 'Flame'], ['confetti', 'Confetti', 'confetti'], ['rainbow', 'Rainbow', 'rainbow']],
+  trail: [['flame', 'Flame'], ['confetti', 'Confetti', 'confetti'], ['rainbow', 'Rainbow', 'rainbow'], ['letters', 'Paper Trail', 'letters'], ['bubbles', 'Bubbles', 'bubbles']],
   hat: [['courier', 'Courier cap'], ['gullhood', 'Gull hood', 'gullhood'], ['captain', 'Captain', 'courier'], ['crown', 'Crown', 'general']],
 };
 export const GADGETS = [['runner', 'Spring hopper', 'F'], ['tank', 'Big boost tank', 'Shift'], ['magnet', 'Letter magnet', ''], ['umbrella', 'Umbrella', 'Space in the air']];
