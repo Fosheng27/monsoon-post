@@ -125,9 +125,9 @@ export class RouteChoice {
       if (o.rough > 90) risks.push('rough');
       if (o.sights.length) risks.push('sights');
       const shown = risks.slice(0, 2);
-      // Trouble is paid for; and the longer the road, the more it pays.
+      // Trouble is paid for, though less when it is the quickest way as well; and the longer the road, the more it pays.
       const longer = Math.max(0, Math.round((o.metres - picked[0].metres) / PER_COIN));
-      const extra = longer + shown.reduce((sum, r) => sum + (EXTRA[r] ?? 0), 0);
+      const extra = longer + shown.reduce((sum, r) => sum + (r === 'rough' && !i ? 12 : EXTRA[r] ?? 0), 0);
       return { ...o, name: this.nameOf(o, picked), color: ROUTE_COLORS[i], risks: shown, gulls: o === gulls, extra, pay: Math.round(base * (stormy ? STORM_PAY : 1)) + extra };
     });
     // Nobody takes a slower road that pays no more and is no safer, and two roads that come to much the same are one too many.

@@ -67,7 +67,7 @@ export class Waterspout {
     }));
     spray.position.y = 1.7;
     spray.renderOrder = 3.1;
-    this.papers = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.05, 0.7), new THREE.MeshBasicMaterial({ color: '#fff6e4', side: THREE.DoubleSide }), PAPERS);
+    this.papers = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.6, 0.4), new THREE.MeshBasicMaterial({ color: '#fff6e4', side: THREE.DoubleSide }), PAPERS);
     this.papers.frustumCulled = false;
     this.group.add(outer, spray, this.papers);
     this.pose = new THREE.Object3D();
@@ -79,7 +79,8 @@ export class Waterspout {
     this.group.visible = far < 2200;
     this.papers.visible = far < 1100;
     if (!this.papers.visible) return;
-    this.papers.material.color.setScalar(lerp(1, 0.5, worldUniforms.uNight.value));
+    // Pale as the water, so nobody takes them for the letters that count.
+    this.papers.material.color.set('#9fd3dc').multiplyScalar(lerp(1, 0.5, worldUniforms.uNight.value));
     for (let i = 0; i < PAPERS; i++) {
       const h = (i * 0.618 + time * (0.018 + (i % 5) * 0.004)) % 1;
       const a = i * 2.4 + time * (1.5 - h * 0.7);

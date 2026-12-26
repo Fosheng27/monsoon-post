@@ -88,7 +88,11 @@ export class Navigation {
     const tasks = this.tasks().filter((t) => !full || t.kind !== 'pickup');
     if (!tasks.length) return;
     const now = this.current();
-    const next = tasks[(tasks.findIndex((t) => t.id === now?.id) + 1) % tasks.length];
+    // With several parcels aboard it goes from one to the next; everything else is on the chart.
+    const parcels = tasks.filter((t) => t.kind === 'deliver');
+    const round = parcels.length > 1 ? parcels : tasks;
+    const next = round[(round.findIndex((t) => t.id === now?.id) + 1) % round.length];
+    if (round === parcels) this.game.ui.hud.toast(`Now: ${next.title.replace('Deliver: ', '')} to ${next.who}`, 'good');
     this.game.journey.tracked = next.id;
     this.timer = 0;
     this.game.audio.chime('tick');

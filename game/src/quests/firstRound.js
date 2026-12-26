@@ -52,7 +52,7 @@ export class FirstRound {
       const [dx, dz] = [r.x - van.position.x, r.z - van.position.z];
       const away = Math.hypot(dx, dz);
       if (away < 14) this.passed.add(r);
-      return away < 150 && !(this.passed.has(r) && away > 14) && dx * Math.sin(van.yaw) + dz * Math.cos(van.yaw) > away * 0.4;
+      return away < 85 && !(this.passed.has(r) && away > 14) && dx * Math.sin(van.yaw) + dz * Math.cos(van.yaw) > away * 0.75;
     });
   }
 

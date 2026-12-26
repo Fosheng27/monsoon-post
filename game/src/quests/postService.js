@@ -80,7 +80,10 @@ export class PostService {
     const { game, journey } = this;
     journey.bag.push({ id: job.id, worth: 100, age: 0, raided: false });
     journey.tracked = `deliver:${job.id}`;
-    if (journey.bag.length > 1) game.navigation.nearestDelivery();
+    if (journey.bag.length > 1) {
+      game.navigation.nearestDelivery();
+      game.ui.hud.toast(`${journey.bag.length} parcels aboard. Tab goes from one to the next`, 'good');
+    }
     game.audio.chime('take');
     game.ui.dialog.open({ speaker: person.name, role: person.role, text: job.ask, choices: [{ label: 'On my way', pick: () => game.routes.offer(job) }] });
     game.afterBagChange();
@@ -121,7 +124,7 @@ export class PostService {
     this.cheer(job.to);
     const { from, to } = { from: game.stunts.boost, to: game.stunts.tank };
     game.stunts.fill(1);
-    const note = [extra?.text, road.text, lucky && 'Rainbow bonus', wet && 'Storm pay +50%', parcel.ransom && 'The Gulls kept half the postage', '+1 lamp oil'].filter(Boolean).join('. ');
+    const note = [!stars.speed && !stars.care && !stars.style && 'One star for getting it there', extra?.text, road.text, lucky && 'Rainbow bonus', wet && 'Storm pay +50%', parcel.ransom && 'The Gulls kept half the postage', '+1 lamp oil'].filter(Boolean).join('. ');
     game.moments.delivery({ ...stars, item: job.item, who: person.name, thanks: (journey.finished && job.later) || job.thanks, note, coins: pay, fuel: { from: from / to, to: 1 } });
     game.rewards.add(100 + stars.stars * 40);
     game.rewards.unveil();

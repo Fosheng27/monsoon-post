@@ -8,6 +8,7 @@ export const RISKS = {
   rough: ['Rough', 'M1 20 7 9l4 6 5-10 7 15zM3 23h18v2H3z'],
   sights: ['Sights', 'M12 5C6 5 2 10 1 13c1 3 5 8 11 8s10-5 11-8c-1-3-5-8-11-8zm0 3a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'],
 };
+const MEANS = { storm: 'Storm: wet road, lightning, half as much again.', gulls: 'Gulls: they lie in wait there.', rough: 'Rough: narrow, loose and slippery.', sights: 'Sights: something new to find.' };
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
 export class RoutePanel {
@@ -16,7 +17,7 @@ export class RoutePanel {
     this.chart = chart;
     this.root = document.createElement('section');
     this.root.className = 'routes airmail hidden';
-    this.root.innerHTML = `<canvas width="${WIDTH}" height="${HEIGHT}"></canvas><div><h2>Which way?</h2><p></p><ol></ol></div>`;
+    this.root.innerHTML = `<canvas width="${WIDTH}" height="${HEIGHT}"></canvas><div><h2>Which way?</h2><p></p><ol></ol><small></small></div>`;
     parent.append(this.root);
     this.isOpen = false;
     addEventListener('keydown', (e) => this.key(e));
@@ -68,6 +69,7 @@ export class RoutePanel {
     const start = this.options[0].way[0];
     drawIcon(g, 'player', ...project(start.x, start.z), 40);
     drawIcon(g, 'goal', ...project(end.x, end.z), 46);
+    this.root.querySelector('small').textContent = this.options[this.hot].risks.map((r) => MEANS[r]).join(' ') || 'A quiet road, nothing in the way.';
     this.root.querySelectorAll('li').forEach((li, i) => li.classList.toggle('hot', i === this.hot));
   }
 

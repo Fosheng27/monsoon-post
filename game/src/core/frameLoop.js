@@ -85,7 +85,7 @@ export class FrameLoop {
     game.chase.boost += ((game.ride.boosting && game.mode !== 'foot' ? 1 : 0) - game.chase.boost) * Math.min(1, dt * 5);
     game.world.floats.update(game, game.time);
     const mode = game.mode === 'foot' && player.state === 'glide' ? 'glide' : game.storm.active && game.mode === 'van' ? 'storm' : game.mode;
-    game.chase.update(dt, control, { mode, position: game.body.position, heading: game.body.yaw, speed: game.body.speed, van: game.mode === 'van' ? null : van.position });
+    game.chase.update(dt, control, { mode, position: game.body.position, heading: game.body.yaw, speed: game.body.speed, van: game.mode === 'van' ? null : van.position, room: game.storm.room });
     game.player.model.root.visible = game.mode !== 'foot' || !game.chase.crowded;
     game.scenery.update(dt);
     game.audio.update(dt, game);

@@ -166,7 +166,7 @@ export class SideInstances {
         game.ui.hud.toast(side.byBoat ? 'The Dead Letter Spout! Sail right up to it by boat' : 'The Sluice Gate: stop in the light and press E', 'good');
       }
       // The gate only answers to somebody who has slowed down, and says so.
-      if (near < side.reach && !side.rushed && this.open && this.free && !!side.byBoat === (game.mode === 'boat') && Math.abs(game.body.speed) >= 6) {
+      if (near < side.reach && !side.rushed && game.navigation.task?.kind !== 'deliver' && this.open && this.free && !!side.byBoat === (game.mode === 'boat') && Math.abs(game.body.speed) >= 6) {
         side.rushed = true;
         game.ui.hud.toast(side.byBoat ? 'Slow down to clip on the kite' : 'Slow down to open the gate', 'warn');
       } else if (near > side.reach * 3) side.rushed = false;

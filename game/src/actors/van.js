@@ -91,7 +91,7 @@ export class Van {
     const near = this.collision.roads.nearest(p.x, p.z);
     this.onRoad = !!near && near.distance < near.road.halfWidth + 1.6;
     this.onDirt = this.onRoad && !!near.road.dirt;
-    const hold = this.onRoad ? (near.road.dirt ? 0.95 : 1) : 0.5 + this.offroadGrip * 0.32;
+    const hold = this.onRoad ? (near.road.dirt ? 0.9 : 1) : 0.5 + this.offroadGrip * 0.32;
     const boosting = this.boosting && !!input;
     const topSpeed = boosting ? lerp(27, 37, hold) : 24.5 * this.power * lerp(0.42, 1, hold);
     // The handbrake at speed with some lock on is a drift: hardly any braking, very little grip.
@@ -186,6 +186,12 @@ export class Van {
         // Lose only the speed that goes into the wall, and let the nose slide along it.
         this.velocity.x -= into * hit.nx * 1.08;
         this.velocity.z -= into * hit.nz * 1.08;
+        // A post or a trunk is slipped round, not run into: half of what is lost goes sideways.
+        if (hit.slim && into < -4) {
+          const way = Math.sign(cos * hit.nx - sin * hit.nz) || 1;
+          this.velocity.x += cos * way * -into * 0.55 + sin * -into * 0.35;
+          this.velocity.z += -sin * way * -into * 0.55 + cos * -into * 0.35;
+        }
         const glance = cos * hit.nx - sin * hit.nz;
         this.yaw += glance * Math.sign(reach) * Math.min(0.06, 0.004 - into * 0.012);
         if (into < -2.5) this.onBump?.(-into);

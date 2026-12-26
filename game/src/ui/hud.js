@@ -144,7 +144,7 @@ export class Hud {
     if (!state) return void (this.frame = null);
     const { share, wave, gap, close, name, clock } = state;
     box.classList.toggle('close', close);
-    const time = clock == null ? '' : `   ${clock.toFixed(1)} s`;
+    const time = clock == null ? '' : `   |   Time ${clock.toFixed(1)} s`;
     this.write('.storm b', `${close ? `${Math.round(gap)} m!` : `${name} ${Math.round(gap)} m behind`}${time}`);
     box.querySelector('u').style.width = `${Math.max(0, wave) * 100}%`;
     box.querySelector('s').style.left = `${Math.min(1, share) * 100}%`;

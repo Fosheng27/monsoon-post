@@ -165,6 +165,11 @@ export class StormRace {
     return best * STEP + clamp(((p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z)) / run, -STEP, STEP);
   }
 
+  /** How far back the camera may sit before the water would close over it. */
+  get room() {
+    return this.phase === 'run' ? Math.max(3.6, this.gap - 5) : Infinity;
+  }
+
   get gap() {
     return this.vanS - this.s;
   }
@@ -305,7 +310,8 @@ export class StormRace {
     this.lightning.clear();
     this.bolts = 2;
     game.ui.hud.wash(false);
-    game.ui.hud.combo({ name: 'Again', points: 0, count: 0 });
+    const left = this.kind.tries - this.tries;
+    game.ui.hud.combo({ name: left === 1 ? 'Last try' : left < 5 ? `${left} tries left` : 'Again', points: 0, count: 0 });
     this.go();
   }
 

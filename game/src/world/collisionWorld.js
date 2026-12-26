@@ -75,7 +75,7 @@ export class CollisionWorld {
     return best;
   }
 
-  /** Push a circle out of anything solid. Returns the push direction and depth, or null. */
+  /** Push a circle out of anything solid. Returns the push direction, the depth and whether it was only a post or a trunk; or null. */
   resolve(position, radius, height = 1.6) {
     let hit = null;
     for (const s of this.near(this.solids, position.x, position.z)) {
@@ -115,7 +115,7 @@ export class CollisionWorld {
       }
       position.x += nx * depth;
       position.z += nz * depth;
-      if (!hit || depth > hit.depth) hit = { nx, nz, depth };
+      if (!hit || depth > hit.depth) hit = { nx, nz, depth, slim: s.r < 0.8 };
     }
     return hit;
   }

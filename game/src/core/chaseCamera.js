@@ -54,7 +54,7 @@ export class ChaseCamera {
     return Math.min(max, Math.max(1.2, along - Math.sqrt(r * r - miss * miss)));
   }
 
-  update(dt, input, { mode, position, heading, speed, van }) {
+  update(dt, input, { mode, position, heading, speed, van, room = Infinity }) {
     const cam = this.camera;
     worldUniforms.uSubject.value = this.scene ? 0 : this.reach;
     if (this.scene) {
@@ -103,7 +103,7 @@ export class ChaseCamera {
     }
     let clear = this.collision.clearDistance(this.focus.x, this.focus.y, this.focus.z, dx, dz, want * flat + 0.6) / flat;
     if (van) clear = Math.min(clear, this.shortOfVan(van, dx, dz, want * flat + 0.6) / flat);
-    const reach = Math.min(want, Math.max(0.35, clear));
+    const reach = Math.min(want, room, Math.max(0.35, clear));
     this.reach = lerp(this.reach, reach, ease(reach < this.reach ? 60 : 3.5, dt));
     const side = this.view.side * clamp((this.reach - 1.5) / 3.5);
     /** Too close to see past the courier: the game hides them until there is room again. */
