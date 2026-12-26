@@ -80,11 +80,11 @@ export class SideInstances {
     return this.list.filter((s) => !!s.byBoat === (mode === 'boat')).map((s) => [Math.hypot(s.spot.x - p.x, s.spot.z - p.z), mode === 'foot' ? 7 : s.reach, s.byBoat ? 'Enter the Dead Letter Spout' : 'Open the sluice gate', () => this.ask(s)]);
   }
 
-  ask(side) {
+  ask(side, last = '') {
     const best = this.best(side);
     const [bronze, silver, gold] = side.marks;
     this.game.ui.dialog.open({
-      speaker: side.title, role: best ? `${MEDALS[best.medal]}, best ${this.words(side, best.score)}` : this.tried.has(side.id) ? 'No medal yet' : 'Never tried', text: side.rule,
+      speaker: side.title, role: best ? `${MEDALS[best.medal]}, best ${this.words(side, best.score)}` : this.tried.has(side.id) ? 'No medal yet' : 'Never tried', text: last ? `${last} ${side.rule}` : side.rule,
       reward: `Gold ${gold}, silver ${silver}, bronze ${bronze} ${side.unit}.${this.game.journey.rewards.includes(side.prize.id) ? '' : ` Any medal wins ${side.prize.text}.`}`,
       choices: [{ label: side.byBoat ? 'Clip on the kite' : 'Turn the wheel', note: side.byBoat ? 'About a minute' : 'Under two minutes', pick: () => this.begin(side) }, { label: 'Another time', pick: () => {} }],
     });
@@ -136,7 +136,7 @@ export class SideInstances {
     const p = game.body.position;
     game.celebration.confetti(p.x, p.y + 2.4, p.z, 90);
     game.moments.medal({ medal, title: medal ? `${MEDALS[medal]}!` : this.isClose(side, score) ? 'So close!' : 'No medal yet', line: `${line}${next}  ${notes.join('. ')}`, record: better && before ? 'NEW RECORD' : null });
-    if (!medal) this.again = side;
+    if (!medal) Object.assign(this, { again: side, last: line });
     game.save();
   }
 
@@ -153,7 +153,8 @@ export class SideInstances {
     if (this.again && !game.moments.active && !game.busy && this.free) {
       const side = this.again;
       this.again = null;
-      this.ask(side);
+      this.ask(side, this.last);
+      this.last = '';
     }
     for (const side of this.list) {
       side.update(dt);

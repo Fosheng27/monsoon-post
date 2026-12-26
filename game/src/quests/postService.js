@@ -61,7 +61,9 @@ export class PostService {
     const { spots } = this.game.world;
     const p = this.game.body.position;
     const [near] = Object.keys(ISLANDERS).filter((r) => this.offersAt(r).length).sort((a, b) => Math.hypot(spots[a].x - p.x, spots[a].z - p.z) - Math.hypot(spots[b].x - p.x, spots[b].z - p.z));
-    return near ? `${ISLANDERS[near].name} at ${regionById(near).name} has mail waiting.` : '';
+    if (!near) return '';
+    if (!this.journey.bag.length) this.journey.tracked = `pickup:${near}`;
+    return `${ISLANDERS[near].name} at ${regionById(near).name} has mail waiting.${this.journey.bag.length ? '' : ' Follow the blue line.'}`;
   }
 
   roadLength(from, to) {

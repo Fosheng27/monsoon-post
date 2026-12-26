@@ -476,8 +476,11 @@ export class GullGang {
 
   report(gap) {
     const { hud } = this.game.ui;
+    // The same metres as on the card and the marker.
+    const p = this.game.body.position;
+    const away = Math.hypot(this.thief.x - p.x, this.thief.z - p.z);
     const hearts = '\u25cf'.repeat(this.nerve) + '\u25cb'.repeat(this.full - this.nerve);
-    hud.chip(`${this.thief.name.split(' ')[0]} ${hearts}`, `${Math.max(0, Math.ceil(this.limit - this.gone))} s   ${gap > 0 ? `${Math.round(gap)} m ahead` : 'behind you!'}`);
+    hud.chip(`${this.thief.name.split(' ')[0]} ${hearts}`, `${Math.max(0, Math.ceil(this.limit - this.gone))} s   ${gap > 0 ? `${away < 20 ? Math.round(away) : Math.round(away / 10) * 10} m ahead` : 'behind you!'}`);
   }
 
   /** What the card says to do, and what the T key explains. */
@@ -492,7 +495,9 @@ export class GullGang {
     }
     if (this.time < GETAWAY) return { id: 'gang', text: 'Chase them! Follow the blue line' };
     if (this.thief.stagger > 0) return { id: 'gang', text: 'Got them wobbling! Hit them again!' };
-    if (away > POUNCE[0] && away < POUNCE[1] - 4 && this.game.stunts.boost > 0.1) return { id: 'gang', text: 'NOW! Hold [Shift] and ram them!' };
+    const { yaw } = this.game.van;
+    const inFront = (this.thief.x - p.x) * Math.sin(yaw) + (this.thief.z - p.z) * Math.cos(yaw) > away * 0.8;
+    if (inFront && away > POUNCE[0] && away < POUNCE[1] - 4 && this.game.stunts.boost > 0.1) return { id: 'gang', text: 'NOW! Hold [Shift] and ram them!' };
     if (away < HORN_REACH && this.trick === 'muffs') return { id: 'gang', text: 'Earmuffs! Hold [Shift] and ram the scooter!' };
     if (away < HORN_REACH) return { id: 'gang', text: this.horn > 0 ? 'Ram the scooter!' : 'Press [H] to honk, or ram the scooter!' };
     // Said once and then left alone until there is something worth burning.

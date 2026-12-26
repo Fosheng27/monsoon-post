@@ -14,17 +14,23 @@ export class Interactions {
     const at = (x, z) => Math.hypot(x - p.x, z - p.z);
     const list = [];
     const wanted = (...ids) => ids.includes(game.step?.id);
-    const add = (distance, reach, label, run) => distance < reach && list.push({ rank: distance / reach, label, run });
+    const add = (distance, reach, label, run, person = null) => distance < reach && list.push({ rank: distance / reach, label, run, person });
 
     // Whoever the courier is looking at comes before the van standing behind.
     const faced = (s) => (s.x - p.x) * Math.sin(player.yaw) + (s.z - p.z) * Math.cos(player.yaw) > at(s.x, s.z) * 0.6 ? 0.3 : 1;
+    // Somebody nearer than the van, and not yet spoken to on this stop, comes first of all.
+    if (mode !== 'foot') this.greeted = null;
+    const ahead = (s, region) => this.greeted !== region && at(s.x, s.z) < 3 && at(s.x, s.z) < at(van.position.x, van.position.z);
     if (mode === 'foot') {
       // What the card asks for always wins.
-      add(wanted('van-door', 'to-van') && at(van.position.x, van.position.z) < 5 ? 0 : at(van.position.x, van.position.z), 5, 'Drive the mail van', () => game.travel.enter('van'));
+      add(wanted('van-door', 'to-van', 'chat') && at(van.position.x, van.position.z) < 5 ? 0 : at(van.position.x, van.position.z), 5, 'Drive the mail van', () => game.travel.enter('van'));
       add(at(boat.position.x, boat.position.z), 5.2, 'Take the mail boat', () => game.travel.enter('boat'));
       for (const region of Object.keys(ISLANDERS)) {
         const spot = world.spots[region];
-        add(wanted('at-person') && at(spot.x, spot.z) < 4.6 && game.navigation.goal?.x === spot.x ? 0 : at(spot.x, spot.z) < 4.6 ? at(spot.x, spot.z) * faced(spot) : 99, 4.6, game.post.arrivalsFor(region).length ? `Hand the parcel to ${ISLANDERS[region].name}` : `Talk to ${ISLANDERS[region].name}`, () => game.post.talk(region));
+        add(ahead(spot, region) ? -1 : wanted('at-person') && at(spot.x, spot.z) < 4.6 && game.navigation.goal?.x === spot.x ? 0 : at(spot.x, spot.z) < 4.6 ? at(spot.x, spot.z) * faced(spot) : 99, 4.6, game.post.arrivalsFor(region).length ? `Hand the parcel to ${ISLANDERS[region].name}` : `Talk to ${ISLANDERS[region].name}`, () => {
+          this.greeted = region;
+          game.post.talk(region);
+        }, ISLANDERS[region].name);
       }
       for (const key of ['townWorkshop', 'harbourWorkshop']) add(at(world.spots[key].x, world.spots[key].z), 4.4, 'Visit the workshop', () => game.workshop.open());
       for (const t of game.lighthouses.towers) {

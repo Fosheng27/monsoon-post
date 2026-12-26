@@ -64,7 +64,7 @@ export class StarRating {
     const left = Math.ceil(parcel.par - parcel.time);
     return [
       { on: left > 0, text: left > 0 ? `${left} s` : 'late' },
-      { on: care, text: care ? 'no crashes' : 'dented' },
+      { on: care, text: !care ? 'dented' : parcel.knocks ? `${parcel.knocks} of 2 bumps` : 'no crashes' },
       { on: parcel.style >= parcel.wow, text: `${Math.min(parcel.style, parcel.wow)}/${parcel.wow}` },
     ];
   }

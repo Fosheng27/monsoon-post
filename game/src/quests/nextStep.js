@@ -105,7 +105,9 @@ export function nextStep(game) {
   if (full && task.kind === 'pickup') return say(['full', `Your bag is full, ${journey.bag.length} of ${bagSize(journey)}. Press [Tab] to pick a parcel to deliver first`]);
   const p = game.body.position;
   const away = Math.hypot(goal.x - p.x, goal.z - p.z);
-  return say((mode === 'foot' ? onFoot : mode === 'van' ? inVan : inBoat)(game, task, goal, away));
+  const { person } = game.interactions?.near ?? {};
+  const step = (mode === 'foot' ? onFoot : mode === 'van' ? inVan : inBoat)(game, task, goal, away);
+  return say(mode === 'foot' && person && step[0] === 'van-door' ? ['chat', `Press [E] to talk to ${person}, or walk to the van`] : step);
 }
 
 /** One longer piece of help for each kind of step, for a player who has got stuck on it. */
