@@ -137,6 +137,6 @@ export class StormDriving {
     this.lightning.call(p.x - p.dz * off, p.z + p.dx * off);
     if (!this.ringTold) game.ui.hud.toast('Pink ring ahead: lightning lands there. Steer round it!', 'warn');
     this.ringTold = true;
-    this.wait = 4.5 + Math.random() * 4;
+    this.wait = 3 + Math.random() * 3;
   }
 }

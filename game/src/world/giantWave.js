@@ -33,7 +33,7 @@ const fragmentShader = `
     // Lace: thin torn threads of foam sliding down the face, thicker toward the lip.
     float lace = 1.0 - abs(mid * 2.0 - 1.0);
     float foam = smoothstep(0.90, 0.985, lace + (fine - 0.5) * 0.3) * (0.10 + 0.5 * smoothstep(0.1, 0.5, up));
-    float torn = up + (slow - 0.5) * 0.10 + (mid - 0.5) * 0.10 + (fine - 0.5) * 0.06;
+    float torn = up + (slow - 0.5) * 0.09 + (mid - 0.5) * 0.05 + (fine - 0.5) * 0.03;
     foam = max(foam, smoothstep(0.485, 0.545, torn) * smoothstep(0.93, 0.74, torn));
     foam = max(foam, smoothstep(0.13, 0.03, up + (mid - 0.5) * 0.10 + (fine - 0.5) * 0.05));
     c = mix(c, vec3(0.02, 0.2, 0.3), smoothstep(0.84, 0.94, up) * (1.0 - uFlood * 0.5));
@@ -135,11 +135,11 @@ export class GiantWave {
     for (let i = 0; i <= ACROSS; i++) {
       const u = i / ACROSS;
       const q = this.shape(u, arms, height);
-      const swell = 1 + Math.sin(u * 34 + time * 3.1) * 0.05 + Math.sin(u * 13 - time * 4.3) * 0.06;
+      const swell = 1 + Math.sin(u * 15 + time * 1.9) * 0.035 + Math.sin(u * 8 - time * 2.6) * 0.04;
       const scale = Math.sqrt(q.tall / 14);
       for (let k = 0; k < rows; k++) {
         const [out, up] = CUT[k];
-        const reach = out * scale * (1 + Math.sin(u * 51 + time * 5 + k) * 0.08);
+        const reach = out * scale * (1 + Math.sin(u * 22 + time * 3.4 + k * 0.6) * 0.06);
         const p = route(s + q.s + reach * q.ahead, q.lane - reach * q.inward);
         this.positions.setXYZ(i * rows + k, p.x, p.y + up * q.tall * swell, p.z);
       }

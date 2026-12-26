@@ -239,6 +239,23 @@ export class StormFront {
       trace([...line(this.x), project(-3600, 1500), project(-3600, -1500)]);
       g.closePath();
     };
+    // The edge is walked point by point, so its pieces meet in round joints instead of being cut off.
+    const dry = (x, z, but) => lit.some((l) => l !== but && Math.hypot(l.x - x, l.y - z) < l.z);
+    const walk = (points) => {
+      let drawing = false;
+      for (const [x, z, seen] of points) {
+        if (seen) g[drawing ? 'lineTo' : 'moveTo'](...project(x, z));
+        drawing = seen;
+      }
+    };
+    const edge = (at, bites) => {
+      g.beginPath();
+      walk(Array.from({ length: 501 }, (_, i) => [this.edgeAt(i * 6 - 1500, at), i * 6 - 1500]).map(([x, z]) => [x, z, !dry(x, z)]));
+      if (!bites) return;
+      for (const l of lit) {
+        walk(Array.from({ length: 361 }, (_, i) => [l.x + Math.cos((i / 360) * TAU) * l.z, l.y + Math.sin((i / 360) * TAU) * l.z]).map(([x, z]) => [x, z, x < this.edgeAt(z) && !dry(x, z, l)]));
+      }
+    };
     g.save();
     g.lineJoin = 'round';
     g.save();
@@ -258,13 +275,13 @@ export class StormFront {
     }
     g.stroke();
     g.restore();
-    g.beginPath();
-    trace(line(this.x));
+    g.restore();
+    g.lineCap = 'round';
+    edge(this.x, true);
     this.strokeEdge(g, box);
     if (closeness !== null && this.peak(closeness) > this.x + 50) {
-      g.beginPath();
-      trace(line(this.peak(closeness)));
-      g.setLineDash([11, 9]);
+      edge(this.peak(closeness), false);
+      g.setLineDash([11, 13]);
       g.strokeStyle = 'rgba(16, 24, 50, .75)';
       g.lineWidth = 6;
       g.stroke();
@@ -272,17 +289,6 @@ export class StormFront {
       g.lineWidth = 3;
       g.stroke();
       g.setLineDash([]);
-    }
-    g.restore();
-    for (const l of lit) {
-      g.save();
-      cloud();
-      g.clip();
-      spare(lit.filter((o) => o !== l));
-      g.beginPath();
-      circle(l);
-      this.strokeEdge(g, box);
-      g.restore();
     }
     g.restore();
   }

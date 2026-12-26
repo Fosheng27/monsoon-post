@@ -30,7 +30,7 @@ export class FirstRound {
   /** What the task card shows: how far along, what was just ticked and what comes now. */
   get progress() {
     const { step } = this.state;
-    return this.active ? { step, count: LESSONS.length, last: LESSONS[step - 1]?.label ?? null, now: LESSONS[step].label } : null;
+    return this.active ? { step, count: LESSONS.length, last: step === 3 && !this.state.jumped ? null : LESSONS[step - 1]?.label ?? null, now: LESSONS[step].label } : null;
   }
 
   /** Two of the lessons have words of their own; the others are what the task card says anyway. */
@@ -48,7 +48,7 @@ export class FirstRound {
     const { van, collision } = this.game;
     return collision.ramps.some((r) => {
       const [dx, dz] = [r.x - van.position.x, r.z - van.position.z];
-      return Math.hypot(dx, dz) < 260 && dx * Math.sin(van.yaw) + dz * Math.cos(van.yaw) > 0;
+      return Math.hypot(dx, dz) < 170 && dx * Math.sin(van.yaw) + dz * Math.cos(van.yaw) > 0;
     });
   }
 

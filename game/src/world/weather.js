@@ -9,7 +9,7 @@ export const MONSOON_DAY = 8;
 const KINDS = {
   clear: { name: 'Clear', cloud: 0.12, gloom: 0, rain: 0, wind: 0.35 },
   breezy: { name: 'Trade wind', cloud: 0.27, gloom: 0.03, rain: 0, wind: 0.7 },
-  storm: { name: 'Monsoon', cloud: 1, gloom: 0.85, rain: 1, wind: 1.5 },
+  storm: { name: 'Monsoon', cloud: 1, gloom: 0.7, rain: 1, wind: 1.5 },
 };
 
 /** What it is like inside the storm front. */

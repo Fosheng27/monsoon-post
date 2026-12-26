@@ -6,6 +6,8 @@ import { sheet } from './interfaceScale.js';
 const MOST = 3;
 const [NEAR, FAR] = [170, 1700];
 const [HALF, TALL] = [92, 46];
+/** The task card and the clock keep this much of either side to themselves. */
+const CARD = 345;
 
 export class HorizonNames {
   constructor(parent) {
@@ -55,7 +57,7 @@ export class HorizonNames {
   }
 
   update(dt, game) {
-    const quiet = game.busy || game.moments.active || game.storm.active || game.gang.active || game.lampRuns.run || this.hud.querySelector('.banner.on');
+    const quiet = game.busy || game.moments.active || game.storm.active || game.gang.active || game.lampRuns.run || game.sides.flying || this.hud.querySelector('.banner.on');
     this.wait -= dt;
     if (this.wait <= 0) {
       this.wait = 0.4;
@@ -70,7 +72,7 @@ export class HorizonNames {
     this.labels.forEach((label, i) => {
       const p = this.chosen[i];
       const at = !quiet && p && this.project(game, p);
-      const free = at && at.y > 112 && at.x > 330 && at.x < sheet.width - 330 && taken.every((t) => Math.abs(t.x - at.x) > HALF * 1.9 || Math.abs(t.y - at.y) > TALL);
+      const free = at && at.y > 112 && at.x > CARD + HALF && at.x < sheet.width - CARD && taken.every((t) => Math.abs(t.x - at.x) > HALF * 1.9 || Math.abs(t.y - at.y) > TALL);
       label.root.classList.toggle('on', !!free);
       if (!free) return;
       taken.push(at);

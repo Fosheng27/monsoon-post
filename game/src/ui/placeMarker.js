@@ -23,7 +23,7 @@ export class PlaceMarker {
   panels() {
     if (this.boxes && this.boxesFor === `${sheet.width}/${sheet.height}/${this.age >> 3}`) return this.boxes;
     this.boxesFor = `${sheet.width}/${sheet.height}/${this.age >> 3}`;
-    this.boxes = ['.task', '.clock', '.minimap', '.purse', '.speed', '.boost'].map((s) => this.hud.querySelector(s)).filter((e) => e.offsetWidth)
+    this.boxes = ['.task', '.clock', '.minimap', '.purse', '.speed', '.boost', '.toasts'].map((s) => this.hud.querySelector(s)).filter((e) => e.offsetWidth)
       .map((e) => ({ left: e.offsetLeft, top: e.offsetTop, right: e.offsetLeft + e.offsetWidth, bottom: e.offsetTop + e.offsetHeight }));
     return this.boxes;
   }

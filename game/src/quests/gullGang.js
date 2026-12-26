@@ -603,7 +603,8 @@ export class GullGang {
     return {
       task: { id: 'chase', kind: 'chase', title: `Stolen: ${jobById(parcel.id).item}`, detail: `${thief.name} of the Gull Gang`, x: thief.x, z: thief.z },
       goal: { kind: 'thief', name: this.speech > 0 ? `\u201c${this.words}\u201d` : thief.name, x: thief.x, z: thief.z, top: thief.root.position.y + 2.7 },
-      route: [{ x: this.game.van.position.x, z: this.game.van.position.z }, ...this.path.slice(from + 1, to), { x: thief.x, z: thief.z }],
+      // The line runs on past the scooter, so there is always road to read ahead.
+      route: [{ x: this.game.van.position.x, z: this.game.van.position.z }, ...this.path.slice(from + 1, to + 23)],
     };
   }
 }

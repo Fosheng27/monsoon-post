@@ -66,7 +66,7 @@ export class DayNight {
     this.shade.color.lerpColors(a[5], b[5], t);
     // Rain at night still leaves enough light to drive by.
     this.shade.groundColor.lerpColors(a[6], b[6], t);
-    this.shade.intensity = lerp(a[7], b[7], t) * (1 + gloom * 0.25) * lerp(1.95, 1.7, this.night) * (1 + this.night * gloom * 0.9);
+    this.shade.intensity = lerp(a[7], b[7], t) * (1 + gloom * 0.6) * lerp(1.95, 1.7, this.night) * (1 + this.night * gloom * 0.9);
     u.uNight.value = Math.max(this.night, gloom * 0.55);
     u.uSunColor.value.copy(this.sun.color).multiplyScalar(this.night > 0.6 ? 0.25 : 1 - gloom * 0.85);
 

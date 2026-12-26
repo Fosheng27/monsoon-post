@@ -13,7 +13,7 @@ import { PlaceMarker } from './placeMarker.js';
 import { DISCOVERIES } from '../quests/discoveries.js';
 import { STAMPS } from '../quests/stampBook.js';
 
-const metres = (d) => (d > 950 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`);
+const metres = (d) => (d > 950 ? `${(d / 1000).toFixed(1)} km` : `${d < 20 ? Math.round(d) : Math.round(d / 10) * 10} m`);
 
 export class Hud {
   constructor(parent, chart) {

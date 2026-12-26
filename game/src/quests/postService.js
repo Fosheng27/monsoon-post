@@ -52,8 +52,16 @@ export class PostService {
     choices.push({ label: 'Back to the road', pick: () => {} });
     const night = journey.hour > 17.2 || journey.hour < 6;
     choices.push({ label: night ? 'Rest here until dawn' : 'Rest here until dusk', note: journey.finished ? 'No hurry. The lamps will keep' : 'Time passes; so does the monsoon', pick: () => game.season.rest(night ? 6.4 : 17.4) });
-    const text = !offers.length ? (journey.finished ? person.after : person.idle) : full ? `Your bag is full, ${journey.bag.length} of ${bagSize(journey)}. Deliver a parcel first, then come back.` : offers.length > 1 ? 'Two parcels waiting. Take whichever suits your road.' : 'One parcel waiting for a steady pair of hands.';
+    const text = !offers.length ? (journey.finished ? person.after : `${person.idle} ${this.whereNext()}`) : full ? `Your bag is full, ${journey.bag.length} of ${bagSize(journey)}. Deliver a parcel first, then come back.` : offers.length > 1 ? 'Two parcels waiting. Take whichever suits your road.' : 'One parcel waiting for a steady pair of hands.';
     game.ui.dialog.open({ speaker: person.name, role: person.role, text, choices });
+  }
+
+  /** Nothing here: say who does have something, the nearest first. */
+  whereNext() {
+    const { spots } = this.game.world;
+    const p = this.game.body.position;
+    const [near] = Object.keys(ISLANDERS).filter((r) => this.offersAt(r).length).sort((a, b) => Math.hypot(spots[a].x - p.x, spots[a].z - p.z) - Math.hypot(spots[b].x - p.x, spots[b].z - p.z));
+    return near ? `${ISLANDERS[near].name} at ${regionById(near).name} has mail waiting.` : '';
   }
 
   roadLength(from, to) {

@@ -14,9 +14,10 @@ function beamMaterial() {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { uPower: { value: 0 } },
-    vertexShader: 'varying vec2 vAt; varying float vNear; void main() { vAt = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); vNear = smoothstep(4.0, 45.0, -p.z); gl_Position = projectionMatrix * p; }',
+    // A fan seen from its edge would be a hard bright line, so it fades and leaves the other one to be seen.
+    vertexShader: 'varying vec2 vAt; varying float vNear; void main() { vAt = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); vNear = smoothstep(4.0, 45.0, -p.z) * smoothstep(0.0, 0.22, abs(dot(normalize(normalMatrix * normal), normalize(p.xyz)))); gl_Position = projectionMatrix * p; }',
     fragmentShader: `uniform float uPower; varying vec2 vAt; varying float vNear;
-      void main() { float side = (pow(1.0 - abs(vAt.x * 2.0 - 1.0), 1.7) + pow(1.0 - abs(vAt.x * 2.0 - 1.0), 9.0) * 0.6); gl_FragColor = vec4(vec3(1.0, 0.87, 0.56) * uPower * vNear * side * pow(1.0 - vAt.y, 0.95), 1.0); }`,
+      void main() { float side = (pow(1.0 - abs(vAt.x * 2.0 - 1.0), 1.8) + pow(1.0 - abs(vAt.x * 2.0 - 1.0), 6.0) * 0.22); gl_FragColor = vec4(vec3(1.0, 0.87, 0.56) * uPower * vNear * side * pow(1.0 - vAt.y, 0.95), 1.0); }`,
   });
 }
 
@@ -24,6 +25,7 @@ function beamMaterial() {
 function beamGeometry(length, spread) {
   const position = [];
   const uv = [];
+  const normal = [];
   const index = [];
   for (const dir of [1, -1]) {
     for (const plane of [0, 1]) {
@@ -35,12 +37,14 @@ function beamGeometry(length, spread) {
         const k = position.length / 3;
         position.push(...p(-w, t * length), ...p(0, t * length), ...p(w, t * length));
         uv.push(0, t, 0.5, t, 1, t);
+        for (let q = 0; q < 3; q++) normal.push(plane, 1 - plane, 0);
         if (i < PIECES) for (const j of [k, k + 1]) index.push(j, j + 1, j + 3, j + 3, j + 1, j + 4);
       }
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(index);
   return g;

@@ -6,6 +6,7 @@ const placeName = (leg) => leg.name ?? 'the blue light';
 
 function onFoot(game, task, leg, away) {
   const name = placeName(leg);
+  if (game.player.state === 'glide') return ['glide', 'Gliding! Hold [Space], steer with [A] and [D], dive with [Shift]'];
   if (game.player.swimming && leg.callVan) return ['swim', 'Swim to the nearest beach. Hold [Shift] to swim faster'];
   if (leg.kind === 'van') return away < 4 ? ['van-door', 'Press [E] to get into the van'] : ['to-van', 'Walk to the van and press [E] to get in'];
   if (leg.kind === 'boat') return away < 5.2 ? ['boat-side', 'Press [E] to board the mail boat'] : ['to-boat', 'Walk along the pier to the mail boat and press [E]'];

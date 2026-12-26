@@ -3,6 +3,7 @@ import { ROUTE_COLORS } from '../quests/routeChoice.js';
 import { monsoonCloseness } from '../quests/journey.js';
 import { HALF_WORLD, LIGHTHOUSES, REGIONS, WORLD_SIZE } from '../world/regions.js';
 import { sheet } from './interfaceScale.js';
+import { RISKS, clock } from './routePanel.js';
 import { drawIcon, mapSymbols, strokeRoute } from './mapPainter.js';
 import { clamp } from '../core/mathTools.js';
 
@@ -15,7 +16,7 @@ export class FullMap {
     this.root.innerHTML = `
       <aside class="airmail"><h2>The Pelita Isles</h2><div class="lamps"></div><h3>Your mail round</h3><ol class="tasks"></ol>
         <div class="legend"></div><p class="keys">Click sets a marker, wheel zooms, drag moves. <b>Tab</b> folds this list, <b>M</b> closes.</p></aside>
-      <div class="chart"><canvas></canvas></div>`;
+      <div class="chart"><canvas></canvas><div class="ways"></div></div>`;
     parent.append(this.root);
     this.canvas = this.root.querySelector('canvas');
     this.g = this.canvas.getContext('2d');
@@ -112,7 +113,7 @@ export class FullMap {
   }
 
   drawLegend() {
-    const entries = [['mail', 'Mail waiting', {}], ['light', 'Dark light', {}], ['light', 'Lit light', { lit: true }], ['workshop', 'Workshop', {}], ['found', 'Discovery', {}], ['hint', 'Rumour', {}], ['van', 'Van', {}], ['boat', 'Boat', {}], ['gate', 'Set piece', { color: '#7ff0e4' }]];
+    const entries = [['mail', 'Mail waiting', {}], ['light', 'Dark light', {}], ['light', 'Lit light', { lit: true }], ['workshop', 'Workshop', {}], ['found', 'Discovery', {}], ['hint', 'Rumour', {}], ['van', 'Van', {}], ['boat', 'Boat', {}], ['gate', 'Adventure', { color: '#7ff0e4' }]];
     const box = this.root.querySelector('.legend');
     for (const [kind, label, options] of entries) {
       const item = document.createElement('span');
@@ -145,9 +146,19 @@ export class FullMap {
     this.drawGrid(g, box, project);
     this.game.front.draw(g, project, this.scale, box, monsoonCloseness(this.game.journey));
     // The ways not taken stay on the chart, thinner, as long as the parcel is under way.
-    for (const o of this.game.routes.others) strokeRoute(g, o.way, project, 3.5, o.color);
-    strokeRoute(g, this.game.navigation.route, project, 6.5, this.game.routes.color ?? ROUTE_COLORS[0]);
+    for (const o of this.game.routes.others) strokeRoute(g, o.way, project, 5, o.color);
+    strokeRoute(g, this.game.navigation.route, project, 9, this.game.routes.color ?? ROUTE_COLORS[0]);
     this.drawLabels(g, project);
+    this.writeKey();
+  }
+
+  /** What the colours mean, while there is something to choose or a storm to dodge. */
+  writeKey() {
+    const { routes, front } = this.game;
+    const ways = routes.current && routes.offered?.id === routes.current.id ? routes.offered.options : [];
+    const rows = ways.map((o) => `<li class="${o.color === routes.current.chosen.color ? 'on' : ''}" style="--route:${o.color}"><i></i><b>${o.name}</b><span>${clock(o.time)}</span><span>${o.pay} coins</span><em>${o.risks.map((r) => RISKS[r][0]).join(', ') || 'Quiet'}</em></li>`);
+    if (front.power > 0.3 && front.curtain.visible) rows.push('<li class="rain"><i></i><b>Storm now</b><em>+50% pay, wet, lightning. Dashes: tonight</em></li>');
+    this.root.querySelector('.ways').innerHTML = rows.length ? `<ol>${rows.join('')}</ol>` : '';
   }
 
   drawGrid(g, box, project) {
@@ -206,9 +217,9 @@ export class FullMap {
     for (const s of symbols) {
       const [x, y] = project(s.x, s.z);
       if (s.kind === 'light') label(s.label.replace(' Light', ''), x, y, 30, 18, 'italic 700 16px Georgia, serif', s.lit ? '#ffe28a' : '#e8edf2');
-      else if (s.label && this.zoom > 1.6) label(s.label, x, y, 21, 14, '13px "Trebuchet MS", sans-serif', '#fff');
+      else if (s.label && this.zoom > 2.2) label(s.label, x, y, 21, 14, '13px "Trebuchet MS", sans-serif', '#fff');
     }
-    if (game.navigation.goal) drawIcon(g, 'goal', ...project(game.navigation.goal.x, game.navigation.goal.z - 14 / this.scale), 32);
-    drawIcon(g, 'player', ...project(game.body.position.x, game.body.position.z), 27, { turn: Math.PI - game.body.yaw });
+    if (game.navigation.goal) drawIcon(g, 'goal', ...project(game.navigation.goal.x, game.navigation.goal.z - 21 / this.scale), 52);
+    drawIcon(g, 'player', ...project(game.body.position.x, game.body.position.z), 44, { turn: Math.PI - game.body.yaw });
   }
 }

@@ -159,7 +159,7 @@ export class SideInstances {
       side.update(dt);
       const away = Math.hypot(side.spot.x - game.camera.position.x, side.spot.z - game.camera.position.z);
       side.light.visible = this.open && !this.flying && !game.storm.active;
-      side.light.material.uniforms.uPower.value = clamp((away - 40) / 160) * 0.62;
+      side.light.material.uniforms.uPower.value = clamp((away - 40) / 160) * (0.36 + 0.3 * game.day.night);
       const near = Math.hypot(side.spot.x - p.x, side.spot.z - p.z);
       if (this.open && near < 190 && !this.told.has(side.id) && !game.busy && !game.gang.active && !game.storm.active && !this.flying) {
         this.told.add(side.id);

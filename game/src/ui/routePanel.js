@@ -2,13 +2,13 @@
 import { drawIcon, mapSymbols, strokeRoute, toChart } from './mapPainter.js';
 
 const [WIDTH, HEIGHT] = [880, 560];
-const RISKS = {
+export const RISKS = {
   storm: ['Storm', 'M5 13a5 5 0 0 1 1-10 6 6 0 0 1 11 1 5 5 0 0 1 2 9zM12 13l-4 7h4l-1 5 6-8h-4l2-4z'],
   gulls: ['Gulls', 'M1 9c4-5 8-5 11 1 3-6 7-6 11-1-4-2-7-1-9 4l-2 5-2-5C8 8 5 7 1 9z'],
   rough: ['Rough', 'M1 20 7 9l4 6 5-10 7 15zM3 23h18v2H3z'],
   sights: ['Sights', 'M12 5C6 5 2 10 1 13c1 3 5 8 11 8s10-5 11-8c-1-3-5-8-11-8zm0 3a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4z'],
 };
-const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
 export class RoutePanel {
   constructor(parent, game, chart) {
