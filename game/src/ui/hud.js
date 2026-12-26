@@ -8,7 +8,10 @@ import { drawIcon } from './mapPainter.js';
 import { withKeyCaps } from './keyCaps.js';
 import { MiniMap } from './miniMap.js';
 import { RankBar } from './rankBar.js';
+import { HorizonNames } from './horizonNames.js';
 import { PlaceMarker } from './placeMarker.js';
+import { DISCOVERIES } from '../quests/discoveries.js';
+import { STAMPS } from '../quests/stampBook.js';
 
 const metres = (d) => (d > 950 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`);
 
@@ -24,7 +27,7 @@ export class Hud {
       <section class="storm"><div class="mirror"></div><p><b></b><i><u></u><s></s></i></p></section><div class="wash"></div>
       <section class="combo"><b></b><span></span></section>
       <section class="boost"><kbd>Shift</kbd><i><b></b></i></section>
-      <section class="purse"><div class="lamps"></div><p><b class="coins"></b> coins <b class="oil"></b> oil <b class="starcount"></b> \u2605</p><div class="bag"></div></section>
+      <section class="purse"><div class="lamps"></div><p><b class="coins"></b> coins <b class="oil"></b> oil <b class="starcount"></b> \u2605</p><p class="counts"></p><div class="bag"></div></section>
       <section class="speed"><b></b><span>km/h</span></section>
       <div class="prompt"><kbd>E</kbd><span></span></div><div class="hint"></div><div class="help"></div><div class="look">Click the picture to look around with the mouse</div>
       <div class="banner"><h2></h2><p></p></div><div class="toasts"></div>`;
@@ -32,6 +35,7 @@ export class Hud {
     this.find = (s) => this.root.querySelector(s);
     this.miniMap = new MiniMap(this.root, chart);
     this.marker = new PlaceMarker(this.root);
+    this.horizon = new HorizonNames(this.root);
     this.rank = new RankBar(this.root);
     this.compass = this.find('.compass').getContext('2d');
     this.written = new Map();
@@ -193,6 +197,7 @@ export class Hud {
   update(dt, game) {
     this.miniMap.update(dt, game);
     this.marker.update(game, metres(game.navigation.distance ?? 0));
+    this.horizon.update(dt, game);
     this.compassTimer -= dt;
     if (this.compassTimer <= 0) {
       this.compassTimer = 0.05;
@@ -277,8 +282,9 @@ export class Hud {
   showPurse({ journey }) {
     this.write('.coins', String(journey.coins));
     this.write('.oil', String(journey.oil));
-    const lamps = LIGHTHOUSES.map((l) => (journey.lit.includes(l.id) ? '<i class="lit"></i>' : '<i></i>')).join('');
+    const lamps = LIGHTHOUSES.map((l) => (journey.lit.includes(l.id) ? '<i class="lit"></i>' : '<i></i>')).join('') + `<span>${journey.lit.length}/${LIGHTHOUSES.length}</span>`;
     if (this.lampsHtml !== lamps) this.find('.purse .lamps').innerHTML = this.lampsHtml = lamps;
+    this.write('.counts', `${journey.found.length}/${DISCOVERIES.length} places   ${journey.stamps.length}/${STAMPS.length} stamps`);
     let bag = '';
     for (let i = 0; i < bagSize(journey); i++) {
       const parcel = journey.bag[i];

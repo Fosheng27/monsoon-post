@@ -8,11 +8,11 @@ function stripTexture(dirt) {
   c.width = 128;
   c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = dirt ? '#b48c5e' : '#7b7b74';
+  g.fillStyle = dirt ? '#c69c69' : '#a5a298';
   g.fillRect(0, 0, 128, 256);
   for (let i = 0; i < 2600; i++) {
     const v = (Math.sin(i * 91.7) * 43758.5) % 1;
-    g.fillStyle = `rgba(${v > 0 ? '255,240,220' : '20,18,24'},${dirt ? 0.09 : 0.06})`;
+    g.fillStyle = `rgba(${v > 0 ? '255,240,220' : '20,18,24'},${dirt ? 0.07 : 0.035})`;
     g.fillRect((i * 37.7) % 128, (i * 91.3) % 256, 2 + (i % 3), 2 + (i % 4));
   }
   if (dirt) {
@@ -22,7 +22,7 @@ function stripTexture(dirt) {
     g.fillStyle = 'rgba(130,160,70,.35)';
     g.fillRect(56, 0, 14, 256);
   } else {
-    g.fillStyle = '#efe6cf';
+    g.fillStyle = '#fffaf0';
     g.fillRect(6, 0, 4, 256);
     g.fillRect(118, 0, 4, 256);
     g.fillStyle = '#f5b83d';

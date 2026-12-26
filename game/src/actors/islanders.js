@@ -61,6 +61,12 @@ export class Islanders {
     }
   }
 
+  /** Somebody for every field that was sown. */
+  settleFields(farmers) {
+    const trades = ['farmer', 'gardener', 'farmer', 'walker', 'gardener'];
+    farmers.forEach((f, i) => this.add({ boots: '#5a3b28', skin: SKINS[i % SKINS.length], hair: HAIRS[i % HAIRS.length], ...TRADES[trades[i % trades.length]] }, f.x, f.z, f.yaw, 4));
+  }
+
   add(look, x, z, yaw, roam) {
     const model = createPerson(look);
     model.root.visible = false;

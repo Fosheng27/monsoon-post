@@ -26,9 +26,9 @@ function tuftGeometry(count) {
   // A flower head, folded away on every tuft that does not bloom.
   for (let petal = 0; petal < 2; petal++) {
     const a = petal * 1.57;
-    const [c, s] = [Math.cos(a) * 0.055, Math.sin(a) * 0.055];
+    const [c, s] = [Math.cos(a) * 0.10, Math.sin(a) * 0.10];
     const k = position.length / 3;
-    position.push(-c, 0.52, -s, c, 0.52, s, 0, 0.62, 0);
+    position.push(-c, 0.6, -s, c, 0.6, s, 0, 0.42, 0);
     index.push(k, k + 1, k + 2);
     bloom.push(1, 1, 1);
   }
@@ -73,7 +73,7 @@ export class Grass {
           float grow = step(seed.z * 0.92 + 0.08, traits.g) * edge;
           vec3 plot = paddyAt(uvSpot);
           if (rice > 0.5) grow *= step(1.3, plot.x) * step(plot.z, 0.70);
-          float blooms = step(fract(seed.w * 37.0), smoothstep(0.50, 0.68, patches.r) * 0.55) * (1.0 - rice);
+          float blooms = step(fract(seed.w * 37.0), smoothstep(0.40, 0.60, patches.r) * 0.62) * (1.0 - rice);
           grow *= mix(1.0, blooms, bloom);
           float turn = seed.w * 6.283;
           mat2 spin = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
@@ -83,11 +83,11 @@ export class Grass {
           transformed.xz += vec2(0.9, 0.5) * tip * uWind * 0.35 * (sin(uTime * 2.1 + spot.x * 0.35 + spot.y * 0.22) + 0.4);
           transformed += vec3(spot.x, texture2D(uHeights, uvSpot).r - 0.03, spot.y);
           vec3 ground = texture2D(uPaint, uvSpot).rgb;
-          vec3 blade = mix(ground, vec3(0.42, 0.36, 0.13), fract(seed.w * 53.0) * 0.38) * mix(0.72, 1.22, smoothstep(0.0, 0.5, tip));
+          vec3 blade = mix(ground, vec3(0.42, 0.55, 0.12), fract(seed.w * 53.0) * 0.34) * mix(0.84, 1.24, smoothstep(0.0, 0.5, tip));
           blade = mix(blade, vec3(0.20, 0.38, 0.07) * mix(0.8, 1.35, tip), rice * step(plot.y, 0.46));
           blade = mix(blade, vec3(0.62, 0.44, 0.09) * mix(0.7, 1.25, tip), rice * step(0.8, plot.y));
           float hue = patches.g + seed.x * 0.16;
-          vec3 petals = hue < 0.50 ? vec3(0.95, 0.90, 0.78) : hue < 0.60 ? vec3(0.95, 0.62, 0.10) : vec3(0.72, 0.28, 0.52);
+          vec3 petals = hue < 0.50 ? vec3(1.0, 0.95, 0.84) : hue < 0.60 ? vec3(1.0, 0.66, 0.08) : vec3(0.92, 0.26, 0.50);
           vBlade = mix(blade, petals, bloom);`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vBlade;')

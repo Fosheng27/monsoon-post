@@ -20,7 +20,7 @@ function lineMaterial() {
         vec3 color = mix(uColor, mix(uColor, vec3(1.0), 0.8), bright);
         float edge = smoothstep(1.0, 0.86, side);
         float ends = smoothstep(1.0, 5.0, vAt.y) * smoothstep(0.0, 9.0, uLength - vAt.y);
-        gl_FragColor = vec4(color, edge * ends * mix(0.66, 0.95, bright));
+        gl_FragColor = vec4(color, edge * ends * mix(0.88, 0.98, bright));
         #include <colorspace_fragment>
       }`,
   });
@@ -103,7 +103,7 @@ export class GuideLine {
     const points = route.length > 1 ? this.walkRoute(route, p) : [];
     this.line.visible = points.length > 2;
     if (!this.line.visible) return;
-    const half = game.mode === 'foot' ? 0.34 : game.mode === 'boat' ? 0.9 : 0.55;
+    const half = game.mode === 'foot' ? 0.34 : game.mode === 'boat' ? 0.95 : 0.8;
     const surface = (x, z) => (goal.water ? world.water.heightAt(x, z) + 0.3 : Math.max(roads.deckHeight(x, z) ?? collision.groundAt(x, z), -0.1) + 0.17);
     points.forEach((q, i) => {
       const a = points[Math.max(0, i - 1)];

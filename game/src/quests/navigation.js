@@ -107,7 +107,10 @@ export class Navigation {
       // The pier next to the task, or else a pier on the road, near both the boat and the task.
       let dock = docks.reduce((a, b) => (toTask(b) < toTask(a) ? b : a));
       if (toTask(dock) > 260) dock = docks.filter((d) => d.byRoad).reduce((a, b) => (near(b) + toTask(b) < near(a) + toTask(a) ? b : a));
-      return { x: dock.x, z: dock.z, water: true, kind: 'dock', name: dock.name };
+      const tower = task.kind === 'light' && toTask(dock) < 260 && game.lighthouses.byId(task.id.slice(6));
+      // The label hangs on the lamp itself until the jetty is close, so it can never seem to mean another tower.
+      const mark = tower && near(dock) > 130 ? { x: tower.spec.x, z: tower.spec.z, top: tower.lampY + 6, name: tower.spec.name } : null;
+      return { x: dock.x, z: dock.z, water: true, kind: 'dock', name: dock.name, mark };
     }
     const direct = near(task);
     const walking = game.mode === 'foot';
@@ -161,7 +164,7 @@ export class Navigation {
     const p = game.body.position;
     if (goal.kind === 'van' || goal.kind === 'boat') Object.assign(goal, { x: game[goal.kind].position.x, z: game[goal.kind].position.z });
     goal.distance = Math.hypot(goal.x - p.x, goal.z - p.z);
-    goal.label = goal.name;
+    goal.label = goal.mark?.name ?? goal.name;
     const ground = Math.max(game.collision.groundAt(goal.x, goal.z), 0);
     if (goal.kind === 'door' && goal.distance > 60) goal.top = game.lighthouses.byId(goal.id.slice(6)).lampY + 6;
     else goal.top = ground + ({ person: 2.7, van: 3.2, boat: 3.9, door: 4 }[goal.kind] ?? 3.2);

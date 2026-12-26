@@ -3,7 +3,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { clamp, ease } from '../core/mathTools.js';
 import { worldUniforms } from '../core/materials.js';
 
-const STREAKS = 70;
+const STREAKS = 26;
 const TRAIL = 26;
 
 function streaks() {
@@ -28,7 +28,7 @@ function streaks() {
         vFade = smoothstep(0.0, 0.35, run) * smoothstep(1.0, 0.8, run) * (1.0 - info.x);
         gl_Position = projectionMatrix * vec4(p, 1.0);
       }`,
-    fragmentShader: 'uniform float uPower; varying float vFade; void main() { gl_FragColor = vec4(vec3(0.85, 0.95, 1.0) * vFade * uPower * 0.62, 1.0); }',
+    fragmentShader: 'uniform float uPower; varying float vFade; void main() { gl_FragColor = vec4(vec3(0.85, 0.95, 1.0) * vFade * uPower * 0.42, 1.0); }',
   });
   const lines = new THREE.LineSegments(g, material);
   lines.frustumCulled = false;
@@ -104,7 +104,7 @@ export class SpeedEffects {
     const { van } = this;
     this.showOff = Math.max(0, (this.showOff ?? 0) - dt);
     const lit = (driving && van.boosting) || this.showOff > 0;
-    const want = !driving || this.showOff > 0 ? 0 : lit ? 1 : clamp((van.speed - 15) / 12) * 0.42;
+    const want = !driving || this.showOff > 0 ? 0 : lit ? 1 : 0;
     this.power += (want - this.power) * ease(lit ? 9 : 4, dt);
     this.streaks.visible = this.power > 0.03;
     this.streaks.material.uniforms.uPower.value = this.power;

@@ -54,7 +54,7 @@ function terrainMaterial(paint) {
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(bank, crop, inside), terraced);
           flooded = inside * isWater * smoothstep(0.5, 0.9, terraced);
         }
-        diffuseColor.rgb *= 1.0 + (grain.r - 0.5) * 0.42 * near + (broad.g - 0.5) * 0.22;
+        diffuseColor.rgb *= 1.0 + (grain.r - 0.5) * 0.20 * near + (broad.g - 0.5) * 0.16;
         diffuseColor.rgb *= 1.0 - uWet * 0.28;
         float wetness = max(traits.r, flooded);`)
       .replace('#include <opaque_fragment>', `

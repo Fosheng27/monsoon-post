@@ -22,6 +22,7 @@ import { buildRoadMeshes } from './roadMesh.js';
 import { RoadNetwork } from './roadNetwork.js';
 import { SeaLanes } from './seaLanes.js';
 import { TerrainMesh } from './terrainMesh.js';
+import { RoadsideFields } from '../places/roadsideFields.js';
 import { Vegetation } from './vegetation.js';
 import { Water } from './water.js';
 
@@ -45,6 +46,7 @@ export function buildIslandWorld(scene) {
   for (const [x, z, half, turn, y] of roads.highRails()) collision.addWall(x, z, 0.12, half, turn, y - 1.5, y + 1.1);
   buildLookouts(world);
   for (const d of world.docks) d.byRoad = roads.nearestAnywhere(d.headX, d.headZ).distance < 150;
+  world.fields = new RoadsideFields(world);
   buildRoadside(world);
   world.spirit = new TownSpirit(world);
   world.decals = new GroundDecals(world);

@@ -14,7 +14,7 @@ function beamMaterial() {
     uniforms: { uPower: { value: 0 } },
     vertexShader: 'varying vec2 vAt; varying float vNear; void main() { vAt = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); vNear = smoothstep(4.0, 45.0, -p.z); gl_Position = projectionMatrix * p; }',
     fragmentShader: `uniform float uPower; varying vec2 vAt; varying float vNear;
-      void main() { float side = pow(1.0 - abs(vAt.x * 2.0 - 1.0), 2.2); gl_FragColor = vec4(vec3(1.0, 0.87, 0.56) * uPower * vNear * side * pow(1.0 - vAt.y, 1.25), 1.0); }`,
+      void main() { float side = (pow(1.0 - abs(vAt.x * 2.0 - 1.0), 1.7) + pow(1.0 - abs(vAt.x * 2.0 - 1.0), 9.0) * 0.6); gl_FragColor = vec4(vec3(1.0, 0.87, 0.56) * uPower * vNear * side * pow(1.0 - vAt.y, 0.95), 1.0); }`,
   });
 }
 
@@ -56,7 +56,7 @@ export class Lighthouses {
       const mesh = b.mesh(materials.solid);
       mesh.position.set(spec.x, spec.y, spec.z);
       mesh.rotation.y = toward;
-      const beam = new THREE.Mesh(beamGeometry(spec.last ? 700 : 540, spec.last ? 40 : 31), beamMaterial());
+      const beam = new THREE.Mesh(beamGeometry(spec.last ? 760 : 620, spec.last ? 58 : 46), beamMaterial());
       beam.position.set(spec.x, spec.y + lampY, spec.z);
       beam.renderOrder = 4;
       beam.frustumCulled = false;
@@ -87,13 +87,13 @@ export class Lighthouses {
 
   /** Beams are bright at night and in the rain, and a faint promise by day. */
   update(dt, night, gloom, eye) {
-    const strength = clamp(0.24 + night * 0.76 + gloom * 0.4);
+    const strength = clamp(0.44 + night * 0.7 + gloom * 0.5);
     for (const t of this.towers) {
       t.glow = lerp(t.glow, t.lit ? 1 : 0, ease(0.9, dt));
       t.turn += dt * 0.34;
       t.beam.visible = t.lamp.visible = t.glow > 0.01;
       t.beam.rotation.y = t.turn;
-      t.beam.material.uniforms.uPower.value = t.glow * strength * (0.62 + night * 0.3);
+      t.beam.material.uniforms.uPower.value = t.glow * strength * (0.95 + night * 0.35);
       const toEye = Math.atan2(eye.x - t.spec.x, eye.z - t.spec.z);
       const facing = Math.abs(Math.cos(toEye - t.turn)) ** 40;
       const distance = Math.hypot(eye.x - t.spec.x, eye.z - t.spec.z);

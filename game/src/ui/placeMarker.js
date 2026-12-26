@@ -34,7 +34,8 @@ export class PlaceMarker {
     const show = !!goal && !game.busy && goal.distance > 3.2;
     this.root.classList.toggle('on', show);
     if (!show) return;
-    this.point.set(goal.x, goal.top, goal.z);
+    const spot = goal.mark ?? goal;
+    this.point.set(spot.x, spot.top, spot.z);
     this.inCamera.copy(this.point).applyMatrix4(game.camera.matrixWorldInverse);
     const behind = this.inCamera.z > -0.5;
     this.point.project(game.camera);
@@ -42,7 +43,7 @@ export class PlaceMarker {
     let x = (this.point.x * 0.5 + 0.5) * width;
     let y = (0.5 - this.point.y * 0.5) * height;
     // A tall tower ahead may have its lamp above the picture; the label then hangs over the tower itself.
-    const towerAhead = !behind && goal.kind === 'door' && goal.distance > 60 && y < 0 && x > SIDE && x < width - SIDE;
+    const towerAhead = !behind && (goal.kind === 'door' || goal.mark) && goal.distance > 60 && y < 0 && x > SIDE && x < width - SIDE;
     const outside = !towerAhead && (behind || x < 0 || x > width || y < 0 || y > height);
     if (outside) {
       // Slide along the line from the middle of the view to the edge.

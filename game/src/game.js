@@ -118,6 +118,7 @@ export class Game {
     this.chase = new ChaseCamera(this.camera, collision, world.water);
     this.moored = new MooredBoats(world, world.water);
     this.islanders = new Islanders(world);
+    this.islanders.settleFields(world.fields.farmers);
     this.gulls = new Gulls(scene);
     this.fireflies = new Fireflies(scene, this.field);
     this.traffic = new IslandTraffic(world);
@@ -586,6 +587,7 @@ export class Game {
     this.lighthouses.update(dt, day.night, weather.now.gloom, camera.position);
     this.gulls.update(this.time, day.night, this.front.soak);
     this.moored.update(this.time, camera.position);
+    world.fields.update(this.time, camera.position);
     this.fireflies.points.visible = day.night > 0.2;
     for (const f of world.farHidden) f.mesh.visible = f.centre.distanceTo(camera.position) < f.distance;
   }

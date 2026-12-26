@@ -8,9 +8,9 @@ import { HALF_WORLD } from './regions.js';
 
 const rgb = (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
 const PAINT = Object.fromEntries(Object.entries({
-  seabed: '#c9bd8a', deepbed: '#3f7f86', sand: '#efd7a2', wetSand: '#cdb07c', meadow: '#8ea659', dryMeadow: '#b9b072', clover: '#6f9560', forest: '#5d8650', earth: '#94845c',
-  jungle: '#467a4a', rock: '#8f8a86', highRock: '#b3a9ab', heath: '#a09c66', paddy: '#86b04a', paddyGold: '#d3b94f', paddyWater: '#46685f', bank: '#a07a48', riser: '#7c9c4c',
-  mud: '#7a6a4c', mangroveGrass: '#748c58', townEarth: '#d8b98a', dock: '#b9b2a4', road: '#62625c', dirtRoad: '#b58a5a', verge: '#c4a06b',
+  seabed: '#c9bd8a', deepbed: '#3f7f86', sand: '#efd7a2', wetSand: '#cdb07c', meadow: '#8fc25a', dryMeadow: '#b9c465', clover: '#6fb35c', forest: '#5da354', earth: '#a8a468',
+  jungle: '#479654', rock: '#8f8a86', highRock: '#b3a9ab', heath: '#a3ab66', paddy: '#8cc24a', paddyGold: '#d3b94f', paddyWater: '#46685f', bank: '#a07a48', riser: '#83b04e',
+  mud: '#7a6a4c', mangroveGrass: '#7ba25e', townEarth: '#d8b98a', dock: '#b9b2a4', road: '#8f8d84', dirtRoad: '#c49a66', verge: '#bdb670',
 }).map(([k, v]) => [k, rgb(v)]));
 
 const mixInto = (out, paint, t) => {
@@ -36,10 +36,10 @@ function paintPoint(out, x, z, h, slope) {
   out[0] = PAINT.meadow[0]; out[1] = PAINT.meadow[1]; out[2] = PAINT.meadow[2];
   mixInto(out, PAINT.dryMeadow, smoothstep(0, 0.6, n) * 0.8);
   mixInto(out, PAINT.forest, smoothstep(0.1, -0.5, n) * 0.75);
-  // Smaller patches: clover in the hollows, bare earth where it is steep or trodden.
+  // Smaller patches: clover in the hollows, a little bare earth where it is steep.
   mixInto(out, PAINT.clover, smoothstep(0.05, 0.5, noise(x / 24, z / 24, 111)) * 0.6);
   mixInto(out, PAINT.dryMeadow, smoothstep(14, 46, h) * 0.45);
-  mixInto(out, PAINT.earth, Math.max(smoothstep(0.42, 0.75, noise(x / 17, z / 17, 113)) * 0.55, smoothstep(0.3, 0.6, slope) * 0.6));
+  mixInto(out, PAINT.earth, Math.max(smoothstep(0.42, 0.75, noise(x / 17, z / 17, 113)) * 0.16, smoothstep(0.36, 0.66, slope) * 0.45));
   let grass = 0.75 + fine * 0.3;
   const jungle = regionMask('jungle', x, z, 0.5, 1.35);
   mixInto(out, PAINT.jungle, jungle * 0.9);
@@ -95,7 +95,7 @@ export class GroundPaint {
         const slope = Math.hypot(field.at(i + 1, j) - field.at(i - 1, j), field.at(i, j + 1) - field.at(i, j - 1)) / (2 * CELL);
         paintPoint(out, i * CELL - HALF_WORLD, j * CELL - HALF_WORLD, h, slope);
         const [asphalt, verge] = [roadness.asphalt[k], roadness.verge[k]];
-        if (verge > 0) mixInto(out, PAINT.verge, verge * 0.75);
+        if (verge > 0) mixInto(out, PAINT.verge, verge * 0.5);
         if (asphalt > 0) mixInto(out, roadness.dirt[k] ? PAINT.dirtRoad : PAINT.road, asphalt);
         for (let c = 0; c < 3; c++) this.color[k * 4 + c] = clamp(out[c], 0, 255);
         this.color[k * 4 + 3] = 255;
