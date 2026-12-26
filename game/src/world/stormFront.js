@@ -54,6 +54,7 @@ const FRAGMENT = `
   uniform vec3 uHorizon; uniform vec3 uSunColor;
   varying vec2 vAt; varying vec2 vBase; varying float vLean; varying float vLamp; varying float vFar;
   ${SHARED}
+  vec3 cloud(float along, float up, float fine, float tall, float drift) { return texture2D(uNoise, vec2(along * fine + uTime * drift, up * tall - uTime * (tall * 0.0075))).rgb; }
   void main() {
     // The wall leans outward, so each piece is cut where the others stand at this height: no cracks at the joints.
     for (int i = 0; i < ${LAMPS}; i++) {
@@ -62,8 +63,11 @@ const FRAGMENT = `
     }
     if (vLamp > -0.5 && vBase.x > edgeAt(vBase.y) + vLean) discard;
     float up = vAt.y; float s = vAt.x;
-    vec3 big = texture2D(uNoise, vBase * 0.0007 + vec2(up * 0.3, up * 0.55 - uTime * 0.006)).rgb;
-    vec3 puff = texture2D(uNoise, vBase * 0.0028 + vec2(up * 0.9 + uTime * 0.004, up * 1.45 - uTime * 0.012)).rgb;
+    // The cloud is laid on by place, not by piece, so the pieces also match where they meet.
+    vec2 facing = vLamp < -0.5 ? vec2(1.0, 0.0) : normalize(vBase - uLamps[int(vLamp + 0.5)].xy);
+    float side = smoothstep(0.35, 0.65, facing.x * facing.x);
+    vec3 big = mix(cloud(vBase.x + 700.0, up, 0.0007, 0.55, 0.0), cloud(vBase.y, up, 0.0007, 0.55, 0.0), side);
+    vec3 puff = mix(cloud(vBase.x + 700.0, up, 0.0028, 1.7, 0.004), cloud(vBase.y, up, 0.0028, 1.7, 0.004), side);
     float crest = 0.70 + (big.r - 0.5) * 0.52 + (puff.g - 0.5) * 0.16;
     // Far to the north and south the wall sinks into the sea haze.
     if (vLamp < -0.5) crest *= smoothstep(2580.0, 1300.0, abs(vBase.y));
